@@ -22,7 +22,6 @@ of interest and are reviewed by a human, not sourced.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import sys
@@ -174,8 +173,7 @@ def build_deck(c_sn_f: float, controls: list[dict], sweep: list[dict]) -> str:
             continue
         out.append(ln)
     out.append("* initial conditions of the finite-impedance RWL pins (idle = VDD)")
-    for k in range(0, len(ics), 4):
-        out.append(".ic " + " ".join(ics[k:k + 4]))
+    out += S.ic_lines(ics, per_line=4)
     out.append("")
     return "\n".join(out)
 
@@ -222,20 +220,6 @@ def build_request(allinst: list[dict]) -> dict:
 
 
 # ---- verification (declared-change-only proof) ----------------------------------------------------------------
-SRC_PREFIXES = ("vctl_", "vrs_", "ven_", "venb_", "vww_", "vwc_")
-
-
-def split_lines(lines: list[str]):
-    srcs, other = {}, []
-    for ln in lines:
-        pre = ln.split("_", 1)[0] + "_"
-        if pre in SRC_PREFIXES:
-            srcs[pre] = ln
-        else:
-            other.append(ln)
-    return srcs, other
-
-
 def verify_sweep(deck: str, allinst: list[dict]) -> dict:
     """Per sweep instance: relative to the same-pattern PARENT control instance, the only differences are
     (a) the RWL source ramp time, (b) the declared RWL release time, (c) the added series resistor. Per control
@@ -250,8 +234,8 @@ def verify_sweep(deck: str, allinst: list[dict]) -> dict:
             continue
         pt = i["point"]
         par = ctl[(pt["parent"], i["kind"], i["sn"])]
-        ps, po = split_lines(inst_lines(deck, par["name"]))
-        ss, so = split_lines(inst_lines(deck, name))
+        ps, _, po = L.split_inst_lines(inst_lines(deck, par["name"]))
+        ss, _, so = L.split_inst_lines(inst_lines(deck, name))
         rdrv = [ln for ln in so if ln.startswith("rdrv_")]
         so = [ln for ln in so if not ln.startswith("rdrv_")]
         # the series resistor splits the source/pin node; mask it to compare the structure
@@ -263,7 +247,7 @@ def verify_sweep(deck: str, allinst: list[dict]) -> dict:
         for r_ln in rdrv:
             if r_ln.split()[-1] != "%g" % pt["r_ohm"]:
                 findings.append(dict(kind="rdrv_value_mismatch", line=r_ln))
-        for pre in SRC_PREFIXES:
+        for pre in L.SRC_PREFIXES:
             if pre == "vrs_":
                 continue
             if ss.get(pre) != ps.get(pre):
@@ -271,9 +255,9 @@ def verify_sweep(deck: str, allinst: list[dict]) -> dict:
         # initial conditions: identical to the parent's, plus ONLY the declared idle-high pin IC (group ic_artifact_check)
         want = dict(ic_tokens(deck, par["name"]))
         if pt.get("pin_ic"):
-            want["rwls_@"] = "1.8"
+            want["rwls_@"] = fmt_g6(GEN.VDD_V)
             if pt["r_ohm"] > 0:
-                want["rwlsrc_@"] = "1.8"
+                want["rwlsrc_@"] = fmt_g6(GEN.VDD_V)
         if ic_tokens(deck, name) != want:
             findings.append(dict(kind="initial_conditions_changed", got=ic_tokens(deck, name), expected=want))
         # RWL source: parse back with the declared slew and compare with the parent edge list (+declared release)
@@ -351,7 +335,7 @@ def main(argv=None) -> int:
                                       release_delays_ns=RELEASE_DELAYS_NS, release_drivers_slew_ns_r_ohm=RELEASE_DRIVERS, ic_artifact_check=IC_CHECK,
                                       wwl_fall_start_ns=WWL_FALL_NS, ideal_slew_ns=IDEAL_SLEW_NS,
                                       note="ASSUMPTIONS; no committed driver design exists. Human review of bounds requested."),
-        deck_sha256=hashlib.sha256(deck.encode()).hexdigest(), request_sha256=hashlib.sha256((json.dumps(req, indent=1) + "\n").encode()).hexdigest(),
+        deck_sha256=sha(run_dir / "rwl_driver_sweep.spice"), request_sha256=sha(run_dir / "request.json"),
         control_variants=GR.VARIANTS, control_negatives=GR.NEGATIVE, patterns=[dict(kind=k, sn_v=v) for k, v in GR.PATTERNS],
         points=points, traj_offsets_ns=TRAJ_OFFSETS_NS, pin_offsets_ns=PIN_OFFSETS_NS,
         probe_definitions=dict(

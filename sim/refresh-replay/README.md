@@ -375,7 +375,7 @@ same generator, used to check the probes; it is not a result. No grid was run lo
 |---|---|
 | [`../../digital/phase-control/tb_trace_export.v`](../../digital/phase-control/tb_trace_export.v) | runs one operation of the committed `phase_seq.v` and prints every strobe edge (sampled 0.1 ns after each rising clock edge; relative to the accepting edge) |
 | [`export_rtl_trace.py`](export_rtl_trace.py) | runs iverilog/vvp, writes the JSON trace with source/tool pins (refuses to overwrite) |
-| [`replay_lib.py`](replay_lib.py) | `PIN_MAP`, edge -> PWL converter, latch-hold adapter, reverse PWL parser, trace-consistency check, negative-control mutations |
+| [`replay_lib.py`](replay_lib.py) | `PIN_MAP`, edge -> PWL converter, latch-hold adapter, reverse PWL parser, trace-consistency check, negative-control mutations; the helpers shared by the generators and analyzers: deck-instance parsing (`inst_lines` / `ic_tokens` / `split_inst_lines`, `SRC_PREFIXES` / `SRC_NODE_MAP`), the failure classifier, `pattern_key`, the prior-run comparison (`compare_prior_results`) and the analyzer run-directory I/O (`open_run`, CSV / JSON writers) |
 | [`gen_refresh_replay.py`](gen_refresh_replay.py) | builds a NEW `results/<RUN_ID>/` with deck, `klt sim` request, waveforms, consistency check, manifest |
 | [`analyze_refresh_replay.py`](analyze_refresh_replay.py) | reduces the klt report into `points.csv` + `summary.json` (refuses to overwrite) |
 | [`gen_rwl_driver_sweep.py`](gen_rwl_driver_sweep.py) | #134: RWL-driver sweep generator (declared slew / series R / release delay, declared-change-only verification, probes at the cell pin); writes a NEW `driver_sweep_results/<RUN_ID>/` |
@@ -383,7 +383,7 @@ same generator, used to check the probes; it is not a result. No grid was run lo
 | [`gen_init_control.py`](gen_init_control.py) | #139: matched initialization-control generator (legacy / pin IC / physical write-settle regimes, no-write negative control, declared-change-only verification against the legacy instance); writes a NEW `init_control_results/<RUN_ID>/` |
 | [`analyze_init_control.py`](analyze_init_control.py) | #139: per-record intended / achieved post-write / pre-read level, signed decision, restore fraction; reproduction of #131/#134, documented-claim check, sense-vs-pre-read attribution, negative controls (`--out-dir` for append-only re-analysis) |
 | [`test_init_control.py`](test_init_control.py) | #139: generator tamper tests, analyzer tests (mislabeled pre-read, wrong sense hidden by a restore ratio, init negative control), committed-run self-consistency |
-| [`test_refresh_replay.py`](test_refresh_replay.py) | stdlib tests (converter, consistency check, analysis logic, committed-run self-consistency); wired into `evidence-checks.yml` |
+| [`test_refresh_replay.py`](test_refresh_replay.py) | stdlib tests (converter, consistency check, the shared `replay_lib` helpers and their single-source guards, analysis logic, committed-run self-consistency); wired into `evidence-checks.yml` |
 
 ## Pin mapping (explicit; `replay_lib.PIN_MAP`)
 

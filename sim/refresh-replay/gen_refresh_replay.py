@@ -21,7 +21,6 @@ Variants (same circuit, initial levels, loads, restore criteria; only the contro
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import subprocess
 import sys
@@ -268,11 +267,12 @@ def verify_deck(deck: str, insts: list[dict], golden: dict) -> dict:
     """Parse the generated deck back and compare with the variant traces and the golden RTL trace."""
     import re
     srcs = {}
+    src_rx = re.compile(r"(" + "|".join(p[:-1] for p in L.SRC_PREFIXES) + r")_(\S+)\s+\S+\s+0\s+(pwl\(.*\))")
     for ln in deck.splitlines():
-        m = re.match(r"(vctl|vrs|ven|venb|vww|vwc)_(\S+)\s+\S+\s+0\s+(pwl\(.*\))", ln)
+        m = src_rx.match(ln)
         if m:
             srcs[(m.group(1), m.group(2))] = m.group(3)
-    node_src = {"ctl": "vctl", "rwls": "vrs", "en": "ven", "wwl": "vww", "wbc": "vwc"}
+    node_src = {node: pre[:-1] for pre, node in L.SRC_NODE_MAP.items()}
     res = {}
     for p in insts:
         name = p["name"]
@@ -365,7 +365,7 @@ def main(argv=None) -> int:
     man = dict(
         run_id=a.run_id, status=PROPOSED_RANGE_STATUS, issue=131,
         experiments={k: {kk: vv for kk, vv in v.items()} for k, v in EXPERIMENTS.items()},
-        deck_sha256=hashlib.sha256(deck.encode()).hexdigest(), request_sha256=hashlib.sha256((json.dumps(req, indent=1) + "\n").encode()).hexdigest(),
+        deck_sha256=sha256(run_dir / "refresh_replay.spice"), request_sha256=sha256(run_dir / "request.json"),
         variants=VARIANTS, negative_controls=NEGATIVE, patterns=[dict(kind=k, sn_v=v) for k, v in PATTERNS],
         instances=[dict(name=p["name"], kind=p["kind"], sn_v=p["sn"], variant=p["variant"],
                         t_dec_ns=p["t_dec_ns"], t_wwl_rise_ns=p["t_wwl_rise_ns"], t_wwl_fall_ns=p["t_wwl_fall_ns"],
