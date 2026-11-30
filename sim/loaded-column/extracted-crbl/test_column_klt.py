@@ -6,7 +6,9 @@ No ngspice, PDK or klt. Run: python3 -I sim/loaded-column/extracted-crbl/test_co
 from __future__ import annotations
 
 import csv
+import io
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -20,10 +22,34 @@ import gen_column_klt as G  # noqa: E402
 
 R = G.R
 RUNS = sorted(p for p in (HERE / "results").glob("*") if p.is_dir()) if (HERE / "results").is_dir() else []
+# issue #462: runs analysed before the c_sn_ff fix carry the constant 0.605354 in that column
+# (right for every pre244 deck, wrong for every p244 variant but ref_crbl_10f). sim/ is
+# append-only, so those files are not regenerated; only this column is excluded from their
+# reproduction comparison, and the regenerated column is checked against the decks instead.
+C_SN_CONSTANT_RUNS = {"20261029T203633Z"}
 
 
 def lines(text: str, prefix: str) -> list[str]:
     return [ln for ln in text.splitlines() if ln.startswith(prefix)]
+
+
+def deck_c_sn_ff(era: str, vid: str, age: str) -> str:
+    """`.param C_SN` of a committed deck, in fF to the analyzer's 6 decimals: the value simulated."""
+    deck = G.era_decks(era) / f"{vid}_{age}.spice"
+    m = re.search(r"^\.param C_SN = ([0-9.e+-]+)", deck.read_text(), re.M)
+    return f"{float(m.group(1)) * 1e15:.6f}"
+
+
+def without_c_sn(text: str) -> str:
+    """cases.csv text with only the c_sn_ff column dropped."""
+    rows = list(csv.DictReader(text.splitlines()))
+    for r in rows:
+        del r["c_sn_ff"]
+    buf = io.StringIO()
+    w = csv.DictWriter(buf, fieldnames=[f for f in X.FIELDS if f != "c_sn_ff"], lineterminator="\n")
+    w.writeheader()
+    w.writerows(rows)
+    return buf.getvalue()
 
 
 class Generator(unittest.TestCase):
@@ -97,6 +123,15 @@ class Generator(unittest.TestCase):
     def test_reference_is_the_contract_value(self):
         self.assertEqual(G.variants()["ref_crbl_10f"]["c_rbl_f"], 10e-15)
         self.assertEqual(G.variants()["crbl_2f"]["c_rbl_label"], "ASSUMPTION (mid-point)")
+
+    def test_c_sn_follows_the_deck_rule_per_era(self):
+        csn, _ = R.load_extracted_c_sn(R.EXTRACT_JSON, "sn")
+        self.assertNotEqual(csn, G.PHASE2_C_SN_FF)
+        for vid, spec in G.variants().items():
+            want = G.PHASE2_C_SN_FF if spec["cls"] == "reproduction" else csn
+            self.assertEqual(G.c_sn_ff(vid), want, vid)
+            # every deck of the pre-#244 era used the then-extracted value, which is the Phase 2 one
+            self.assertEqual(G.c_sn_ff(vid, "pre244"), G.PHASE2_C_SN_FF, vid)
 
     def test_measurement_instants_match_phase2_measure(self):
         P = G.timing()
@@ -195,6 +230,13 @@ class Analyzer(unittest.TestCase):
         csn, _ = R.load_extracted_c_sn(R.EXTRACT_JSON, "sn")
         self.assertIn(f".param C_SN = {csn * 1e-15:.6e}", G.build_netlist("crbl_ext4row", "fresh"))
 
+    def test_case_rows_c_sn_is_the_deck_value_of_each_era(self):
+        for era in G.ERAS:
+            for vid in G.variants(era):
+                for age in G.AGES:
+                    rows = X.case_rows(fake_report(vid, age), "T", era)
+                    self.assertEqual({r["c_sn_ff"] for r in rows}, {deck_c_sn_ff(era, vid, age)}, f"{era}/{vid}/{age}")
+
     def test_unknown_report_rejected(self):
         with self.assertRaises(ValueError):
             X.report_name({"netlist": {"path": "x/sense_stage.spice"}})
@@ -217,7 +259,18 @@ class Committed(unittest.TestCase):
                     # runner's zlib/Python build, not on the evidence.
                     got = X.read_gz(d / n) if n.endswith(".gz") else (d / n).read_text()
                     want_txt = X.read_gz(run / n) if n.endswith(".gz") else (run / n).read_text()
+                    if n == "cases.csv.gz" and run.name in C_SN_CONSTANT_RUNS:
+                        # issue #462: the exclusion is only honest while the committed column
+                        # is that constant; a regenerated (correct) file must be compared whole.
+                        committed = list(csv.DictReader(want_txt.splitlines()))
+                        self.assertEqual({r["c_sn_ff"] for r in committed}, {f"{G.PHASE2_C_SN_FF:.6f}"})
+                        got, want_txt = without_c_sn(got), without_c_sn(want_txt)
                     self.assertEqual(got, want_txt, f"{run.name}/{n}")
+                # issue #462: the regenerated c_sn_ff is the deck's .param C_SN, whichever the era
+                era = X.detect_era([X.load_json(p) for p in sorted(run.glob("klt_report_*.json.gz"))])
+                got_rows = list(csv.DictReader(X.read_gz(d / "cases.csv.gz").splitlines()))
+                self.assertEqual({(r["variant_id"], r["age_label"], r["c_sn_ff"]) for r in got_rows},
+                                 {(v, a, deck_c_sn_ff(era, v, a)) for (v, a, _s) in G.REQUESTS}, run.name)
 
     def test_refuses_to_overwrite(self):
         self.assertEqual(X.analyze(RUNS[-1]), 2)
