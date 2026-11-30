@@ -6,7 +6,11 @@ Run: python3 -I sim/refresh-replay/test_refresh_replay.py
 """
 from __future__ import annotations
 
+import contextlib
+import gzip
+import io
 import json
+import re
 import shutil
 import sys
 import tempfile
@@ -22,6 +26,7 @@ import gen_refresh_replay as G  # noqa: E402
 import gen_rwl_driver_sweep as D  # noqa: E402
 import analyze_rwl_driver_sweep as AD  # noqa: E402
 import replay_lib as L  # noqa: E402
+from _evidence_common import fmt_g6  # noqa: E402
 
 E = L.edge
 # the anchored 2/10/20/2 REFRESH schedule from CONTRACT.md Sec. 2 (independent of the RTL run)
@@ -95,6 +100,185 @@ class ConsistencyCheck(unittest.TestCase):
         self.assertIn("extra", {f["kind"] for f in L.check_trace_consistency(g, extra)})
         flipped = dict(g, edges=[dict(e, value=1 - e["value"]) if e["signal"] == "wwl_en" else e for e in g["edges"]])
         self.assertIn("value_mismatch", {f["kind"] for f in L.check_trace_consistency(g, flipped)})
+
+
+class SharedDeckHelpers(unittest.TestCase):
+    """Issue #459: the control-source map, the instance-line split and the pattern key have one definition in replay_lib."""
+
+    def test_source_prefixes_are_the_deck_control_sources_and_their_nodes(self):
+        self.assertEqual([p for p in L.SRC_PREFIXES if p not in L.SRC_NODE_MAP], ["venb_"])     # the enable's complement header has no node of its own
+        self.assertEqual(set(L.SRC_NODE_MAP.values()), {pm["node"] for pm in L.PIN_MAP.values()})
+        c_sn_ff, _ = G.S.load_extracted_c_sn(G.S.EXTRACT_JSON, "sn")
+        deck = G.build_netlist(c_sn_ff * 1e-15, G.build_instances(golden()))
+        seen = set()
+        for ln in deck.splitlines():
+            pre = ln.split("_", 1)[0] + "_"
+            if pre in L.SRC_PREFIXES:
+                seen.add(pre)
+                node = "enb" if pre == "venb_" else L.SRC_NODE_MAP[pre]
+                self.assertEqual(ln.split()[1], f"{node}_{ln.split()[0].split('_', 1)[1]}", ln)
+        self.assertEqual(seen, set(L.SRC_PREFIXES))
+
+    def test_split_inst_lines(self):
+        lines = ["vctl_x ctl_x 0 pwl(0 0)", "venb_x enb_x 0 pwl(0 0)", "vpw_x wpd_x 0 pwl(0 1)",
+                 "swb_x ref_x wbl_x wbc_x 0 swwbl", "rdrv_x rwlsrc_x rwls_x 1k"]
+        src = {"vctl_": lines[0], "venb_": lines[1]}
+        self.assertEqual(L.split_inst_lines(lines), (src, {}, lines[2:]))
+        self.assertEqual(L.split_inst_lines(lines, ("vpw_", "vpc_", "spw_")), (src, {"vpw_": lines[2]}, lines[3:]))
+        self.assertEqual(L.split_inst_lines([]), ({}, {}, []))
+
+    def test_pattern_key_is_the_committed_pattern_dict_spelling(self):
+        self.assertEqual([L.pattern_key(k, sn) for k, sn in G.PATTERNS], ["op1_0.9", "op1_1", "op0_-0.1", "op0_0"])
+
+
+def rec(variant, **kw):
+    """One analyzer result record: its (corner, temp, variant) identity plus whatever keys a comparison reads."""
+    return dict(corner="tt", temp_c=27, variant=variant, **({"snend_by_pattern_v": {"op1_0.9": 1.25, "op0_0": 0.125}} | kw))
+
+
+PASSING = dict(restore_success=True, sense_correct=True, simulator_ok=True, restore_success_by_fraction={"0.9": True, "0.95": True})
+
+
+class PriorReproduction(unittest.TestCase):
+    """Issue #459: the one load-index-compare loop behind legacy_vs_131, pin_ic_vs_134_ic_artifact_check and
+    controls_reproduction. The committed summaries hold only the all-reproduce case, so the mismatch shapes are
+    asserted here."""
+
+    def setUp(self):
+        self.prior = [rec("rtl_hold", **PASSING), rec("rwl_late_hold", **PASSING), rec("an_s1_r0", **PASSING)]
+
+    def test_only_selected_records_are_compared_and_the_diff_is_over_snend(self):
+        now = [rec("rtl_hold", **PASSING, snend_by_pattern_v={"op1_0.9": 1.0, "op0_0": None}), rec("an_s1_r0", **PASSING)]
+        c = L.compare_prior_results(now, self.prior, select=lambda r: r["variant"] != "an_s1_r0",
+                                    verdict_keys=("restore_success", "sense_correct", "simulator_ok"))
+        self.assertEqual(c, dict(compared=1, mismatches=[], max_abs_snend_diff_v=0.25, extra_max_abs_diff_v=0.0))
+
+    def test_verdict_mismatch_shapes_and_the_missing_token(self):
+        bad = rec("rwl_late_hold", restore_success=False, sense_correct=True, simulator_ok=True,
+                  restore_success_by_fraction={"0.9": True, "0.95": False}, snend_by_pattern_v={"op1_0.9": None, "op0_0": 0.125})
+        c = L.compare_prior_results([bad, rec("rtl_late", **PASSING)], self.prior, select=lambda r: True,
+                                    verdict_keys=("restore_success", "sense_correct", "simulator_ok"),
+                                    flag_only_keys=("restore_success_by_fraction",), optional_keys=("negative_control_ok",),
+                                    missing="missing_in_recorded_run")
+        self.assertEqual(c["compared"], 2)
+        self.assertEqual(c["mismatches"], [
+            dict(corner="tt/27", variant="rwl_late_hold", what="restore_success", now=False, recorded=True),
+            dict(corner="tt/27", variant="rwl_late_hold", what="restore_success_by_fraction"),
+            dict(corner="tt/27", variant="rtl_late", what="missing_in_recorded_run")])
+        self.assertEqual((c["max_abs_snend_diff_v"], c["extra_max_abs_diff_v"]), (0.0, 0.0))      # a None on either side is not comparable
+        c = L.compare_prior_results([bad], self.prior, select=lambda r: True, verdict_keys=("sense_correct", "restore_success"))
+        self.assertEqual([m["what"] for m in c["mismatches"]], ["restore_success"])                # key order = mismatch order
+
+    def test_optional_key_is_compared_only_when_the_recorded_record_carries_it(self):
+        select = lambda r: True  # noqa: E731
+        prior = [rec("neg_missing_wb", **PASSING, negative_control_ok=True)]
+        c = L.compare_prior_results([rec("neg_missing_wb", **PASSING)], prior, select=select, optional_keys=("negative_control_ok",))
+        self.assertEqual(c["mismatches"], [dict(corner="tt/27", variant="neg_missing_wb", what="negative_control_ok")])
+        c = L.compare_prior_results([rec("neg_missing_wb", **PASSING, negative_control_ok=True)], prior, select=select, optional_keys=("negative_control_ok",))
+        self.assertEqual(c["mismatches"], [])
+        c = L.compare_prior_results([rec("neg_missing_wb", **PASSING)], [rec("neg_missing_wb", **PASSING)], select=select, optional_keys=("negative_control_ok",))
+        self.assertEqual(c["mismatches"], [])
+
+    def test_recorded_variant_mapping_and_the_conditional_extra_diff(self):
+        now = [dict(rec("pic_rtl_hold", **PASSING), base="rtl_hold", pre_read_by_pattern_v={"op1_0.9": 0.75, "op0_0": 0.5}),
+               dict(rec("pic_baseline_analog", **PASSING), base="baseline_analog", pre_read_by_pattern_v={"op1_0.9": 8.0, "op0_0": 8.0})]
+        prior = [dict(rec("rh_s0p1_r0_ic", **PASSING), snpre_by_pattern_v={"op1_0.9": 0.75, "op0_0": 0.25}),
+                 dict(rec("an_s0p1_r0_ic", **PASSING), snpre_by_pattern_v={"op1_0.9": 0.75, "op0_0": 0.25})]
+        c = L.compare_prior_results(now, prior, select=lambda r: r["variant"].startswith("pic_"),
+                                    prior_variant={"pic_rtl_hold": "rh_s0p1_r0_ic", "pic_baseline_analog": "an_s0p1_r0_ic"},
+                                    extra_diff=("pre_read_by_pattern_v", "snpre_by_pattern_v"), extra_when=lambda r: r["base"] != "baseline_analog")
+        self.assertEqual((c["compared"], c["mismatches"]), (2, []))                            # both found under their recorded names
+        self.assertEqual(c["extra_max_abs_diff_v"], 0.25)                                       # the analog baseline's 7.75 V is not a pre-read probe
+        c = L.compare_prior_results(now, prior, select=lambda r: r["variant"] == "pic_rtl_hold")
+        self.assertEqual(c["mismatches"], [dict(corner="tt/27", variant="pic_rtl_hold", what="missing")])   # no mapping: not found
+
+
+class AnalyzerRunIO(unittest.TestCase):
+    """Issue #459: the analyzers' shared prologue (CLI, append-only guard, run load) and output writers."""
+
+    def setUp(self):
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        self.tmp = Path(td.name)
+        self.rd = self.tmp / "run"
+        self.rd.mkdir()
+        (self.rd / "manifest.json").write_text('{"run_id": "x"}\n')
+        (self.rd / "consistency_check.json").write_text("{}\n")
+        with gzip.open(self.rd / "klt_report.json.gz", "wt") as fh:
+            json.dump({"corners": []}, fh)
+
+    def test_open_run_loads_manifest_check_and_report_of_the_run_dir(self):
+        self.assertEqual(L.open_run([str(self.rd)], "d"), ({"run_id": "x"}, {}, {"corners": []}, self.rd / "points.csv", self.rd / "summary.json"))
+        (self.tmp / "other.json").write_text('{"corners": [1]}')
+        self.assertEqual(L.open_run([str(self.rd), "--report", str(self.tmp / "other.json")], "d")[2], {"corners": [1]})
+
+    def test_out_dir_is_offered_and_created_only_for_an_analyzer_that_has_one(self):
+        out = self.tmp / "re"
+        opened = L.open_run([str(self.rd), "--out-dir", str(out)], "d", out_dir_help="h")
+        self.assertEqual((opened[0], opened[2], opened[3:]), ({"run_id": "x"}, {"corners": []}, (out / "points.csv", out / "summary.json")))
+        self.assertTrue(out.is_dir())
+        with self.assertRaises(SystemExit):                # argparse rejects an option the analyzer does not have
+            L.open_run([str(self.rd), "--out-dir", str(self.tmp / "never")], "d")
+        self.assertFalse((self.tmp / "never").exists())
+
+    def test_the_analyzer_without_out_dir_never_creates_a_directory(self):
+        with self.assertRaises(FileNotFoundError):
+            L.open_run([str(self.tmp / "absent")], "d")
+        self.assertFalse((self.tmp / "absent").exists())
+
+    def test_refuses_to_overwrite_points_or_summary(self):
+        for name in ("points.csv", "summary.json"):
+            (self.rd / name).write_text("")
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertIsNone(L.open_run([str(self.rd)], "d"), name)
+            self.assertEqual(err.getvalue(), f"refusing to overwrite existing evidence file {self.rd / name}\n")
+            (self.rd / name).unlink()
+        out = self.tmp / "re"
+        self.assertEqual(len(L.open_run([str(self.rd), "--out-dir", str(out)], "d", out_dir_help="h")), 5)
+        (out / "summary.json").write_text("")
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertIsNone(L.open_run([str(self.rd), "--out-dir", str(out)], "d", out_dir_help="h"))
+        self.assertEqual(err.getvalue(), f"refusing to overwrite existing evidence file {out / 'summary.json'}\n")
+        self.assertEqual([p.name for p in out.iterdir()], ["summary.json"])       # refused: nothing written
+
+    def test_writers_keep_the_committed_formats(self):
+        L.write_points_csv(self.tmp / "p.csv", [dict(a=1, b="x"), dict(a=2, b="y")])
+        L.write_summary_json(self.tmp / "s.json", dict(k=[1, 2], z={"one": 1}))
+        self.assertEqual((self.tmp / "p.csv").read_bytes(), b"a,b\r\n1,x\r\n2,y\r\n")             # csv default dialect, no newline translation
+        self.assertEqual((self.tmp / "s.json").read_bytes(), b'{\n "k": [\n  1,\n  2\n ],\n "z": {\n  "one": 1\n }\n}\n')
+
+    def test_cli_writes_once_then_refuses(self):
+        src = HERE / "results" / "20261010T130000Z"
+        rd = self.tmp / "recorded"
+        rd.mkdir()
+        for f in ("manifest.json", "consistency_check.json", "klt_report.json.gz"):
+            shutil.copy2(src / f, rd / f)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(A.main([str(rd)]), 0)
+        self.assertEqual(out.getvalue(), "wrote points.csv and summary.json\n")
+        self.assertEqual(sorted(p.name for p in rd.iterdir()),
+                         ["consistency_check.json", "klt_report.json.gz", "manifest.json", "points.csv", "summary.json"])
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(A.main([str(rd)]), 2)
+        self.assertEqual(err.getvalue(), f"refusing to overwrite existing evidence file {rd / 'points.csv'}\n")
+
+
+class SingleSourceGuards(unittest.TestCase):
+    """Issue #459: helpers replay_lib owns are not re-defined or re-inlined by the benches that use them."""
+
+    def test_analyzers_have_no_private_pattern_key_or_hash_helper(self):
+        for mod in (A, AD):
+            for name in ("pat", "hashlib"):
+                self.assertTrue(name not in vars(mod), f"{mod.__name__} defines its own {name} -- use replay_lib")
+            self.assertIs(mod.L.pattern_key, L.pattern_key)
+        self.assertTrue("PRIOR_SUMMARY" not in vars(AD))
+
+    def test_verifiers_do_not_reinline_the_shared_source_map_split_or_ic_chunker(self):
+        for name in ("SRC_PREFIXES", "split_lines", "hashlib"):
+            self.assertTrue(name not in vars(D), f"gen_rwl_driver_sweep defines its own {name} -- use replay_lib")
+        chunker = re.compile(r'"\.ic " \+ " "\.join\(\w+\[k:k \+ \d+\]\)')         # the inline 4-per-card loop S.ic_lines(...) replaced (#456)
+        for rel in ("gen_init_control.py", "gen_rwl_driver_sweep.py"):
+            self.assertIsNone(chunker.search((HERE / rel).read_text()), rel)
 
 
 class Deck(unittest.TestCase):
@@ -386,6 +570,24 @@ class DriverSweep(unittest.TestCase):
         self.assertEqual(sum(1 for p in self.points if p["pin_ic"]), len(D.IC_CHECK))
         self.assertTrue(all(p["group"] == "ic_artifact_check" for p in self.points if p["pin_ic"]))
 
+    def test_finite_impedance_pin_ic_cards_carry_four_per_card(self):
+        lines = self.deck.splitlines()
+        k = lines.index("* initial conditions of the finite-impedance RWL pins (idle = VDD)")
+        cards = [ln for ln in lines[k + 1:] if ln]
+        n_ic = 4 * len(D.IC_CHECK)                                                   # one RWL pin IC per ic_artifact_check instance; 4 per card
+        self.assertEqual([c.count("v(rwls_") for c in cards], [4] * (n_ic // 4) + ([n_ic % 4] if n_ic % 4 else []))
+        self.assertEqual(sum(c.count("v(rwlsrc_") for c in cards), 4 * sum(1 for _, _, r in D.IC_CHECK if r > 0))   # plus the source node behind a series R
+        self.assertTrue(all(c.startswith(".ic v(rwls_") for c in cards))
+
+    def test_pin_ic_expectation_follows_the_same_vdd_the_deck_writes(self):
+        """The verifier's expected idle-high pin IC is ``fmt_g6(GEN.VDD_V)``, the expression the deck writes (#459), not a second literal."""
+        with unittest.mock.patch.object(D.GEN, "VDD_V", 1.5):
+            deck = D.build_deck(self.c_sn, self.controls, self.sweep)
+            chk = D.verify_sweep(deck, self.all)
+        ic = next(p for p in self.sweep if p["point"]["id"] == "rl_s0p1_r1k_ic")["name"]
+        self.assertEqual(D.ic_tokens(deck, ic)["rwls_@"], fmt_g6(1.5))
+        self.assertTrue(chk[ic]["declared_changes_only"], chk[ic]["findings"])
+
     def test_release_delay_points_move_only_the_rwl_release(self):
         par = next(c for c in self.controls if c["variant"] == "rwl_late_hold" and c["kind"] == "op1" and c["sn"] == 0.9)
         seen = []
@@ -537,6 +739,13 @@ class DriverSweepAnalysis(unittest.TestCase):
         self.assertEqual((d2["fits_pin_release_90"], d2["slack_pin_release_90_ns"]), (None, None))
         self.assertIsNone(AD.slowest_crossing([]))
 
+    def test_controls_reproduction_reproduces_the_committed_block(self):
+        """Re-running the controls check on the committed results must give the committed block byte for byte (#459: the loop moved
+        to replay_lib.compare_prior_results; this anchors it to evidence the pre-refactor analyzer produced)."""
+        rd = HERE / "driver_sweep_results" / "20261010T141816Z"
+        s = json.loads((rd / "summary.json").read_text())
+        self.assertEqual(AD.controls_reproduction(s["results"], json.loads((rd / "manifest.json").read_text())), s["controls_reproduction"])
+
 
 class ManifestStatusSinglePointOfEdit(unittest.TestCase):
     def test_generator_manifest_status_follows_the_shared_constant(self):
@@ -575,6 +784,22 @@ class ManifestCsnProvenanceJson(unittest.TestCase):
                     for k in ("klt_version", "input_content_hash", "ground_c_ff", "coupling_c_ff", "coupled_nets"):
                         self.assertIn(k, prov)
                     self.assertNotIn(str(HERE.parent.parent), json.dumps(man["assumptions"]))
+
+    def test_fresh_manifests_pin_the_written_deck_and_request_files(self):
+        """``deck_sha256`` / ``request_sha256`` are the hashes of the files the generator wrote (#459: taken from the written files
+        through the shared ``sha256_hex``), so a re-read of the run directory verifies them."""
+        import hashlib
+        for gen, deck in ((G, "refresh_replay.spice"), (D, "rwl_driver_sweep.spice")):
+            with self.subTest(generator=gen.__name__):
+                with tempfile.TemporaryDirectory() as td:
+                    tmp = Path(td)
+                    trace = tmp / "trace.json"
+                    trace.write_text(json.dumps(golden()))
+                    self.assertEqual(gen.main([str(trace), "--results-dir", str(tmp / "out"), "--run-id", "probe"]), 0)
+                    run = tmp / "out" / "probe"
+                    man = json.loads((run / "manifest.json").read_text())
+                    self.assertEqual(man["deck_sha256"], hashlib.sha256((run / deck).read_bytes()).hexdigest())
+                    self.assertEqual(man["request_sha256"], hashlib.sha256((run / "request.json").read_bytes()).hexdigest())
 
 
 class Committed(unittest.TestCase):

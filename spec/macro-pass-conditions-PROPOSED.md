@@ -54,9 +54,10 @@ Legend. **Status**: `RATIFIED-CITED (file section)` or `ASSUMPTION`.
 27 C and 125 C, `VDD` = 1.8 V, which is the interval *proposed* in
 [`operating-range-decision-PROPOSED.md`](operating-range-decision-PROPOSED.md)
 section 6; if the keys do not ratify it, the fallback is the existing 15-point
-grid (5 corners x -40/27/125 C), on which fs/-40 C is already known to fail the
-Phase 3 criteria, and item 2/6 would be graded as failing there. Retention
-quantities are always evaluated at the worst-case corner, `sf`/125 C
+grid (5 corners x -40/27/125 C). Per the Q6 ruling (section 7), grade items
+2 and 6 on that full grid and report the fs/-40 C failures of the 10 fF
+`C_RBL` baseline (section 4) as failures.
+Retention quantities are always evaluated at the worst-case corner, `sf`/125 C
 (ratified section 2), in addition to the set.
 
 | # | Item | Quantity | Corner / temperature set | Pass threshold | Status | Testbench that will produce the evidence |
@@ -69,7 +70,7 @@ quantities are always evaluated at the worst-case corner, `sf`/125 C
 | 3a | Refresh controller | Maximum time since last write or refresh of any row, in wall-clock time (clock cycles x clock period) | Behavioral: idle, saturating foreground traffic, seeded random traffic; clock period chosen so cycles map to time at the declared frequency | <= 5.03 us (about 5.029945 us) for every row under every scenario, including reset-to-first-refresh | **RATIFIED-CITED** ([`retention-refresh-budget.md`](retention-refresh-budget.md) section 7) | `digital/refresh-scheduler/` (`tb_refresh_sched.v`, `run_tests.sh`, mutation check `run_mutation.sh` must *fail* when the scheduler is broken) |
 | 3b | Refresh controller | Foreground starvation: any request waiting while refresh is deferred, and refresh deferred by foreground | Same as 3a | Zero starved refreshes; every foreground request is served within a stated bound, and that bound is reported | ASSUMPTION (the bound itself is set by the operator question Q3, below) | `digital/refresh-scheduler/` |
 | 3c | Refresh controller | Refresh bandwidth overhead `(N_rows * t_row_refresh_op) / refresh_interval`, evaluated with the *design's own* `N_rows` and the measured `t_row_refresh_op` at the slowest corner | Slowest-read corner of the RESTRICTED set; `refresh_interval` = 5.03 us | <= 50 % | ASSUMPTION (rationale: leaves at least half of the bandwidth to foreground access; the formula is ratified, the limit is not; this is the cost the macro pays for density and is not hidden) | `sim/refresh-overhead/` (envelope, committed) fed by the macro's `t_row_refresh_op` once measured |
-| 4a | SPI control | Function: single-address read, write, refresh-status read; first and last valid address; invalid opcode and invalid address rejected with a status/error; interrupted frame and reset recovery | Digital, behavioral (no temperature dependence) | Every self-checking test passes, and the deliberately-broken mutant fails | ASSUMPTION (command set, mode, clock limit, framing are provisional until checked against the published Challenge #4 brief) | Planned: #83 (SPI-slave behavioral model and testbench); not yet committed |
+| 4a | SPI control | Function: single-address read, write, refresh-status read; first and last valid address; invalid opcode and invalid address rejected with a status/error; interrupted frame and reset recovery | Digital, behavioral (no temperature dependence) | Every self-checking test passes, and the deliberately-broken mutant fails | ASSUMPTION (command set, mode, clock limit, framing are provisional until checked against the published Challenge #4 brief) | Committed: #83 (closed), [`digital/spi-control/`](../digital/spi-control/README.md) — SPI-slave behavioral model and self-checking testbench; latest dated run 2026-11-11 (issue #273): 78 checks / 0 errors at both the `ratified` and `extracted` parameter bases and 8/8 mutation-check mutants killed; row remains **ungraded**: the ASSUMPTION (command set, mode, clock limit, framing versus the published Challenge #4 brief) is unresolved, and per-clause coverage of the quantity (interrupted frame, reset recovery, first/last valid address, invalid opcode and address rejection) is not assessed here |
 | 4b | SPI control | Data preservation and refresh deadline during SPI traffic at the maximum SCK | Digital, behavioral, with the 3a scenarios overlapped | Zero corrupted data; 3a threshold (<= 5.03 us) still met while SPI is active | **RATIFIED-CITED** for the 5.03 us bound (section 7), ASSUMPTION for the SCK limit | #83 testbench combined with `digital/refresh-scheduler/` |
 | 5a | Macro layout | Full-macro DRC | Corner-independent | `status: clean`, `violation_count: 0`, with the rule-deck coverage (layers checked, rules skipped) reported next to the result; a "clean" over a partial deck is reported as *informal*, not as a pass of this row | ASSUMPTION (the rows on the 4x4 array report only 6 of 16 deck layers; whether a released full deck exists is outside this repo, see Q5) | Planned: committed macro GDS plus fresh `klt drc` result JSON under `layout/` (same format as `layout/gain_cell_2t_array.drc.result.json`) |
 | 5b | Macro layout | Full-macro LVS and ERC | Corner-independent | LVS `match`, zero error-severity mismatches, 100 % of devices and nets matched; ERC clean; any warning-severity entries enumerated | ASSUMPTION (same reasoning; format as `layout/gain_cell_2t_array.lvs.result.json`, `layout/gain_cell_2t_array.erc.result.json`) | Planned: fresh LVS and ERC results for the macro GDS |
@@ -89,7 +90,7 @@ PROPOSED statement and any report against it is labelled provisional.
 | **Bitline capacitance** (`C_RBL` is a 10 fF ASSUMPTION; extraction is #80) | 2a, 2b, 2c, 2e, 3c, 6a, 6b, 6c, 6d | Every separation, latency and `t_row_refresh_op` figure scales with the read-bitline load; the ss/-40 C result was already shown sensitive to `C_RBL` and `t_sense` |
 | **Offset statistics** (no mismatch exists; #81) | 2e, 6d; indirectly 2a | The 6-sigma comparison needs sigma; `offset_yield_validated` is `false` in the committed summary |
 | **Operating-range ratification** (`operating-range-decision-PROPOSED.md`) | Every corner set above | RESTRICTED is a proposal; if rejected or changed, all sets change |
-| **Chipalooza Challenge #4 rules** (rules-4.html expected 2026-11-09 per [`docs/chipalooza/challenge-4-proposal.md`](../docs/chipalooza/challenge-4-proposal.md); observed live (HTTP 200, Challenge #4 rules content, slot size and I/O configuration still marked TBD there) as of 2026-11-23) | 4a, 4b (command set, mode, SCK limit), 5a, 5b (which deck counts as full), 6 as a whole (supply and corner definitions the harness uses) | SPI and sign-off details here are assumed from earlier rounds' rules. This record makes no rules-compliance claim |
+| **Chipalooza Challenge #4 rules** (`https://opencircuitdesign.com/chipalooza/rules-4.html` is published — Rule 2: "The official start date for the Chipalooza Challenge #4 is Monday, November 9, 2026." — checked and fetched 2026-11-23, HTTP 200; see [`docs/chipalooza/challenge-4-proposal.md`](../docs/chipalooza/challenge-4-proposal.md)) | **4a, 4b (command set, mode, SCK limit)**: not defined on the page (`SPI` and `SCK` do not appear on `rules-4.html`, fetched 2026-11-23; Rule 7 lists "Up to 24 digital controls (inputs) and 12 digital test signals (outputs) as needed", and Rule 20 states "The slot size and I/O configuration (TBD) will be specified in the harness repository"). **5a, 5b (which deck counts as full)**: not defined on the page (`rules-4.html`, fetched 2026-11-23, states in Rule 16 "Sign-off data is required (i.e., final DRC and LVS results)." and in Rule 18 "Every design should follow the repository template (once it has been made available)." and "The repository template will contain scripts for running basic sign-off verification"; `ERC` and which DRC/LVS rule deck or coverage threshold counts as full are not named on the page). **6 as a whole (supply and corner definitions the harness uses)**: defined on the page (fetched 2026-11-23) — nominal supplies in Rule 7 ("Supply voltages at 1.8V (digital) and 3.3V (analog)") and the corner-verification requirement and 110 °C ceiling in Rule 19 ("Post-layout designs must be verified over PVT corners for commercial spec (maximum 110°C is acceptable; a wider spec is obviously preferred)."); not defined on the page — any supply tolerance band (Rule 7 states nominal values only, with no +/- percentage or min/max rails), an enumerated process/temperature corner list or lower temperature bound (Rule 19 names only the 110 °C upper acceptability ceiling), and slot size / I/O configuration or test specifics in Rules 20 and 27 ("The slot size and I/O configuration (TBD) will be specified in the harness repository", "There will be updates regarding specifics of layout and test which have yet to be determined"). Whether the harness repository referenced by Rule 20 exists or defines any TBD item was not checked | SPI, sign-off deck and unenumerated PVT/supply details here remain assumed from earlier rounds' rules or repo proposals where `rules-4.html` (fetched 2026-11-23) leaves them unstated or TBD (the repo's proposed 125 C ceiling is hotter than Rule 19's 110 °C acceptability ceiling; no item's grading, pass threshold or Q7 ruling changes). This record makes no rules-compliance claim |
 | **Storage-node capacitance for the array** | 6b | The ratified retention uses the 1.106463 fF ASSUMED `C_SN` (section 3); the post-layout extraction is 0.605354 fF and gives 5.504 us at `sf`/125 C ([`docs/chipalooza/challenge-4-proposal.md`](../docs/chipalooza/challenge-4-proposal.md) section 4.1). The two are not reconciled (Q1) |
 | **`N_rows` and the real `t_row_refresh_op`** | 3c, 6c | Neither is ratified; the committed envelope covers `N_rows` 4 to 1024 as ASSUMPTION only |
 | **A sense cell design** (sizes are first pass) | 2a to 2e on the real cell | Sense-stage topology and sizes are an ASSUMPTION |
@@ -142,12 +143,26 @@ Not decided here; each needs a ruling or a key decision.
 - **Q4. Whether the 0.1 V, 10 fF, 10 ns, 0.9 V and 5 ns values stay as
   placeholders** or are replaced once #80 and #81 land. This record carries
   them forward only so something is gradable now.
+  **Answered 2026-11-23 (#393): keep.** Operator ruling, option `a`: every
+  placeholder stays exactly as written and results are graded against them,
+  reporting pass or fail. The extracted 0.955559 fF `C_RBL` is evidence beside
+  the 10 fF basis, not a threshold change; re-deriving thresholds at it
+  remains a two-key ratification matter (section 1 rule). Failures against the
+  placeholders (e.g. the fs/-40 C fallback point at 24.4799 mV on the 10 fF
+  baseline, below 0.1 V) are reported as failures, not relaxed.
 - **Q5. What counts as a "full" DRC/LVS pass** (rows 5a, 5b) while the
   rule deck is partial; and whether a "clean over a partial deck" result may
   be reported at all, and under what label.
 - **Q6. Fallback if the restricted range is not ratified.** Should items 2 and
-  6 then be graded against the full 15-point grid, where fs/-40 C is already
-  known to fail?
+  6 then be graded against the full 15-point grid, where the 10 fF baseline
+  fails at fs/-40 C?
+  **RULED 2026-11-23, option a** (issue #395, operator decision r19-q292):
+  grade on the full 15-point grid and report the fs/-40 C failures as
+  failures. No threshold, corner set or waiver changes; the ruling only fixes
+  the fallback grading rule. Options b (re-open the range) and c (grade on the
+  restricted set regardless) were rejected. This record stays PROPOSED and NOT
+  RATIFIED, and ratifying the range remains with #385. See
+  [`macro-pass-conditions-q6-fallback-decision.md`](macro-pass-conditions-q6-fallback-decision.md).
 - **Q7. Supply.** All committed grids are `VDD` = 1.8 V only. Is a supply
   tolerance band required before item 6 is graded?
 
