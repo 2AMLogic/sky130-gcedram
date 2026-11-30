@@ -339,6 +339,14 @@
       ]
     },
     {
+      "name": "PEX schematic-vs-extracted retention (issue #383) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/pex_bitcell_array/test_pex_bitcell_array.py"
+      ]
+    },
+    {
       "name": "klt drc --check gain_cell_2t.drc.result.json",
       "argv": [
         "klt",
@@ -375,6 +383,26 @@
         "lvs",
         "--check",
         "gain_cell_2t_array.lvs.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt drc --check sense_latch.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "sense_latch.drc.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt lvs --check sense_latch.lvs.result.json",
+      "argv": [
+        "klt",
+        "lvs",
+        "--check",
+        "sense_latch.lvs.result.json"
       ],
       "cwd": "layout"
     }

@@ -19,10 +19,6 @@ Writes NEW files (refuses to overwrite); ``--out-dir`` re-analyses a recorded ru
 """
 from __future__ import annotations
 
-import argparse
-import csv
-import hashlib
-import json
 import sys
 from pathlib import Path
 
@@ -36,6 +32,7 @@ from _evidence_common import load_json  # noqa: E402
 from _evidence_common import measurements_of  # noqa: E402
 from _evidence_common import PROPOSED_RANGE_SCOPE_REPLAY_PREFIX  # noqa: E402
 from _evidence_common import klt_provenance  # noqa: E402
+from _evidence_common import sha256_hex  # noqa: E402
 import analyze_refresh_op as AR  # noqa: E402
 import replay_lib as L  # noqa: E402
 
@@ -43,17 +40,11 @@ FRACS = AR.FRACS
 PRIMARY = AR.PRIMARY_FRAC
 LABEL_TOL_V = 0.025          # ASSUMPTION: |pre-read - label| above this = the label does not describe the level that was read
 REPRO_TOL_V = 0.005          # recorded-run reproduction tolerance on SN levels (same circuit; deck size changes solver steps)
-PRIOR_131 = HERE / "results" / "20261010T130000Z" / "summary.json"
-PRIOR_134 = HERE / "driver_sweep_results" / "20261010T141816Z" / "summary.json"
 PIC_TO_134 = {"pic_baseline_analog": "an_s0p1_r0_ic", "pic_rtl_hold": "rh_s0p1_r0_ic", "pic_rwl_late_hold": "rl_s0p1_r0_ic"}
 SENSE_FAMILY = {"baseline_analog": "analog_sense_timing"}      # every other base shares the RTL sense timing up to the decision probe
 DOCUMENTED_PIC_SENSE_FAIL = {("ss", 27), ("fs", 27)}           # README #134: stored-'1' 0.9 V sensed wrongly with the pin IC
 DOCUMENTED_UPLIFT_V = (0.07, 0.12)                             # README #134: legacy pre-read 'about 0.07-0.12 V above its label'
 DOCUMENTED_PIC_DROP_V = (-0.26, -0.12)                         # README #134: pin-IC pre-read minus legacy
-
-
-def pat(kind: str, sn: float) -> str:
-    return f"{kind}_{sn:g}"
 
 
 def record(meas: dict, mi: dict, corner: dict, sim_ok: bool) -> dict:
@@ -66,7 +57,7 @@ def record(meas: dict, mi: dict, corner: dict, sim_ok: bool) -> dict:
     sense = bool(sim_ok and dec is not None and d == intended)
     r = {f"restored_{int(f * 100)}": bool(sim_ok and AR.restored(mi["kind"], dec, sn, sn_ref, f)) for f in FRACS}
     rec = dict(corner=corner["process"], temp_c=corner["temperature_c"], instance=n, regime=mi["regime"], base=mi["base"], variant=mi["variant"],
-               init_negative=mi["init_negative"], restoration_negative=mi["base"] == "neg_missing_wb", pattern=pat(mi["kind"], mi["sn_v"]),
+               init_negative=mi["init_negative"], restoration_negative=mi["base"] == "neg_missing_wb", pattern=L.pattern_key(mi["kind"], mi["sn_v"]),
                kind=mi["kind"], intended_data=intended, intended_level_v=mi["sn_v"], sn_ic_row0_v=mi["sn_ic_row0_v"], pin_ic=mi["pin_ic"],
                t_prep_ns=mi["t_prep_ns"], sn_post_init_v=ini, achieved_post_write_v=ini if mi["regime"] == "physical" else None,
                sn_op_start_v=meas.get(f"snos_{n}"), pre_read_v=pre, t_pre_read_ns=mi["t_pre_read_ns"],
@@ -255,85 +246,43 @@ def documented_claims(rows: list[dict], results: list[dict]) -> dict:
                                                sense_correct_corners_by_base=sc))
 
 
-def reproduction(results: list[dict], rows: list[dict]) -> dict:
+def reproduction(results: list[dict]) -> dict:
+    """Does this run reproduce the recorded #131 (legacy regime) and #134 (pin_ic regime) verdicts and SN levels?"""
     out = {}
-    if PRIOR_131.exists():
-        prior = {(r["corner"], r["temp_c"], r["variant"]): r for r in load_json(PRIOR_131)["results"]}
-        mism, md, n = [], 0.0, 0
-        for r in results:
-            if r["regime"] != "legacy":
-                continue
-            p = prior.get((r["corner"], r["temp_c"], r["variant"]))
-            n += 1
-            if p is None:
-                mism.append(dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"], what="missing"))
-                continue
-            for w in ("sense_correct", "restore_success", "simulator_ok", "restore_success_by_fraction"):
-                if r[w] != p[w]:
-                    mism.append(dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"], what=w, now=r[w], recorded=p[w]))
-            for k, v in r["snend_by_pattern_v"].items():
-                pv = p["snend_by_pattern_v"].get(k)
-                if pv is not None and v is not None:
-                    md = max(md, abs(pv - v))
-        out["legacy_vs_131"] = dict(recorded_run="results/20261010T130000Z", compared=n, verdict_mismatches=mism, all_verdicts_reproduce=not mism,
-                                    max_abs_snend_diff_v=round(md, 6), snend_within_tolerance=md <= REPRO_TOL_V)
+    if L.PRIOR_131_SUMMARY.exists():
+        c = L.compare_prior_results(results, load_json(L.PRIOR_131_SUMMARY)["results"], select=lambda r: r["regime"] == "legacy",
+                                    verdict_keys=("sense_correct", "restore_success", "simulator_ok", "restore_success_by_fraction"))
+        md = c["max_abs_snend_diff_v"]
+        out["legacy_vs_131"] = dict(recorded_run="results/20261010T130000Z", compared=c["compared"], verdict_mismatches=c["mismatches"],
+                                    all_verdicts_reproduce=not c["mismatches"], max_abs_snend_diff_v=round(md, 6), snend_within_tolerance=md <= REPRO_TOL_V)
     else:
         out["legacy_vs_131"] = dict(checked=False)
-    if PRIOR_134.exists():
-        prior = {(r["corner"], r["temp_c"], r["variant"]): r for r in load_json(PRIOR_134)["results"] if r["variant"] in PIC_TO_134.values()}
-        mism, md, mp, n = [], 0.0, 0.0, 0
-        for r in results:
-            if r["variant"] not in PIC_TO_134:
-                continue
-            p = prior.get((r["corner"], r["temp_c"], PIC_TO_134[r["variant"]]))
-            n += 1
-            if p is None:
-                mism.append(dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"], what="missing"))
-                continue
-            for w in ("sense_correct", "restore_success", "simulator_ok", "restore_success_by_fraction", "sense_correct_by_pattern"):
-                if r[w] != p[w]:
-                    mism.append(dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"], what=w, now=r[w], recorded=p[w]))
-            for k, v in r["snend_by_pattern_v"].items():
-                pv = p["snend_by_pattern_v"].get(k)
-                if pv is not None and v is not None:
-                    md = max(md, abs(pv - v))
-            if r["base"] != "baseline_analog":        # #134 snpre was at 1.9 ns = the RTL pre-read probe (the analog baseline asserts at 4 ns)
-                for k, v in r["pre_read_by_pattern_v"].items():
-                    pv = p["snpre_by_pattern_v"].get(k)
-                    if pv is not None and v is not None:
-                        mp = max(mp, abs(pv - v))
-        out["pin_ic_vs_134_ic_artifact_check"] = dict(recorded_run="driver_sweep_results/20261010T141816Z", mapping=PIC_TO_134, compared=n,
-                                                       verdict_mismatches=mism, all_verdicts_reproduce=not mism, max_abs_snend_diff_v=round(md, 6),
-                                                       max_abs_pre_read_diff_v=round(mp, 6), within_tolerance=md <= REPRO_TOL_V and mp <= REPRO_TOL_V)
+    if L.PRIOR_134_SUMMARY.exists():
+        c = L.compare_prior_results(results, [r for r in load_json(L.PRIOR_134_SUMMARY)["results"] if r["variant"] in PIC_TO_134.values()],
+                                    select=lambda r: r["variant"] in PIC_TO_134, prior_variant=PIC_TO_134,
+                                    verdict_keys=("sense_correct", "restore_success", "simulator_ok", "restore_success_by_fraction", "sense_correct_by_pattern"),
+                                    # #134 snpre was at 1.9 ns = the RTL pre-read probe (the analog baseline asserts at 4 ns)
+                                    extra_diff=("pre_read_by_pattern_v", "snpre_by_pattern_v"), extra_when=lambda r: r["base"] != "baseline_analog")
+        md, mp = c["max_abs_snend_diff_v"], c["extra_max_abs_diff_v"]
+        out["pin_ic_vs_134_ic_artifact_check"] = dict(recorded_run="driver_sweep_results/20261010T141816Z", mapping=PIC_TO_134, compared=c["compared"],
+                                                      verdict_mismatches=c["mismatches"], all_verdicts_reproduce=not c["mismatches"], max_abs_snend_diff_v=round(md, 6),
+                                                      max_abs_pre_read_diff_v=round(mp, 6), within_tolerance=md <= REPRO_TOL_V and mp <= REPRO_TOL_V)
     else:
         out["pin_ic_vs_134_ic_artifact_check"] = dict(checked=False)
     return out
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--report", type=Path, default=None, help="default: <run_dir>/klt_report.json.gz")
-    ap.add_argument("--out-dir", type=Path, default=None, help="default: run_dir; use a NEW directory to re-analyse append-only")
-    a = ap.parse_args(argv)
-    rd = a.run_dir
-    out = a.out_dir or rd
-    out.mkdir(parents=True, exist_ok=True)
-    pts, summ = out / "points.csv", out / "summary.json"
-    for p in (pts, summ):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    man, check, rep = load_json(rd / "manifest.json"), load_json(rd / "consistency_check.json"), load_json(a.report or rd / "klt_report.json.gz")
+    opened = L.open_run(argv, __doc__.split("\n")[0], out_dir_help="default: run_dir; use a NEW directory to re-analyse append-only")
+    if opened is None:
+        return 2
+    man, check, rep, pts, summ = opened
     rows, results = [], []
     for c in rep["corners"]:
         r, s = corner_results(c, man, check)
         rows += r
         results += s
-    with pts.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    L.write_points_csv(pts, rows)
     summary = dict(
         run_id=man["run_id"], issue=man["issue"], status=man["status"],
         framing="matched initialization controls of the unchanged refresh-replay circuit (ideal drivers); the physical regime is a zero-hold "
@@ -341,7 +290,7 @@ def main(argv=None) -> int:
         scope=PROPOSED_RANGE_SCOPE_REPLAY_PREFIX + ", no mismatch (PROPOSED range, not ratified)",
         **klt_provenance(rep, hash_prefix="report_", engine=True),
         report_provenance=rep.get("provenance"),
-        analyzer_sha256_at_analysis=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        analyzer_sha256_at_analysis=sha256_hex(Path(__file__)),
         generated_deck_sha256=man["deck_sha256"], request_sha256=man["request_sha256"], pins=man["pins"], regimes=man["regimes"],
         preparation_assumptions=man["preparation_assumptions"], probe_definitions=man["probe_definitions"],
         criteria=dict(decide_v=AR.DECIDE_V, fracs=FRACS, primary_frac=PRIMARY, zero_max_v=AR.ZERO_MAX_V, label_tolerance_v=LABEL_TOL_V,
@@ -349,7 +298,7 @@ def main(argv=None) -> int:
         claims=dict(spec_changed=False, sense_threshold_changed=False, interval_changed=False, topology_changed=False, overlap_rule_changed=False,
                     physical_driver_validated=False, mismatch_validated=False, retention_hold_studied=False),
         declared_changes_only_all=all(c["declared_changes_only"] for c in check.values()),
-        reproduction=reproduction(results, rows),
+        reproduction=reproduction(results),
         documented_claims=documented_claims(rows, results),
         survival=survival(results),
         restore_among_sense_correct_records=restore_among_sense_correct_records(rows),
@@ -366,7 +315,7 @@ def main(argv=None) -> int:
         restore_ratio_high_but_sense_wrong=ratio_hides_sense(rows),
         regime_comparison=regime_comparison(rows),
         results=results)
-    summ.write_text(json.dumps(summary, indent=1) + "\n")
+    L.write_summary_json(summ, summary)
     print(f"wrote {pts} and {summ}")
     return 0
 
