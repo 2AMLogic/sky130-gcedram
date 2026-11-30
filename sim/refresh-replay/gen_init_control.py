@@ -29,7 +29,6 @@ consistency_check.json (declared-change-only proof per instance against its lega
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import sys
@@ -166,8 +165,7 @@ def build_deck(c_sn_f: float, insts: list[dict]) -> str:
     if out and out[-1] == "":
         out.pop()
     out.append("* explicit idle-high RWL pin initial conditions (pin_ic and physical regimes ONLY; legacy has none)")
-    for k in range(0, len(extra_ic), 4):
-        out.append(".ic " + " ".join(extra_ic[k:k + 4]))
+    out += S.ic_lines(extra_ic, per_line=4)
     out.append("")
     return "\n".join(out)
 
@@ -192,22 +190,7 @@ def build_request(insts: list[dict]) -> dict:
 
 
 # ---- verification: every instance differs from its legacy counterpart ONLY by its regime's declared changes ------------------
-SRC = ("vctl_", "vrs_", "ven_", "venb_", "vww_", "vwc_")
 PREP = ("vpw_", "vpc_", "spw_")
-NODE_OF = {"vctl_": "ctl", "vrs_": "rwls", "ven_": "en", "vww_": "wwl", "vwc_": "wbc"}
-
-
-def _split(lines: list[str]):
-    src, prep, other = {}, {}, []
-    for ln in lines:
-        pre = ln.split("_", 1)[0] + "_"
-        if pre in SRC:
-            src[pre] = ln
-        elif pre in PREP:
-            prep[pre] = ln
-        else:
-            other.append(ln)
-    return src, prep, other
 
 
 def expected_ics(leg_ics: dict, inst: dict) -> dict:
@@ -226,8 +209,8 @@ def verify(deck: str, insts: list[dict]) -> dict:
         n = i["name"]
         f = []
         leg = by[i["legacy_name"]]
-        ls, lp, lo = _split(inst_lines(deck, leg["name"]))
-        s, p, o = _split(inst_lines(deck, n))
+        ls, lp, lo = L.split_inst_lines(inst_lines(deck, leg["name"]), PREP)
+        s, p, o = L.split_inst_lines(inst_lines(deck, n), PREP)
         if o != lo:
             f.append(dict(kind="structure_changed"))
         if ic_tokens(deck, n) != expected_ics(ic_tokens(deck, leg["name"]), i):
@@ -241,7 +224,7 @@ def verify(deck: str, insts: list[dict]) -> dict:
             want = {k: v for k, v in zip(PREP, [ln.replace(i["name"], "@") for ln in prep_lines(i)[1:]])}
             if p != want:
                 f.append(dict(kind="preparation_driver_not_declared_one", got=p, expected=want))
-            # venb_ (latch-header half of the enable) is not in NODE_OF: it must be the exact complement of the ven_ waveform
+            # venb_ (latch-header half of the enable) is not in SRC_NODE_MAP: it must be the exact complement of the ven_ waveform
             # (verified against the shifted legacy one in the loop below) on the legacy instance's own source terminals
             if s.get("venb_") is None:
                 f.append(dict(kind="source_missing", source="venb_"))
@@ -255,7 +238,7 @@ def verify(deck: str, insts: list[dict]) -> dict:
                         f.append(dict(kind="enb_not_complement_of_en", source="venb_", got=[bi, be], expected=[ei, ee]))
                 except (KeyError, IndexError, ValueError) as ex:
                     f.append(dict(kind="source_unparsable", source="venb_", detail=str(ex)))
-            for pre, node in NODE_OF.items():
+            for pre, node in L.SRC_NODE_MAP.items():
                 inv = L.PIN_MAP[next(k for k, v in L.PIN_MAP.items() if v["node"] == node)]["invert"]
                 try:
                     gi, ge = L.pwl_to_edges(s[pre].split(None, 3)[3], inv)
@@ -324,7 +307,7 @@ def main(argv=None) -> int:
             snos="physical only: SN at op start - 0.1 ns (after the WBL return and switch open)",
             dec="signed latch decision d = V(rbl) - V(ref) just before the op WWL rise (stored '1' -> d <= -0.9 V, '0' -> d >= +0.9 V)",
             snend="SN at the gating restore probe (#131 control value, +T_PREP in the physical regime)"),
-        deck_sha256=hashlib.sha256(deck.encode()).hexdigest(), request_sha256=hashlib.sha256((json.dumps(req, indent=1) + "\n").encode()).hexdigest(),
+        deck_sha256=sha(run_dir / "init_control.spice"), request_sha256=sha(run_dir / "request.json"),
         patterns=[dict(kind=k, sn_v=v) for k, v in GR.PATTERNS],
         instances=[dict(name=p["name"], kind=p["kind"], sn_v=p["sn"], variant=p["variant"], regime=p["regime"], base=p["base"],
                         legacy_instance=p["legacy_name"], prep_write=p["prep_write"], init_negative=p["init_negative"], pin_ic=p["pin_ic"],

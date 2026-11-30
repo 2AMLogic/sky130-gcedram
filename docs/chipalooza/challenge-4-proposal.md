@@ -11,9 +11,7 @@ the challenge's submission process (see
 proposal](https://github.com/2AMLogic/sky130-temp-por/blob/main/docs/chipalooza/challenge-4-proposal.md)
 for a sibling repo's version of that same process, on the same PDK).
 
-**Rules status (as of this writing, 2026-09-05): Challenge #4's own rules
-page (`rules-4.html`) is not yet published** — the organizers' calendar puts
-launch at 2026-11-09. Per
+**Rules status (as of this writing, 2026-09-05): Challenge #4's own rules page (`rules-4.html`) is not yet published** — the organizers' calendar puts launch at 2026-11-09. Per
 [2AMLogic/2am#542](https://github.com/2AMLogic/2am/issues/542) (the epic
 this issue is a phase of), this document assumes the structure common to
 the two *published* briefs (`rules-2.html`/`rules-3.html`): a template
@@ -28,6 +26,8 @@ must re-check every assumption in this document against the real brief
 before any submission — this document is **not** a claim that Challenge
 #4's actual rules match this assumption, only the best available structure
 to design against today.
+
+*(Update, 2026-11-23: `https://opencircuitdesign.com/chipalooza/rules-4.html` published for the 2026-11-09 launch — Rule 2: "The official start date for the Chipalooza Challenge #4 is Monday, November 9, 2026." — and was read 2026-11-23; the 2026-09-05 paragraph above stays as a dated historical statement, and dependency-row item checks are recorded in [`spec/macro-pass-conditions-PROPOSED.md`](../../spec/macro-pass-conditions-PROPOSED.md) §4.)*
 
 **Repository status as of `main` @ `4de3e77`, checked 2026-11-14.** Every
 statement below about what this repository does and does not contain was
@@ -124,9 +124,16 @@ consistent with the repo README's own "Supply" row: *"sky130 standard
 | 1.8 V digital | **The only supply anything committed here uses.** Every measured, extracted or simulated evidence point in this document (leakage, retention, sense, refresh, DRC/LVS) is at `VDD` = 1.8 V against `nfet_01v8`/`pfet_01v8` — and the cold-corner `nfet_01v8_lvt` remedy variants noted above run on the same deck at the same 1.8 V rail. |
 | 3.3 V analog | **Not yet exercised by anything committed in this repo.** The sense stage that now exists is a 1.8 V latch at schematic level (§3), and no I/O buffer, level shifter or boosted-wordline charge pump is designed anywhere; a macro-ready sense path or refresh controller may still need 3.3 V-class devices for those functions (an open item the README itself flags: "boosted wordline is a design decision to record"). This document does not assert either way; it is an undesigned macro-integration decision, not a rail anything committed here currently consumes. |
 
-If Challenge #4's real (unpublished) brief forces a specific voltage split
+If Challenge #4's real (unpublished as of 2026-09-05; `rules-4.html`,
+published 2026-11-09 and fetched 2026-11-23, states in Rule 7 "Supply voltages
+at 1.8V (digital) and 3.3V (analog)" and in Rule 10 "The harness chip will be
+designed with a 1.8V logic library and the standard Sky130 PDK dual 1.8V
+core, 3.3V periphery pad library.", while Rule 20 leaves "The slot size and
+I/O configuration (TBD) will be specified in the harness repository" —
+harness repository not checked) brief forces a specific voltage split
 that differs from this reconciliation, that is a rail-flavor decision this
-document cannot resolve pre-publication and pre-periphery-design.
+document could not resolve pre-publication and still cannot resolve
+pre-periphery-design.
 
 ### 2.2 Harness-supplied bandgap bias voltage / current sources — not yet exercised
 
@@ -359,7 +366,7 @@ against, not the typ/max figures.
 
 | Parameter | Value | Status | Evidence |
 |---|---|---|---|
-| Refresh-interval upper bound (worst case, 2x margin ASSUMPTION) | ~5.03 µs | **Ratified**, per [`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) §7 | Derived as `t_retention / 2` from the spec's **ASSUMED**-`C_SN` retention row (1.106463 fF → ~10.06 µs; 10.06 / 2 = ~5.03) — **not** from §4.1's min row, which re-derives retention from the layout-*extracted* `C_SN` and gives 5.504 µs at the same worst-case corner (halving to ~2.75 µs). The 2x margin factor is itself an explicit ASSUMPTION, not a measurement. [`sim/refresh-overhead/README.md`](../../sim/refresh-overhead/README.md) records both rows and labels the extracted one *"newer evidence the spec does not yet reflect"*: ~5.03 µs is the ratified bound, ~2.75 µs is **not** ratified, and re-ratification is `spec/`'s two-key decision-record process, not this document's |
+| Refresh-interval upper bound (worst case, 2x margin ASSUMPTION) | ~5.03 µs | **Ratified**, per [`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) §7 | Derived as `t_retention / 2` from the spec's **ASSUMED**-`C_SN` retention row (1.106463 fF → ~10.06 µs; 10.06 / 2 = ~5.03) — **not** from §4.1's min row, which re-derives retention from the layout-*extracted* `C_SN` and gives 5.504 µs at the same worst-case corner (halving to ~2.75 µs). The 2x margin factor is itself an explicit ASSUMPTION, not a measurement. [`sim/refresh-overhead/README.md`](../../sim/refresh-overhead/README.md), [read at the `4de3e77` snapshot](https://github.com/2AMLogic/sky130-gcedram/blob/4de3e778159f3cea6545cf518fc8978d13408e2d/sim/refresh-overhead/README.md#L30-L35), records both rows and labels the extracted one *"newer evidence the spec does not yet reflect"*: ~5.03 µs is the ratified bound, ~2.75 µs is **not** ratified, and re-ratification is `spec/`'s two-key decision-record process, not this document's |
 | Refresh-bandwidth overhead (numeric %) | not statable as a macro figure | **Unmet — no macro array exists to size.** An envelope now exists; the macro's `N_rows` still does not | Two committed layers, still short of a macro claim. (a) [`sim/refresh-overhead/`](../../sim/refresh-overhead/) evaluates §7's ratified formula over `N_rows` = 4…1024 (powers of two) × four `t_row_refresh_op` scenarios at the worst-case corner; it calls itself *"a refresh-cost envelope, not a macro claim"* and its phase durations are declared ASSUMPTIONs borrowed from other decks. (b) [`sim/refresh-op/`](../../sim/refresh-op/) has since **simulated** `t_row_refresh_op` at the slowest restricted corner (14 ns at a searched-minimum sense, 22 ns with the 10 ns contract sense), so that input is no longer a borrowed assumption — but `N_rows` remains one (*"array not designed"*; the scheduler RTL carries it as a parameter), and both the ratified and the extracted interval are in play. Per CLAUDE.md this document does not pick an `N_rows` to force a single percentage |
 
 ### 4.3 Bitcell topology and density
