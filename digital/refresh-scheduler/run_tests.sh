@@ -12,7 +12,7 @@ for basis in ratified extracted; do
     iverilog -g2012 -o "$build/t.vvp" -P tb_refresh_sched.INTERVAL="$interval" \
       -P tb_refresh_sched.SCENARIO="$sc" "$src" "$here/tb_refresh_sched.v"
     out="$(vvp "$build/t.vvp")"
-    echo "[$basis] $(echo "$out" | grep -E 'RESULT|VIOLATION|LIVENESS' | head -3)"
+    echo "[$basis] $(echo "$out" | grep -E 'RESULT|VIOLATION|LIVENESS|INCOMPLETE' | head -3)"
     echo "$out" | grep -q 'TB_RESULT: PASS' || fail=1
   done
 done

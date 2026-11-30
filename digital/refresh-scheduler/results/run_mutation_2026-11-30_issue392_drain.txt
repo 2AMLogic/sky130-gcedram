@@ -1,0 +1,9 @@
+# run_mutation.sh, iverilog version 13.0, base ba34487 + #392 Doctor fix (drain/INCOMPLETE accounting), 2026-11-30
+baseline: PASS
+MUTANT never_refresh: killed
+MUTANT urgent_late_by_guard: killed
+MUTANT ptr_skips_rows: killed
+MUTANT never_urgent: killed
+MUTANT foreground_starves: killed
+MUTANT urgent_ignores_ext_op: killed
+MUTATION CHECK PASS
