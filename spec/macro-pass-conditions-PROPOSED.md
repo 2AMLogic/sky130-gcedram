@@ -75,7 +75,8 @@ since landed on `main`:
 
 Landed results are graded against the thresholds above, not the reverse. Two
 landed failures are on record for traceability, stated here because the row
-2a evidence cell belongs to a separate open change (#312, PR #318): on the
+2a evidence cell is owned by the separate changes #312 (PR #318, merged
+2026-11-22) and #317 (PR #322), not by this record: on the
 RESTRICTED set the 10 fF baseline's minimum `column_all_rows` separation
 (328.8502 mV, `fs`/27 C, refresh-bound age,
 [`sim/loaded-column/results/summary_20261114T091445Z.json`](../sim/loaded-column/results/summary_20261114T091445Z.json))
@@ -141,9 +142,10 @@ Legend. **Status**: `RATIFIED-CITED (file section)` or `ASSUMPTION`.
 27 C and 125 C, `VDD` = 1.8 V, which is the interval *proposed* in
 [`operating-range-decision-PROPOSED.md`](operating-range-decision-PROPOSED.md)
 section 6; if the keys do not ratify it, the fallback is the existing 15-point
-grid (5 corners x -40/27/125 C), on which fs/-40 C is already known to fail the
-Phase 3 criteria, and item 2/6 would be graded as failing there. Retention
-quantities are always evaluated at the worst-case corner, `sf`/125 C
+grid (5 corners x -40/27/125 C). Per the Q6 ruling (section 7), grade items
+2 and 6 on that full grid and report the fs/-40 C failures of the 10 fF
+`C_RBL` baseline (section 4) as failures.
+Retention quantities are always evaluated at the worst-case corner, `sf`/125 C
 (ratified section 2), in addition to the set.
 
 **Statistical rows.** Rows **2e** and **6d** are statistical: their evidence
@@ -219,10 +221,12 @@ not ratify, and no agent, label or merge changes the status line above.
 
 ## 7. Open questions for the operator
 
-Not decided here; each needs a ruling or a key decision. Q2 to Q7 are filed
-as operator decision issues (2026-11-20, issue #386), each with ranked
-options and a recommendation; the links are below. Q1 is already with the
-operator in #208 (PR #223).
+Q2 to Q7 were filed as operator decision issues (2026-11-20, issue #386),
+each with ranked options and a recommendation; the links are below. Q4 (#393)
+and Q6 (#395) have since been ruled and closed (2026-11-23); their bullets
+record the rulings. Q2 (#391), Q3 (#392), Q5 (#394) and Q7 (#396) are not
+decided here and each still needs a ruling or a key decision. Q1 is already
+with the operator in #208 (PR #223).
 
 - **Q1. Refresh margin versus the extracted `C_SN`.** The ratified 5.03 us
   interval is half of 10.06 us, which rests on the ASSUMED 1.106463 fF. The
@@ -239,16 +243,27 @@ operator in #208 (PR #223).
   3c) the right ceiling for this macro's claim? *Filed as #392.*
 - **Q4. Whether the 0.1 V, 10 fF, 10 ns, 0.9 V and 5 ns values stay as
   placeholders** or are replaced once #80 and #81 land. This record carries
-  them forward only so something is gradable now. Both inputs have landed
-  (section 1, dated update); the question is now whether the placeholders
-  stay as the graded thresholds. *Filed as #393.*
+  them forward only so something is gradable now.
+  **Answered 2026-11-23 (#393): keep.** Operator ruling, option `a`: every
+  placeholder stays exactly as written and results are graded against them,
+  reporting pass or fail. The extracted 0.955559 fF `C_RBL` is evidence beside
+  the 10 fF basis, not a threshold change; re-deriving thresholds at it
+  remains a two-key ratification matter (section 1 rule). Failures against the
+  placeholders (e.g. the fs/-40 C fallback point at 24.4799 mV on the 10 fF
+  baseline, below 0.1 V) are reported as failures, not relaxed.
 - **Q5. What counts as a "full" DRC/LVS pass** (rows 5a, 5b) while the
   rule deck is partial; and whether a "clean over a partial deck" result may
   be reported at all, and under what label. *Filed as #394.*
 - **Q6. Fallback if the restricted range is not ratified.** Should items 2 and
-  6 then be graded against the full 15-point grid, where fs/-40 C is already
-  known to fail? *Filed as #395. The range review itself — the ratification PR
-  and both key reviews — is #385's.*
+  6 then be graded against the full 15-point grid, where the 10 fF baseline
+  fails at fs/-40 C?
+  **RULED 2026-11-23, option a** (issue #395, operator decision r19-q292):
+  grade on the full 15-point grid and report the fs/-40 C failures as
+  failures. No threshold, corner set or waiver changes; the ruling only fixes
+  the fallback grading rule. Options b (re-open the range) and c (grade on the
+  restricted set regardless) were rejected. This record stays PROPOSED and NOT
+  RATIFIED, and ratifying the range remains with #385. See
+  [`macro-pass-conditions-q6-fallback-decision.md`](macro-pass-conditions-q6-fallback-decision.md).
 - **Q7. Supply.** All committed grids are `VDD` = 1.8 V only. Is a supply
   tolerance band required before item 6 is graded? *Filed as #396.*
 
