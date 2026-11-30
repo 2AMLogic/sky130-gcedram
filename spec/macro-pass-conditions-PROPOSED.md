@@ -65,7 +65,13 @@ since landed on `main`:
   and the separate end-to-end cell study
   [`mismatch_cell_summary_20261115T115950Z.json`](../sim/sense-mismatch/results/mismatch_cell_summary_20261115T115950Z.json);
   both raw reports carry the same executed stamp. The row-2e consequence is
-  recorded in the row itself and in section 4.
+  recorded in the row itself and in section 4. The later #384 yield campaign
+  is committed too
+  ([`klt_yield_report_row2e_20261120T203548Z.txt`](../sim/sense-mismatch/results/klt_yield_report_row2e_20261120T203548Z.txt),
+  64 draws per corner, 4 corners; worst fitted sigma 20.19 mV at `sf_mm`/125 C,
+  [`sim/sense-mismatch/README.md`](../sim/sense-mismatch/README.md)). It pools
+  samples across corners, so it does not establish a worst-corner six-sigma
+  tail; the yield target itself stays open (Q2).
 
 Landed results are graded against the thresholds above, not the reverse. Two
 landed failures are on record for traceability, stated here because the row
@@ -80,8 +86,8 @@ age at the extracted 0.955559 fF load measures **0.102376 V and passes**
 (variant `crbl_ext4row`, 15 PVT points x 2 ages, 30/30 pass on separation,
 latency and disturb;
 [`sim/loaded-column/extracted-crbl/results/20261029T203633Z/summary.json`](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/summary.json),
-#88). That pairing does **not** isolate load, because the PDK revision differs
-between the two campaigns: the November 10 fF baseline executed under
+#88). That pairing does **not** isolate load, because the storage-node capacitance
+and the PDK revision both differ between the two campaigns: the November 10 fF baseline executed under
 `open_pdks f6eeac7`, while the October campaign's executed worker stamp
 (`environment.remote.worker_environment.pdk.stamp_text` in its raw
 `klt_report_*.json.gz`) is `open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b`
@@ -90,11 +96,17 @@ between the two campaigns: the November 10 fF baseline executed under
 carries its own in-run 10 fF control, variant `ref_crbl_10f`, at the same
 `c6d73a3` pin, deck family and `IDEAL` periphery: at `fs`/-40 C
 refresh-bound age it measures **16.733 mV** against 102.376 mV for
-`crbl_ext4row`, so the load-only comparison is 16.733 mV to 102.376 mV. The
-two 10 fF figures at the identical point (24.4799 mV at `f6eeac7`, 16.733 mV
-at `c6d73a3`) differ by 7.747 mV across the PDK step alone, more than the
-2.376 mV by which the extracted result clears the 0.1 V threshold, so the
-clearance is not claimed to carry over to the newer pin. The 10 fF fallback-grid
+`crbl_ext4row`, but that control is not a load-only comparison either: its deck
+keeps the Phase 2 `C_SN` of 0.605354 fF (`PHASE2_C_SN_FF` in
+`gen_column_klt.py`), while `crbl_ext4row` uses the extracted 0.672741 fF. Both
+`C_SN` and `C_RBL` change between 16.733 mV and 102.376 mV, and the data do not
+apportion the 85.643 mV difference between them. The two 10 fF figures at the
+identical point (24.4799 mV at `f6eeac7`, 16.733 mV at `c6d73a3`) differ by
+7.747 mV across three changes made together: the PDK revision, `C_SN`
+(0.672741 fF in the November baseline, 0.605354 fF in the October control) and
+ngspice 47 against 46. Those runs do not attribute the 7.747 mV to any one of
+them. It exceeds the 2.376 mV by which the extracted result clears the 0.1 V
+threshold, so the clearance is not claimed to carry over to the newer pin. The 10 fF fallback-grid
 failure stands on either pin. The extracted-load result is cited alongside the
 10 fF failure, not in place of it,
 and carries its own caveats: `baseline_periphery` is `IDEAL`
@@ -169,7 +181,7 @@ PROPOSED statement and any report against it is labelled provisional.
 | Outstanding input | Conditions that depend on it | Why |
 |---|---|---|
 | **Bitline capacitance** (4-row extraction landed: worst total 0.955559 fF on `rbl_2`, [`layout/gain_cell_2t_array.parasitics.summary.json`](../layout/gain_cell_2t_array.parasitics.summary.json), #80/#88/#261; the 10 fF baseline and the 2 fF sensitivity run remain ASSUMPTIONs — Q4, #393) | 2a, 2b have extracted-load evidence: the committed `crbl_ext4row` column campaign ([`summary.json`](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/summary.json), #88; 15 PVT points x 2 ages, 30/30 pass; min separation 0.102376 V and worst stored-'1' latency 9.145 ns, both at `fs`/-40 C refresh-bound age; max read disturb 0.060185 V), with `baseline_periphery: IDEAL` and the lightest-load bounding caveat (section 1), alongside the 10 fF baseline ([`sim/loaded-column/results/summary_20261114T091445Z.json`](../sim/loaded-column/results/summary_20261114T091445Z.json)), which fails 2a on the fallback grid; 2c is **not yet gradable**, and 2d is graded provisionally (below): the corrected-latch re-runs at the extracted load ([design card](../sim/sense-stage/results/sense_summary_20261118T194931Z.json), [layout card](../sim/sense-stage/results/sense_summary_20261118T194901Z.json), executed stamp `open_pdks f6eeac7`) sweep the storage node directly ("sweep, not a measurement", [`sim/sense-stage/README.md`](../sim/sense-stage/README.md)), so they bound the minimum resolvable level but do not establish the achieved aged level; grading 2c needs the column study's measured aged level mapped onto that sweep at the matching corner and card (the sense-stage `phase3_stored1_after_write_min_v` is imported from the older Phase 3 study, so that sweep cannot grade 2d). **2d is gradable provisionally, from the column campaign itself**: its `cases.csv.gz` ([`20261029T203633Z`](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/cases.csv.gz)) carries `v_sn_r{0..3}_after_write_v` and `v_sn_r{0..3}_preread_v` in the same cases (select `stored_value` = 1 and use `sel_row` to choose the selected row's fields). For variant `crbl_ext4row`, this design card, this 0.955559 fF load, executed worker stamp `c6d73a3` (section 1) and `IDEAL` periphery: RESTRICTED set (27/125 C, 640 stored-'1' cases) minimum after-write **0.938086 V** (`fs`/27 C, fresh) and minimum preread **0.934665 V** (`fs`/27 C, refresh-bound age), both **pass** the 0.9 V floor; the fallback grid adds -40 C (320 stored-'1' cases) with minimum after-write **0.869663 V** (`fs`/-40 C, fresh) and minimum preread **0.866505 V** (`fs`/-40 C, refresh-bound age), both **fail** it, reported as a failure (Q6, #395). The 0.9 V threshold is untouched. Full-macro grading of 2d stays open: it waits on a macro-sized bitline extraction and real periphery. 2c is the only row of the pair whose "not yet gradable" reason holds, because the column-to-sweep mapping does not exist; 2e still evidenced only on the 10 fF baseline (the mismatch studies); 3c, 6a, 6b, 6c, 6d wait on a macro-sized bitline extraction, which does not exist (4 rows of wiring only) | Every separation, latency and `t_row_refresh_op` figure scales with the read-bitline load; the ss/-40 C result was already shown sensitive to `C_RBL` and `t_sense` |
-| **Offset statistics** (landed at the 10 fF baseline: stage study [`mismatch_summary_20261115T115508Z.json`](../sim/sense-mismatch/results/mismatch_summary_20261115T115508Z.json) — worst latch sigma 19.149 mV from `probit_fit_nominal_d` (the same file's `probit_fit_din` worst-corner sigma is larger, 19.6296 mV, 6 sigma = 117.778 mV, which leaves the 2e conclusion unchanged), 95% CI 18.0904-20.2901, n=40 x 4 corners — and end-to-end cell study [`mismatch_cell_summary_20261115T115950Z.json`](../sim/sense-mismatch/results/mismatch_cell_summary_20261115T115950Z.json); #81, #249) | 2e gradable now as a provisional numerical comparison (6 sigma = 114.894 mV vs measured minimum restricted-set separation 328.8502 mV; see the row); full grading and the yield report are #384's and the target itself is Q2 (#391); 6d waits on mismatch evidence at the extracted-macro load, which does not exist; 2a indirectly | `offset_yield_validated` stays `false` in the committed summaries: the tail beyond 40 samples is unresolved, the capacitor mismatch family is unconfirmed for the PDK, and read-device spread is not folded into the latch sigma |
+| **Offset statistics** (landed at the 10 fF baseline: stage study [`mismatch_summary_20261115T115508Z.json`](../sim/sense-mismatch/results/mismatch_summary_20261115T115508Z.json) — worst latch sigma 19.149 mV from `probit_fit_nominal_d` (the same file's `probit_fit_din` worst-corner sigma is larger, 19.6296 mV, 6 sigma = 117.778 mV, which leaves the 2e conclusion unchanged), 95% CI 18.0904-20.2901, n=40 x 4 corners — and end-to-end cell study [`mismatch_cell_summary_20261115T115950Z.json`](../sim/sense-mismatch/results/mismatch_cell_summary_20261115T115950Z.json); #81, #249) | 2e gradable now as a provisional numerical comparison (6 sigma = 114.894 mV vs measured minimum restricted-set separation 328.8502 mV; see the row); the committed #384 yield report (64 draws per corner, pooled across 4 corners, worst fitted sigma 20.19 mV; not a worst-corner tail) is distinct from this 40-draw study, and full grading is still open; the target itself is Q2 (#391); 6d waits on mismatch evidence at the extracted-macro load, which does not exist; 2a indirectly | `offset_yield_validated` stays `false` in the committed summaries: the tail beyond 40 samples is unresolved, the capacitor mismatch family is unconfirmed for the PDK, and read-device spread is not folded into the latch sigma |
 | **Operating-range ratification** (`operating-range-decision-PROPOSED.md`) | Every corner set above | RESTRICTED is a proposal; if rejected or changed, all sets change |
 | **Chipalooza Challenge #4 rules** (rules-4.html publishes 2026-11-09 per [`docs/chipalooza/challenge-4-proposal.md`](../docs/chipalooza/challenge-4-proposal.md)) | 4a, 4b (command set, mode, SCK limit), 5a, 5b (which deck counts as full), 6 as a whole (supply and corner definitions the harness uses) | SPI and sign-off details here are assumed from earlier rounds' rules. This record makes no rules-compliance claim |
 | **Storage-node capacitance for the array** | 6b | The ratified retention uses the 1.106463 fF ASSUMED `C_SN` (section 3); the post-layout extraction is 0.605354 fF and gives 5.504 us at `sf`/125 C ([`docs/chipalooza/challenge-4-proposal.md`](../docs/chipalooza/challenge-4-proposal.md) section 4.1). The two are not reconciled (Q1) |
