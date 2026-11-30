@@ -80,21 +80,35 @@ age at the extracted 0.955559 fF load measures **0.102376 V and passes**
 (variant `crbl_ext4row`, 15 PVT points x 2 ages, 30/30 pass on separation,
 latency and disturb;
 [`sim/loaded-column/extracted-crbl/results/20261029T203633Z/summary.json`](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/summary.json),
-#88). That pairing does **not** isolate load, because the PDK revision differs
-between the two campaigns: the November 10 fF baseline executed under
-`open_pdks f6eeac7`, while the October campaign's executed worker stamp
-(`environment.remote.worker_environment.pdk.stamp_text` in its raw
-`klt_report_*.json.gz`) is `open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b`
-(`c6d73a3`; the same reports' client-side `provenance.pdk.version` reads
-`f6eeac7`, which does not show what the worker ran). The October campaign
-carries its own in-run 10 fF control, variant `ref_crbl_10f`, at the same
-`c6d73a3` pin, deck family and `IDEAL` periphery: at `fs`/-40 C
-refresh-bound age it measures **16.733 mV** against 102.376 mV for
-`crbl_ext4row`, so the load-only comparison is 16.733 mV to 102.376 mV. The
-two 10 fF figures at the identical point (24.4799 mV at `f6eeac7`, 16.733 mV
-at `c6d73a3`) differ by 7.747 mV across the PDK step alone, more than the
-2.376 mV by which the extracted result clears the 0.1 V threshold, so the
-clearance is not claimed to carry over to the newer pin. The 10 fF fallback-grid
+#88). That pairing does **not** isolate load or the PDK step: the PDK revision
+differs between the two campaigns (the November 10 fF baseline executed under
+`open_pdks f6eeac7`, while the October campaign's executed worker stamp,
+`environment.remote.worker_environment.pdk.stamp_text` in its raw
+`klt_report_*.json.gz`, is `open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b`,
+`c6d73a3`; the same reports' client-side `provenance.pdk.version` reads
+`f6eeac7`, which does not show what the worker ran). The storage-node
+capacitance `C_SN` also differs between some of the runs, and it matters: the
+storage node drives the read NFET gate, so a given charge lost over the dwell
+shifts that gate voltage by `dQ/C_SN`, and the resulting read current
+discharges `C_RBL`. At `fs`/-40 C, refresh-bound age, the three observations
+are:
+
+| Run | Executed `open_pdks` | `C_RBL` | `C_SN` | Column separation |
+|---|---|---:|---:|---:|
+| October 10 fF reproduction control (`ref_crbl_10f`) | `c6d73a3` | 10 fF | 0.605354 fF | 16.733 mV |
+| October four-row extracted load (`crbl_ext4row`) | `c6d73a3` | 0.955559 fF | 0.672741 fF | 102.376 mV |
+| November 10 fF baseline | `f6eeac7` | 10 fF | 0.672741 fF | 24.4799 mV |
+
+The October pair changes `C_RBL` and `C_SN` together, and the two 10 fF runs
+change the executed PDK revision and `C_SN` together, so neither difference is
+attributed to a single cause here. The one comparison that holds `C_SN`, the
+PDK pin and the deck family fixed is the October pair of extracted-card runs
+at `C_SN` = 0.672741 fF: **74.869 mV at 2 fF** against **102.376 mV at
+0.955559 fF** (variants `crbl_2f` and `crbl_ext4row`, same summary), which
+isolates `C_RBL` over that range. The 7.747 mV spread between the two 10 fF
+figures is larger than the 2.376 mV by which the extracted result clears the
+0.1 V threshold, so the clearance is not claimed to carry over to the newer
+pin. The 10 fF fallback-grid
 failure stands on either pin. The extracted-load result is cited alongside the
 10 fF failure, not in place of it,
 and carries its own caveats: `baseline_periphery` is `IDEAL`
@@ -153,7 +167,7 @@ from this statement.
 | 2b | Sense amplifier | Stored-'1' latency to the 0.1 V droop; read disturb | RESTRICTED | Latency <= 10 ns for every stored-'1' case; read disturb <= 0.1 V | ASSUMPTION (placeholders from the same study; 10 ns and 0.1 V) | same as 2a |
 | 2c | Sense amplifier | Correct-sign latch decision, full swing, with a stored-level at the *achievable* written level (not an idealized level) aged to the refresh bound | RESTRICTED | `\|d\|` >= 0.9 V at full swing, correct sign, within 5 ns of enable, every point; negative control (stored '0' never read as '1') passes | ASSUMPTION (decision criterion as stated in [`sim/sense-stage/README.md`](../sim/sense-stage/README.md) "Inputs") | `sim/sense-stage/` (`request.json`, `analyze_sense_stage.py`, `test_sense_stage.py`) |
 | 2d | Sense amplifier | Stored-'1' level after write and before read | RESTRICTED | >= 0.9 V, i.e. compatible with the ratified `delta_V` ASSUMPTION; otherwise `delta_V` must be re-ratified, not silently lowered | ASSUMPTION (a reading of the ratified `delta_V` = 0.9 V ASSUMPTION; `operating-range-decision-PROPOSED.md` section 3) | `sim/loaded-column/` (`v_sn1_preread`) |
-| 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | RESTRICTED, mismatch Monte Carlo, worst corners | Smallest passing separation (2a) >= 6 x input-referred offset sigma; sample count and the confidence interval on sigma reported, an unresolved tail stated | ASSUMPTION (6 sigma is a placeholder yield proxy, about 1e-9 one-sided per decision under a Gaussian model; chosen because it is a conventional margin and not derived from any array yield target, which does not exist) | Committed: #81 (closed), re-run on the corrected latch (#293, #249) — stage study [`mismatch_summary_20261115T115508Z.json`](../sim/sense-mismatch/results/mismatch_summary_20261115T115508Z.json) (n=40 samples per corner, seed 2026100981, corners tt_mm/27, fs_mm/27, ss_mm/125, sf_mm/125 C — not the RESTRICTED set) and end-to-end cell study [`mismatch_cell_summary_20261115T115950Z.json`](../sim/sense-mismatch/results/mismatch_cell_summary_20261115T115950Z.json) (fs_mm/27 C only); both raw reports carry executed stamp `open_pdks f6eeac7`. Worst latch sigma 19.149 mV (95% CI 18.0904-20.2901) at sf_mm/125 C, so 6 sigma = 114.894 mV, against the measured minimum restricted-set `column_all_rows` separation 328.8502 mV at fs/27 C, refresh-bound age, on the same 10 fF load basis ([`sim/loaded-column/results/summary_20261114T091445Z.json`](../sim/loaded-column/results/summary_20261114T091445Z.json)): the numerical proxy **clears**, as the row's written threshold specifies (full separation, row 2a's quantity). That is not a six-sigma decision margin: a latch sees each population's distance to its reference, and the evidence's own single-reference half-window `candidate_reference_half_window_v` is 164.4251 mV (about 1.43x the 114.894 mV), which the basis question (Q2, #391) owns. Row remains **ungraded**: `offset_yield_validated: false`, the Gaussian tail beyond 40 samples is unresolved, capacitor-family mismatch is unconfirmed in the PDK, read-device spread is not folded into the latch sigma, and corner coverage is four mismatch corners. Yield report and manifest entry: #384; the target itself: Q2 (#391) |
+| 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | RESTRICTED, mismatch Monte Carlo, worst corners | Smallest passing separation (2a) >= 6 x input-referred offset sigma; sample count and the confidence interval on sigma reported, an unresolved tail stated | ASSUMPTION (6 sigma is a placeholder yield proxy, about 1e-9 one-sided per decision under a Gaussian model; chosen because it is a conventional margin and not derived from any array yield target, which does not exist) | Committed: #81 (closed), re-run on the corrected latch (#293, #249) — stage study [`mismatch_summary_20261115T115508Z.json`](../sim/sense-mismatch/results/mismatch_summary_20261115T115508Z.json) (n=40 samples per corner, seed 2026100981, corners tt_mm/27, fs_mm/27, ss_mm/125, sf_mm/125 C — not the RESTRICTED set) and end-to-end cell study [`mismatch_cell_summary_20261115T115950Z.json`](../sim/sense-mismatch/results/mismatch_cell_summary_20261115T115950Z.json) (fs_mm/27 C only); both raw reports carry executed stamp `open_pdks f6eeac7`. Newer campaign (current evidence, supersedes the n=40 figure as the worst-corner sigma): 64 draws per corner at the same four mismatch corners, seed 20261120384, with a seeded-defect negative control that is detected on every graded measurement ([`klt_report_row2e_20261120T203548Z.json`](../sim/sense-mismatch/results/klt_report_row2e_20261120T203548Z.json), [`klt_yield_report_row2e_20261120T203548Z.json`](../sim/sense-mismatch/results/klt_yield_report_row2e_20261120T203548Z.json), [README](../sim/sense-mismatch/README.md)): worst fitted sigma **20.19 mV (95% CI 19.31-21.11) at sf_mm/125 C**, so 6 sigma = 121.1 mV (about 126.7 mV at the CI upper bound), still below the 328.8502 mV proxy; the pooled N=256 empirical yield bound is 98.57% at 95% confidence and is not a per-corner figure. This changes no verdict below: the row stays ungraded. Earlier n=40 study: worst latch sigma 19.149 mV (95% CI 18.0904-20.2901) at sf_mm/125 C, so 6 sigma = 114.894 mV, against the measured minimum restricted-set `column_all_rows` separation 328.8502 mV at fs/27 C, refresh-bound age, on the same 10 fF load basis ([`sim/loaded-column/results/summary_20261114T091445Z.json`](../sim/loaded-column/results/summary_20261114T091445Z.json)): the numerical proxy **clears**, as the row's written threshold specifies (full separation, row 2a's quantity). That is not a six-sigma decision margin: a latch sees each population's distance to its reference, and the evidence's own single-reference half-window `candidate_reference_half_window_v` is 164.4251 mV (about 1.43x the 114.894 mV), which the basis question (Q2, #391) owns. Row remains **ungraded**: `offset_yield_validated: false`, the Gaussian tail beyond the sampled 40 to 64 draws per corner is unresolved, capacitor-family mismatch is unconfirmed in the PDK, read-device spread is not folded into the latch sigma, and corner coverage is four mismatch corners. Yield report and manifest entry: #384; the target itself: Q2 (#391) |
 | 3a | Refresh controller | Maximum time since last write or refresh of any row, in wall-clock time (clock cycles x clock period) | Behavioral: idle, saturating foreground traffic, seeded random traffic; clock period chosen so cycles map to time at the declared frequency | <= 5.03 us (about 5.029945 us) for every row under every scenario, including reset-to-first-refresh | **RATIFIED-CITED** ([`retention-refresh-budget.md`](retention-refresh-budget.md) section 7) | `digital/refresh-scheduler/` (`tb_refresh_sched.v`, `run_tests.sh`, mutation check `run_mutation.sh` must *fail* when the scheduler is broken) |
 | 3b | Refresh controller | Foreground starvation: any request waiting while refresh is deferred, and refresh deferred by foreground | Same as 3a | Zero starved refreshes; every foreground request is served within a stated bound, and that bound is reported | ASSUMPTION (the bound itself is set by the operator question Q3, below) | `digital/refresh-scheduler/` |
 | 3c | Refresh controller | Refresh bandwidth overhead `(N_rows * t_row_refresh_op) / refresh_interval`, evaluated with the *design's own* `N_rows` and the measured `t_row_refresh_op` at the slowest corner | Slowest-read corner of the RESTRICTED set; `refresh_interval` = 5.03 us | <= 50 % | ASSUMPTION (rationale: leaves at least half of the bandwidth to foreground access; the formula is ratified, the limit is not; this is the cost the macro pays for density and is not hidden) | `sim/refresh-overhead/` (envelope, committed) fed by the macro's `t_row_refresh_op` once measured |
