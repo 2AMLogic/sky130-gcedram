@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -291,6 +292,128 @@ class IsolationStatistics(unittest.TestCase):
         # 0.1 uA for 10 ns on 5 fF drops 0.2 V
         m = {"vcp1_cp_i00": 0.9, "vcp2_cp_i00": 0.7}
         self.assertAlmostEqual(AI.periphery_cap_f(m, "i00"), 5e-15, delta=1e-18)
+
+
+class SharedEmitters(unittest.TestCase):
+    """Issue #468: the control sources, precharge / select pairs, column block, slice-device cards
+    and core .meas templates that gen_isolation_study.py emits are gen_column_periphery.py's
+    helpers, and the run envelope, append-only guard and timing offsets of both analyzers are
+    _periphery_contract's. A dependent that re-inlines one is the duplication #468 removed;
+    asserted against the source, as test_sense_stage's SharedDeckEmitters does, so it cannot
+    come back untested. ``*_SIGNATURES`` is source text only the shared host contains."""
+
+    DECK_SIGNATURES = ("pwl(", "vsel", "crbl_{n}", "cwbl_", "cref_", "spr_", "sn_ic", "X{dev}_{n}", "W=",
+                       ".meas tran tpre_", ".meas tran vrel_", ".meas tran sn_{n}", ".meas tran din_",
+                       ".meas tran dend_", ".meas tran tdec_")  # host: gen_column_periphery
+    CONTRACT_SIGNATURES = ("netlist_sha256", "results are append-only", "- T_PRE_MID_S", "- T_EN_MID_S")
+    VARIANT_SIGNATURES = ("S.ISO_VARIANTS +", "[S.FINAL]")  # the inline concatenations, host: ALL_VARIANTS
+    ANALYZER_SIGNATURES = CONTRACT_SIGNATURES + VARIANT_SIGNATURES
+
+    def test_the_signatures_are_spelled_as_the_shared_hosts_spell_them(self):
+        for host, sigs in ((G, self.DECK_SIGNATURES), (C, self.CONTRACT_SIGNATURES)):
+            for sig in sigs:
+                self.assertIn(sig, Path(host.__file__).read_text(), sig)
+
+    def test_the_study_generator_does_not_reinline_the_shared_deck_emitters(self):
+        src = Path(S.__file__).read_text()
+        self.assertEqual([sig for sig in self.DECK_SIGNATURES if sig in src], [],
+                         "re-inlined a shared deck emitter; use the gen_column_periphery helper")
+
+    def test_neither_analyser_reinlines_the_shared_envelope_offsets_or_variant_list(self):
+        for mod in (A, AI):
+            name = Path(mod.__file__).name
+            src = Path(mod.__file__).read_text()
+            self.assertEqual([sig for sig in self.ANALYZER_SIGNATURES if sig in src], [],
+                             msg=f"{name}: re-inlined a shared analyzer helper; use _periphery_contract / ALL_VARIANTS")
+
+    def test_variant_tuples_are_the_one_concatenation(self):
+        self.assertEqual(S.BASE_VARIANTS, tuple(S.ISO_VARIANTS + S.PRE_VARIANTS + S.COMBO_VARIANTS
+                                                + [S.FINAL] + S.FINAL_VARIANTS))
+        self.assertEqual(S.ALL_VARIANTS, tuple(S.ISO_VARIANTS + S.MATCHED_VARIANTS + S.PRE_VARIANTS
+                                               + S.COMBO_VARIANTS + [S.FINAL] + S.FINAL_VARIANTS))
+        self.assertEqual([v["tag"] for v in AI.variants()], [v["tag"] for v in S.ALL_VARIANTS])
+        self.assertEqual(sorted(AI.VARIANTS_BY_TAG), sorted(v["tag"] for v in S.BASE_VARIANTS))
+
+
+class SharedHelpers(unittest.TestCase):
+    """Issue #468: the shared helpers themselves, each pinned on the property the byte-identity
+    of the committed decks and summary JSONs rests on."""
+
+    def test_resize_leaves_the_baseline_card_untouched_and_omits_at_zero(self):
+        base = G.SLICE_114_CARDS["MPPRE"][2]
+        self.assertEqual(G.card_width(base), 4.0)
+        self.assertIs(G.resize_card_params(base, 4.0, sig_digits=14), base)
+        self.assertIsNone(G.resize_card_params(base, 0.0))
+        self.assertIn("W=2 ", G.resize_card_params(base, 2.0, sig_digits=14))
+        self.assertEqual(G.resize_card_params(base, 2.0, sig_digits=14), S.set_width(base, 2.0))
+
+    def test_slice_devices_follow_the_width_overrides_and_netmap(self):
+        p = "L=0.15 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29 nrs=0.29"
+        cards = {"MA": (["a", "b", "c", "d"], "m", p), "MB": (["a", "b", "e", "d"], "m", p)}
+        L = []
+        G.emit_slice_devices(L.append, "x", cards, {"a": "ra", "b": "0", "d": "vdd"}, widths={"MA": 0.0, "MB": 2.0})
+        self.assertEqual(L, [f"XMB_x ra 0 e_x vdd m {G.set_width(p, 2.0)}"])  # MA omitted, e unmapped -> e_x
+
+    def test_meas_helpers_keep_each_decks_measurement_order(self):
+        self.assertEqual([m["name"] for m in G.precharge_meas("x")], ["tpre_x", "vrel_x"])
+        self.assertEqual([m["name"] for m in G.sense_meas("x")], ["sn_x", "din_x", "dend_x", "tdec_x"])
+        self.assertEqual([m["name"] for m in G.sense_meas("x", include_snmin=True)],
+                         ["sn_x", "snmin_x", "din_x", "dend_x", "tdec_x"])
+        r = json.loads(S.STUDY_REQUEST.read_text())
+        self.assertEqual([m["name"] for m in r["measurements"] if m["name"].endswith("_ideal_w1")],
+                         ["sn_ideal_w1", "snmin_ideal_w1", "din_ideal_w1", "dend_ideal_w1", "tdec_ideal_w1",
+                          "tpre_ideal_w1", "vrel_ideal_w1", "dpost_ideal_w1", "rpre_ideal_w1", "dpre_ideal_w1"])
+
+    def test_precharge_pair_suffix_layout_and_comments(self):
+        L = []
+        G.emit_precharge_pair(L.append, "", G.T_EDGE_S, comments=True)
+        G.emit_precharge_pair(L.append, "_7", 0.5e-9)
+        self.assertTrue(L[0].startswith("vpca  pca 0 pwl(") and L[0].endswith("$ active-high precharge"))
+        self.assertTrue(L[1].startswith("vpcb  pcb 0 pwl(") and L[1].endswith("$ active-low precharge"))
+        self.assertTrue(L[2].startswith("vpca_7 pca_7 0 pwl(") and L[3].startswith("vpcb_7 pcb_7 0 pwl("))
+        self.assertNotIn("$", L[2] + L[3])
+        self.assertIn(G.fmt_g6(G.T_READ_S - G.T_PRE_GAP_S + 0.5e-9), L[2] + L[3])
+
+    def test_run_metadata_envelope_and_append_only_guard(self):
+        rep = {"environment": {"netlist_sha256": "n", "models_lib_sha256": "m", "remote": {"job_id": "j"}},
+               "provenance": {"klt_version": "0.8.0"}}
+        run = C.run_metadata(rep, "run", "scope")
+        self.assertEqual(run, dict(run_id="run", netlist_sha256="n", models_lib_sha256="m", remote_job_id="j",
+                                   klt_version="0.8.0", scope="scope"))
+        self.assertEqual(list(run), ["run_id", "netlist_sha256", "models_lib_sha256", "remote_job_id",
+                                     "klt_version", "scope"])
+        self.assertIsNone(C.run_metadata({}, "r", "s")["netlist_sha256"])
+        with tempfile.TemporaryDirectory() as d:
+            C.ensure_new_outputs(Path(d) / "a.csv", Path(d) / "a.json")
+            (Path(d) / "a.json").write_text("")
+            with self.assertRaises(SystemExit):
+                C.ensure_new_outputs(Path(d) / "a.csv", Path(d) / "a.json")
+
+    def test_timing_offsets_come_from_the_shared_midpoints(self):
+        m = {"tpre_x": C.T_PRE_MID_S + 1e-9, "vrel_x": 0.9, "tdec_x": C.T_EN_MID_S + 2e-9}
+        self.assertEqual(list(C.precharge_metrics(m, "x")), ["settle_s", "vrel_v"])
+        self.assertAlmostEqual(C.precharge_metrics(m, "x")["settle_s"], 1e-9)
+        self.assertAlmostEqual(C.decision_time(m, "x"), 2e-9)
+        self.assertEqual(C.precharge_metrics({}, "x"), {"settle_s": None, "vrel_v": None})
+        self.assertIsNone(C.decision_time({}, "x"))
+        # each analyser keeps its own key order around them: it is what the committed summaries serialise
+        self.assertEqual(list(A.derived(m, "x")), ["settle_s", "vrel_v"])
+        self.assertEqual(list(A.derived(dict(m, sn_x=1.0, din_x=1.0, dend_x=1.0), "x")),
+                         ["settle_s", "vrel_v", "sn_v", "din_v", "dend_v", "tdec_s"])
+        self.assertEqual(list(AI.inst_metrics({}, "x")),
+                         ["settle_s", "vrel_v", "dpost_v", "dpre_v", "din_v", "dend_v", "tdec_s", "sn_v", "snmin_v"])
+
+    @unittest.skipUnless(REPORTS and ISO_REPORTS and ISO_MC_REPORTS, "no committed report")
+    def test_each_cli_reads_its_report_once(self):
+        """Both CLIs used to read, decompress and parse the same report twice."""
+        for mod, loader, rep in ((A, "load_json", REPORTS[0]), (AI, "read_json", ISO_REPORTS[0]),
+                                 (AI, "read_json", ISO_MC_REPORTS[0])):
+            with self.subTest(report=rep.name), tempfile.TemporaryDirectory() as d:
+                rp = Path(d) / rep.name
+                rp.write_bytes(rep.read_bytes())
+                with mock.patch.object(mod, loader, wraps=getattr(mod, loader)) as rd:
+                    self.assertEqual(mod.main([str(rp)]), 0)
+                self.assertEqual(rd.call_count, 1)
 
 
 if __name__ == "__main__":
