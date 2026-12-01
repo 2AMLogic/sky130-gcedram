@@ -11,12 +11,18 @@ Measured with `grep -rl c6d73a3 sim layout` on `main` @ `4de3e77`
 `sim/loaded-column/cold-corner/EVIDENCE_INDEX.md`. Re-derive the counts
 before acting on them.
 
-**Count convention:** "Stamped files" are *direct* counts. Each stamped file
-is counted in exactly one row: the row of its nearest listed ancestor
-directory, so unlisted subdirectories (`results/`, `sources/`, dated run
-directories) roll up into their parent row and nested rows (e.g.
-`geometry-matched`) are excluded from their parent. The column therefore sums
-to 80, the `grep -rl c6d73a3 sim layout | wc -l` total.
+**Count convention:** "Stamped files" are *direct* counts of the files under
+each row's directory that mention `c6d73a3` (`grep -rl c6d73a3 <dir>`),
+measured on `main` @ `4de3e77` (the 2026-11-14 inventory). The column header
+carries that snapshot because the values are a historical measurement, not a
+count of the current tree. Each stamped file is counted in exactly one row:
+the row of its nearest listed ancestor directory, so unlisted subdirectories
+(`results/`, `sources/`, dated run directories) roll up into their parent row
+and nested rows (e.g. `geometry-matched`) are excluded from their parent. The
+column therefore sums to 80, the `grep -rl c6d73a3 sim layout | wc -l` total
+at that commit. The total has since drifted (103 at `3732a84`, 2026-12-01),
+so re-derive a cell against `4de3e77` before citing it — the column is not
+re-counted as new records land.
 
 ## What counts as a re-qualified record
 
@@ -54,7 +60,7 @@ re-run; "historical" = not cited, marked superseded only. "State" gives the
 issue that now owns the row and the state of its `f6eeac7` records, with a
 path that verifies it.
 
-| Group | Directory | Stamped files | State under `f6eeac7` | Cited by | Disposition |
+| Group | Directory | Stamped files (c6d73a3, @ `4de3e77`) | State under `f6eeac7` | Cited by | Disposition |
 |---|---|---|---|---|---|
 | G1 (retention chain) | `sim/leakage` | 7 | **matched** (owner #166, 2026-11-20): baseline re-run `sim/leakage/results/klt_report_20261120T0031Z.json`, job `klt-sim-65de062d8f5c`, 15/15 corners, worker `open_pdks f6eeac7…`, `pdk_stamp_comparison.status == "match"` (#377). Historical: the PR #183 baseline `sim/leakage/results/klt_report_20261016T0731Z.json` -> `mismatch`, and the rolled-up compact-geometry `sim/leakage/compact-geometry/results/klt_report_20261020T1716Z.json` is also `mismatch`. | `retention-refresh-budget.md`, `retention-literature-crosscheck.md` | Reference: baseline sweep matched 2026-11-20 (#377); the October `mismatch` records stay historical |
 | G1 | `sim/leakage/geometry-matched` | 5 | **declared-only** — owner #166, landed in PR #183. `sim/leakage/geometry-matched/results/klt_report_20261016T0745Z.json` -> `mismatch`. | `retention-refresh-budget.md` | Reference: re-run |
