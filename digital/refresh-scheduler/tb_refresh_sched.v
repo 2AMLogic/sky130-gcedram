@@ -113,11 +113,17 @@ module tb_refresh_sched;
         snap_cyc = cyc; snap_ref = n_ref; snap_ext = n_ext; snap_busy = busy_ref;
         stop = 1;
         drain = 0;
-        while (req_valid && drain < DRAIN_CYCLES) begin
+        // req_valid stays high on the edge req_accept is visible (the master clears
+        // it one edge later), so "served" is decided on req_accept, never on
+        // req_valid deasserting: acceptance on the last permitted edge is served.
+        while (req_valid && !req_accept && drain < DRAIN_CYCLES) begin
             @(posedge clk); #0.25; drain = drain + 1;
         end
         pending_wait = 0;
-        if (req_valid) begin   // still unserved after the drain: starved foreground
+        // served on the final sampled edge: the master's own max_stall update for
+        // this accept would land after $finish, so credit that wait here
+        if (req_valid && req_accept && wait_cnt > max_stall) max_stall = wait_cnt;
+        if (req_valid && !req_accept) begin   // still unserved after the drain: starved foreground
             pending_wait = wait_cnt;
             if (wait_cnt > max_stall) max_stall = wait_cnt;   // lower bound
             $display("INCOMPLETE: request pending after %0d drain cycles; wait >= %0d cycles (lower bound)",

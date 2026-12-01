@@ -116,6 +116,18 @@ state and is superseded for that basis by the 2026-11-30 file. The
 killed only by this accounting
 (`results/run_mutation_2026-11-30_issue392_drain.txt`).
 
+**Drain acceptance (review fix).** The drain loop decides "served" on
+`req_accept`, not on `req_valid` deasserting: `req_valid` stays high on the
+edge `req_accept` is visible (the master clears it one edge later), so the
+earlier loop reported a request accepted on the last permitted drain edge as
+`INCOMPLETE`. The drain length at the ratified interval is therefore 833 cycles
+(was 834; 965 vs 966 at `extracted`); `max_stall` is unchanged. `run_tests.sh`
+now carries a boundary regression at the ratified interval: `DRAIN_CYCLES=833`
+(accept on the final permitted edge) must PASS and `DRAIN_CYCLES=832` must
+report `INCOMPLETE` and FAIL. Evidence is appended, not edited:
+`results/run_tests_2026-12-01_issue392_drain_accept.txt`,
+`results/run_mutation_2026-12-01_issue392_drain_accept.txt` (6/6 mutants killed).
+
 ## Mutation check (`results/run_mutation_2026-10-09.txt`)
 
 `run_mutation.sh` seds broken copies (six since #392; the first five were run on 2026-10-09) of the scheduler; the testbench must

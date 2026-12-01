@@ -129,14 +129,14 @@
         "role": "testbench",
         "path": "digital/refresh-scheduler/run_tests.sh",
         "passed": true,
-        "content_hash": "sha256:7e6523a14f14ad7687edde04c13abeaacb1030adcfb3d2b54f205f389b2dcfb4"
+        "content_hash": "sha256:1a73b978a2d27b15162aafb7a6e0cc7f9a73372eda7475d96bf177e8ba3f5388"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "digital/refresh-scheduler/tb_refresh_sched.v",
         "passed": true,
-        "content_hash": "sha256:224e7e9f5d6ef18cc221597dda303c3825e2104e036bba921d9aa3741e0f89e9"
+        "content_hash": "sha256:7f3a4ff90fb7dfd5db115aefd3f21595b8c89328e8471c2d96ff9b70269e4ba4"
       },
       {
         "check": "present",
