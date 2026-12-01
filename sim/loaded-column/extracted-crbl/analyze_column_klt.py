@@ -150,7 +150,7 @@ def case_rows(rep: dict, run_id: str, era: str = "p244") -> list[dict]:
                 "sel_row": str(sel), "stored_value": str(bits[sel]),
                 "pattern_rows3210": "".join(str(bits[r]) for r in reversed(range(G.N_ROWS))),
                 "other_rows_pattern": "".join(str(bits[r]) for r in reversed(range(G.N_ROWS)) if r != sel),
-                "c_sn_ff": "0.605354", "c_rbl_ff_ASSUMPTION": f"{V['c_rbl_f'] * 1e15:.6f}",
+                "c_sn_ff": f"{G.c_sn_ff(vid, era):.6f}", "c_rbl_ff_ASSUMPTION": f"{V['c_rbl_f'] * 1e15:.6f}",
                 "vdd_v": R.VDD, "vrbl_precharge_v": P["VRBL"], "t_read_s": f"{tr:.9e}",
                 "t_sense_s_ASSUMPTION": G.T_SENSE_S, "dv_latency_v_ASSUMPTION": G.DV_LATENCY_V,
                 "sel_row_age_at_read_s": f"{tr - (P['TW0'] + sel * P['TWSTEP'] + P['TWPULSE']):.6e}",
