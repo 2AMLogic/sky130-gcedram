@@ -31,7 +31,7 @@ sys.path.insert(0, str(HERE))
 import gen_geometry_leakage as G  # noqa: E402
 
 sys.path.insert(0, str(HERE.parent))
-from _evidence_common import PDK_OPEN_PDKS_COMMIT  # noqa: E402
+from _evidence_common import PDK_OPEN_PDKS_COMMIT, sha256_hex  # noqa: E402
 
 LEGACY_CSV = HERE / "results" / "leakage_results.csv"
 BIAS = {"vgs_v": 0.0, "vds_v": G.VDD_V, "vbs_v": 0.0}
@@ -48,12 +48,13 @@ def _finite_pos(x, what):
 
 
 def _bare_hash(h) -> str:
+    """A report's ``sha256:``-prefixed or bare hex digest as bare hex."""
     return h.split(":", 1)[1] if isinstance(h, str) and h.startswith("sha256:") else h
 
 
 def check_identity(report: dict, deck_path: Path | None = None) -> None:
     """Bind the report to the generated deck and the pinned PDK before any number is attributed."""
-    deck_sha = _bare_hash(G.sha256_file(deck_path or G.DECK_PATH))
+    deck_sha = sha256_hex(deck_path or G.DECK_PATH)
     env = report.get("environment") or {}
     prov = report.get("provenance") or {}
     if env.get("netlist_sha256") != deck_sha:
@@ -105,19 +106,26 @@ def collect_corner_measurements(report: dict, want: set, unit: str) -> dict:
     return out
 
 
-def extract_points(report: dict, request: dict | None = None, deck_path: Path | None = None) -> dict:
-    """{(corner, temp_c): (i_ext, i_leg)} -- exactly the request's Cartesian product."""
-    request = request or G.build_request()
+def extract_currents(report: dict, request: dict, deck_path: Path | None, meas_by_key: dict) -> dict:
+    """{(process, temp_c): {key: amps}} -- exactly the request's Cartesian product, finite positive
+    currents. The report walk shared by the leakage reducers: bind the report to ``deck_path``,
+    then every corner must carry each measurement in ``meas_by_key`` (``{key: name}``, in order)."""
     check_identity(report, deck_path)
     want = {(p, t) for p in request["corners"]["process"] for t in request["corners"]["temperature_c"]}
     out: dict = {}
     for key, m in collect_corner_measurements(report, want, "A").items():
-        for n in (G.MEAS_EXT, G.MEAS_LEG):
+        out[key] = {}
+        for k, n in meas_by_key.items():
             if n not in m:
                 raise AnalysisError(f"corner {key}: missing measurement {n}")
-        out[key] = (_finite_pos(m[G.MEAS_EXT], f"{key} {G.MEAS_EXT}"),
-                    _finite_pos(m[G.MEAS_LEG], f"{key} {G.MEAS_LEG}"))
+            out[key][k] = _finite_pos(m[n], f"{key} {n}")
     return out
+
+
+def extract_points(report: dict, request: dict | None = None, deck_path: Path | None = None) -> dict:
+    """{(corner, temp_c): (i_ext, i_leg)} -- exactly the request's Cartesian product."""
+    cur = extract_currents(report, request or G.build_request(), deck_path, {t: G.meas_name(t) for t in G.TAGS})
+    return {key: (c["ext"], c["leg"]) for key, c in cur.items()}
 
 
 def load_legacy(path: Path = LEGACY_CSV) -> list[dict]:
@@ -129,7 +137,7 @@ def load_legacy(path: Path = LEGACY_CSV) -> list[dict]:
     return rows
 
 
-def select_baseline(rows: list[dict], corner: str, temp_c: int, geometry: dict, timestamp: str | None = None) -> dict:
+def select_baseline(rows: list[dict], corner: str, temp_c: int, timestamp: str | None = None) -> dict:
     hits = []
     for r in rows:
         try:
@@ -147,11 +155,11 @@ def select_baseline(rows: list[dict], corner: str, temp_c: int, geometry: dict, 
     return hits[0]
 
 
-def build_rows(points: dict, legacy: list[dict], geometry: dict, timestamp: str | None = None) -> list[dict]:
+def build_rows(points: dict, legacy: list[dict], timestamp: str | None = None) -> list[dict]:
     rows = []
     for (corner, temp) in sorted(points, key=lambda k: (G.PROCESS_CORNERS.index(k[0]), k[1])):
         i_ext, i_leg = points[(corner, temp)]
-        b = select_baseline(legacy, corner, temp, geometry, timestamp)
+        b = select_baseline(legacy, corner, temp, timestamp)
         i_hist = _finite_pos(float(b["ileak_a"]), f"historical {corner}/{temp}")
         rows.append({
             "corner": corner, "temp_c": temp,
@@ -207,37 +215,65 @@ def G_pin() -> str:
     return EVIDENCE_OPEN_PDKS
 
 
+def rel_path(p) -> str:
+    """Repo-relative path, as recorded in a summary's ``files`` provenance."""
+    return str(Path(p).resolve().relative_to(G.REPO))
+
+
+def new_outputs(report_path: Path, prefix: str) -> tuple[Path, Path] | None:
+    """(points CSV, summary JSON) a reducer writes next to ``report_path`` for its ``<RUN_ID>``, or
+    ``None`` (first existing file named on stderr) -- evidence is append-only; the caller exits 2."""
+    run_id = report_path.stem.split("klt_report_", 1)[1]
+    outs = (report_path.with_name(f"{prefix}_points_{run_id}.csv"),
+            report_path.with_name(f"{prefix}_summary_{run_id}.json"))
+    for p in outs:
+        if p.exists():
+            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
+            return None
+    return outs
+
+
+def provenance_paths(report_path: Path, pts: Path, deck_path: Path, request_path: Path,
+                     extra_files: dict[str, Path] = {}) -> dict:
+    """sha256 of the deck/request/report and the repo-relative report and points paths; each
+    ``extra_files`` entry ``{name: path}`` adds ``name`` (repo-relative) and ``name_sha256``."""
+    paths = {"deck_sha256": G.sha256_file(deck_path), "request_sha256": G.sha256_file(request_path),
+             "report": rel_path(report_path), "report_sha256": G.sha256_file(report_path), "points_csv": rel_path(pts)}
+    for name, p in extra_files.items():
+        paths[name], paths[f"{name}_sha256"] = rel_path(p), G.sha256_file(p)
+    return paths
+
+
+def write_outputs(pts: Path, summ: Path, rows: list[dict], summary: dict) -> None:
+    """Points CSV (one row per PVT point, ``\\n`` line ends) and the indented summary JSON."""
+    with pts.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    summ.write_text(json.dumps(summary, indent=2) + "\n")
+    print(f"wrote {pts} and {summ}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="geometry-matched/results/klt_report_<RUN_ID>.json")
     ap.add_argument("--baseline-timestamp", default=None, help="select the historical run when rows are ambiguous")
     a = ap.parse_args(argv)
-    run_id = a.report.stem.split("klt_report_", 1)[1]
-    pts = a.report.with_name(f"geom_leakage_points_{run_id}.csv")
-    summ = a.report.with_name(f"geom_leakage_summary_{run_id}.json")
-    for p in (pts, summ):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
+    outs = new_outputs(a.report, "geom_leakage")
+    if outs is None:
+        return 2
+    pts, summ = outs
     rep = json.loads(a.report.read_text())
     try:
         points = extract_points(rep)
         info = G.load_geometry()
         check_deck_matches_geometry(info["geometry"])
-        rows = build_rows(points, load_legacy(), info["geometry"], a.baseline_timestamp)
+        rows = build_rows(points, load_legacy(), a.baseline_timestamp)
     except (AnalysisError, G.GeometryError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    with pts.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    def rel(p): return str(p.resolve().relative_to(G.REPO))
-    paths = {"deck_sha256": G.sha256_file(G.DECK_PATH), "request_sha256": G.sha256_file(G.REQUEST_PATH),
-             "report": rel(a.report), "report_sha256": G.sha256_file(a.report), "points_csv": rel(pts),
-             "legacy_csv": rel(LEGACY_CSV), "legacy_csv_sha256": G.sha256_file(LEGACY_CSV)}
-    summ.write_text(json.dumps(summarize(rows, rep, info, paths), indent=2) + "\n")
-    print(f"wrote {pts} and {summ}")
+    paths = provenance_paths(a.report, pts, G.DECK_PATH, G.REQUEST_PATH, {"legacy_csv": LEGACY_CSV})
+    write_outputs(pts, summ, rows, summarize(rows, rep, info, paths))
     return 0
 
 

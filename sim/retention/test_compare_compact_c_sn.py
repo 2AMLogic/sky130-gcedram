@@ -59,6 +59,33 @@ class Orientation(unittest.TestCase):
         with self.assertRaises(L.CompactError):
             L.access_geometry({"devices": [dev("$1", "wl_0", "bl_0", "x"), dev("$2", "wl_1", "bl_0", "y", ad_um2=0.2)]})
 
+    def test_non_numeric_and_non_finite_geometry_is_rejected(self):
+        # Same validator as gen_geometry_leakage (issue #467): bool and numeric strings are
+        # not numbers, nan/inf are not finite, negatives are not a geometry and l_um/w_um
+        # must be > 0 -- and every rejection is a CompactError, never a stray TypeError.
+        for bad in ({"w_um": True}, {"ad_um2": False}, {"l_um": "0.15"}, {"w_um": "0.42"}, {"w_um": None},
+                    {"pd_um": [1.4]}, {"pd_um": float("nan")}, {"ps_um": float("inf")}, {"as_um2": float("-inf")},
+                    {"ad_um2": -0.1}, {"l_um": 0.0}, {"w_um": 0}):
+            with self.assertRaises(L.CompactError, msg=str(bad)):
+                L.access_geometry({"devices": [dev("$1", "wl_0", "bl_0", "x", **bad)]})
+        for missing in ("l_um", "ad_um2", "pd_um"):
+            p = dev("$1", "wl_0", "bl_0", "x")
+            del p["params"][missing]
+            with self.assertRaisesRegex(L.CompactError, missing):
+                L.access_geometry({"devices": [p]})
+
+
+class Reduce(unittest.TestCase):
+    def test_reduce_refuses_to_overwrite(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            rp = Path(d) / "klt_report_X.json"
+            rp.write_text("{}")
+            (Path(d) / "compact_leakage_points_X.csv").write_text("keep")
+            self.assertEqual(L.cmd_reduce(rp), 2)
+            self.assertEqual((Path(d) / "compact_leakage_points_X.csv").read_text(), "keep")
+            self.assertFalse((Path(d) / "compact_leakage_summary_X.json").exists())
+
 
 class Committed(unittest.TestCase):
     def test_deck_and_request_are_current(self):

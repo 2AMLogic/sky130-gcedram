@@ -127,7 +127,7 @@ class Analysis(unittest.TestCase):
     def test_ok(self):
         pts = A.extract_points(synth_report())
         self.assertEqual(len(pts), 15)
-        rows = A.build_rows(pts, legacy_rows(), P)
+        rows = A.build_rows(pts, legacy_rows())
         self.assertEqual(len(rows), 15)
         self.assertAlmostEqual(float(rows[0]["ratio_vs_historical"]), 2.0)
         self.assertAlmostEqual(float(rows[0]["ratio_vs_control"]), 2.0)
@@ -182,18 +182,18 @@ class Analysis(unittest.TestCase):
         extra = [dict(legacy_rows()[0], timestamp_utc="T1", ileak_a="3.0e-11")]
         pts = A.extract_points(synth_report())
         with self.assertRaisesRegex(A.AnalysisError, "ambiguous"):
-            A.build_rows(pts, legacy_rows(extra), P)
-        b = A.select_baseline(legacy_rows(extra), "tt", -40, P, timestamp="T1")
+            A.build_rows(pts, legacy_rows(extra))
+        b = A.select_baseline(legacy_rows(extra), "tt", -40, timestamp="T1")
         self.assertEqual(b["ileak_a"], "3.0e-11")
 
     def test_missing_baseline_and_bad_denominator(self):
         pts = A.extract_points(synth_report())
         with self.assertRaisesRegex(A.AnalysisError, "no historical row"):
-            A.build_rows(pts, legacy_rows()[1:], P)
+            A.build_rows(pts, legacy_rows()[1:])
         rows = legacy_rows()
         rows[0]["ileak_a"] = "0"
         with self.assertRaisesRegex(A.AnalysisError, "positive"):
-            A.build_rows(pts, rows, P)
+            A.build_rows(pts, rows)
 
     def test_worst_case_is_computed(self):
         def hot(r):
@@ -201,7 +201,7 @@ class Analysis(unittest.TestCase):
                 if (c["process"], c["temperature_c"]) == ("ss", 27):
                     c["measurements"][0]["value"] = 5e-10
         rep = synth_report(hot)
-        rows = A.build_rows(A.extract_points(rep), legacy_rows(), P)
+        rows = A.build_rows(A.extract_points(rep), legacy_rows())
         s = A.summarize(rows, rep, G.load_geometry(), {})
         self.assertEqual((s["worst_case_extracted"]["corner"], s["worst_case_extracted"]["temp_c"]), ("ss", 27))
 
@@ -217,7 +217,7 @@ class Analysis(unittest.TestCase):
                 committed = list(csv.DictReader(f))
             baseline_ts = {r["historical_timestamp_utc"] for r in committed}
             self.assertEqual(len(baseline_ts), 1)
-            rows = A.build_rows(A.extract_points(rep), A.load_legacy(), P, baseline_ts.pop())
+            rows = A.build_rows(A.extract_points(rep), A.load_legacy(), baseline_ts.pop())
             self.assertEqual([{k: str(v) for k, v in r.items()} for r in rows], committed)
             summ = json.loads((RES / f"geom_leakage_summary_{run}.json").read_text())
             self.assertEqual(summ["n_points"], 15)

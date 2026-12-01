@@ -36,9 +36,7 @@ Usage (repo root):
 from __future__ import annotations
 
 import argparse
-import csv
 import json
-import math
 import sys
 from pathlib import Path
 
@@ -48,7 +46,6 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 import gen_geometry_leakage as G  # noqa: E402
 import analyze_geometry_leakage as AN  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
 
 OUT = HERE / "compact-geometry"
 DECK_PATH = OUT / "access_leakage_compact.spice"
@@ -64,13 +61,13 @@ LEGACY = "leg"
 TAGS = tuple(t for t, _ in LAYOUTS) + (LEGACY,)
 BL_RE = G.BL_RE
 WL_RE = G.WL_RE
+# Parameter order of an oriented access device: the storage-node-side (DUT drain) diffusion
+# first, the bit-line-side (DUT source) second -- whichever of s/d carries which.
+GEOMETRY_KEYS = ("l_um", "w_um", "ad_um2", "pd_um", "as_um2", "ps_um")
+SWAPPED_KEYS = ("l_um", "w_um", "as_um2", "ps_um", "ad_um2", "pd_um")
 
 
-def meas_name(tag: str) -> str:
-    return f"ileak_{tag}_a"
-
-
-class CompactError(ValueError):
+class CompactError(G.GeometryError):
     pass
 
 
@@ -86,28 +83,16 @@ def access_geometry(extraction: dict) -> dict:
         nets = d.get("nets") or {}
         if d.get("class") != "nfet" or not WL_RE.match(str(nets.get("g", ""))):
             continue
-        p = d.get("params") or {}
         if BL_RE.match(str(nets.get("s", ""))) and not BL_RE.match(str(nets.get("d", ""))):
-            sn, bl = "d", "s"
+            keys = GEOMETRY_KEYS       # drain = storage node, source = bit line
         elif BL_RE.match(str(nets.get("d", ""))) and not BL_RE.match(str(nets.get("s", ""))):
-            sn, bl = "s", "d"
+            keys = SWAPPED_KEYS        # source = storage node, drain = bit line
         else:
             raise CompactError(f"device {d.get('name')!r}: cannot orient bit line vs storage node ({nets})")
-        try:
-            vals = (float(p["l_um"]), float(p["w_um"]),
-                    float(p[f"a{sn}_um2"]), float(p[f"p{sn}_um"]),
-                    float(p[f"a{bl}_um2"]), float(p[f"p{bl}_um"]))
-        except KeyError as e:
-            raise CompactError(f"device {d.get('name')!r}: missing parameter {e}") from None
-        if not all(math.isfinite(v) and v >= 0 for v in vals) or vals[0] <= 0 or vals[1] <= 0:
-            raise CompactError(f"device {d.get('name')!r}: invalid geometry {vals}")
-        seen.setdefault(vals, d.get("name"))
+        seen.setdefault(G.device_params(d, keys=keys, error=CompactError), d.get("name"))
     if not seen:
         raise CompactError("no access device (gate=wl*, one terminal on bl*) in extraction")
-    if len(seen) != 1:
-        raise CompactError(f"heterogeneous access-device geometry ({len(seen)} distinct sets): {sorted(seen)}")
-    (l, w, ad, pd, as_, ps), = seen
-    return {"l_um": l, "w_um": w, "ad_um2": ad, "pd_um": pd, "as_um2": as_, "ps_um": ps}
+    return G.single_geometry(seen, GEOMETRY_KEYS, error=CompactError)
 
 
 def load_all() -> dict:
@@ -125,7 +110,6 @@ def load_all() -> dict:
 
 
 def render_deck(info: dict) -> str:
-    fmt = G.fmt
     lines = [
         "* access_leakage_compact.spice -- access-device off-state leakage with the extracted diffusion",
         "* geometry of the uniform-grid and compact bitcell layouts (issue #161).",
@@ -142,26 +126,16 @@ def render_deck(info: dict) -> str:
     lines.append("*   xleg : legacy testbench card (l=0.15 w=0.42, no diffusion parameters) -- same-batch CONTROL")
     lines.append(f".param VDD = {G.VDD_V}")
     for tag, _ in LAYOUTS:
-        g = info[tag]["geometry"]
-        lines.append(f"vsn_{tag} sn_{tag} 0 dc {{VDD}}")
-        lines.append(f"x{tag} sn_{tag} 0 0 0 {G.DEVICE} l={fmt(g['l_um'])} w={fmt(g['w_um'])} "
-                     f"ad={fmt(g['ad_um2'])} as={fmt(g['as_um2'])} pd={fmt(g['pd_um'])} ps={fmt(g['ps_um'])}")
-    lines.append(f"vsn_{LEGACY} sn_{LEGACY} 0 dc {{VDD}}")
-    lines.append(f"x{LEGACY} sn_{LEGACY} 0 0 0 {G.DEVICE} l={fmt(G.LEGACY_L_UM)} w={fmt(G.LEGACY_W_UM)}")
+        lines += G.dut_lines(tag, info[tag]["geometry"])
+    lines += G.dut_lines(LEGACY, G.LEGACY_CARD)
     lines.append("* |I(vsn_*)| as a node voltage (1 V per A) so a .meas card can read it; the dc sweep steps vsn_base only")
     lines.append("* (1.8 -> 1.9 V); every observation is taken AT=1.8 V, the specified bias.")
-    for tag in TAGS:
-        lines.append(f"biabs_{tag} iabs_{tag} 0 v=abs(i(vsn_{tag}))")
+    lines += [G.biabs_line(tag) for tag in TAGS]
     return "\n".join(lines) + "\n"
 
 
 def build_request() -> dict:
-    return klt_request(
-        DECK_PATH.name, {"process": list(G.PROCESS_CORNERS), "temperature_c": list(G.TEMPS_C)},
-        "vsn_base 1.8 1.9 0.1",
-        [{"name": meas_name(t), "unit": "A", "spice": f".meas dc {meas_name(t)} FIND v(iabs_{t}) AT=1.8"}
-         for t in TAGS],
-        600, kind="dc", extra_options={"ngspice_init": ["set measureprec=12", "set numdgt=12"]})
+    return G.dc_sweep_request(DECK_PATH.name, "base", TAGS)
 
 
 def render_request() -> str:
@@ -181,17 +155,7 @@ def check_generated() -> int:
 
 def extract_points(report: dict) -> dict:
     """{(corner, temp_c): {tag: amps}} -- exactly the request's Cartesian product."""
-    request = build_request()
-    AN.check_identity(report, DECK_PATH)
-    want = {(p, t) for p in request["corners"]["process"] for t in request["corners"]["temperature_c"]}
-    out: dict = {}
-    for key, m in AN.collect_corner_measurements(report, want, "A").items():
-        out[key] = {}
-        for t in TAGS:
-            if meas_name(t) not in m:
-                raise AN.AnalysisError(f"corner {key}: missing measurement {meas_name(t)}")
-            out[key][t] = AN._finite_pos(m[meas_name(t)], f"{key} {meas_name(t)}")
-    return out
+    return AN.extract_currents(report, build_request(), DECK_PATH, {t: G.meas_name(t) for t in TAGS})
 
 
 def build_rows(points: dict) -> list[dict]:
@@ -237,13 +201,10 @@ def summarize(rows: list[dict], points: dict, report: dict, info: dict, paths: d
 
 
 def cmd_reduce(report_path: Path) -> int:
-    run_id = report_path.stem.split("klt_report_", 1)[1]
-    pts = report_path.with_name(f"compact_leakage_points_{run_id}.csv")
-    summ = report_path.with_name(f"compact_leakage_summary_{run_id}.json")
-    for p in (pts, summ):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
+    outs = AN.new_outputs(report_path, "compact_leakage")
+    if outs is None:
+        return 2
+    pts, summ = outs
     rep = json.loads(report_path.read_text())
     try:
         info = load_all()
@@ -254,15 +215,8 @@ def cmd_reduce(report_path: Path) -> int:
     except (AN.AnalysisError, CompactError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    with pts.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    rel = lambda p: str(Path(p).resolve().relative_to(REPO))  # noqa: E731
-    paths = {"deck_sha256": G.sha256_file(DECK_PATH), "request_sha256": G.sha256_file(REQUEST_PATH),
-             "report": rel(report_path), "report_sha256": G.sha256_file(report_path), "points_csv": rel(pts)}
-    summ.write_text(json.dumps(summarize(rows, points, rep, info, paths), indent=2) + "\n")
-    print(f"wrote {pts} and {summ}")
+    paths = AN.provenance_paths(report_path, pts, DECK_PATH, REQUEST_PATH)
+    AN.write_outputs(pts, summ, rows, summarize(rows, points, rep, info, paths))
     return 0
 
 
