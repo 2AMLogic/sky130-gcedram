@@ -2,8 +2,10 @@
 """Generate the isolation-gate / write-driver study decks and `klt sim` requests (issue #117).
 
 Follow-up to ``gen_column_periphery.py`` (issue #114). Stdlib only. Imports the
-timeline, bias, ASSUMPTIONs and card parsers from it so the two cannot drift.
-Writes, next to this file (the #114 files are never touched):
+timeline, bias, ASSUMPTIONs and card parsers from it so the two cannot drift, and
+(issue #468) its shared emitters: the control sources, the precharge / select
+pairs, the 4-row column block, the slice-device cards and the core ``.meas``
+templates. Writes, next to this file (the #114 files are never touched):
 
 * ``isolation_study.spice`` / ``request_isolation.json``     global-corner sweep
 * ``isolation_mc.spice``    / ``request_isolation_mc.json``  Monte Carlo (mismatch)
@@ -144,6 +146,9 @@ FINAL_VARIANTS = [
     iso("f04", "final with array-side rbl C = 6.26 fF (total 10 fF incl. the 3.74 fF fs/27 C periphery probe value; the 'C_RBL is the total' reading)",
         wn=0.42, wp=0.0, refpre="matched", wpre=5.0, drv=DRV_FINAL, crbl=6.26e-15),
 ]
+# every non-driver variant that also has a capacitance probe: the lookup table of probe_points()
+# and of the analyzer's probe_tag_for()
+BASE_VARIANTS = tuple(ISO_VARIANTS + PRE_VARIANTS + COMBO_VARIANTS + [FINAL] + FINAL_VARIANTS)
 # write-driver variants (data '0' only; isolation at baseline, irrelevant to sn)
 DRV_VARIANTS = [
     iso("d00", "driver as #114 (control)"),
@@ -163,13 +168,16 @@ def matched_copy(v):
 
 
 MATCHED_VARIANTS = [matched_copy(v) for v in ISO_VARIANTS]
+# every variant the global-corner sweep instantiates for both data values (study_points()), and
+# the analyzer's variants() deduplicates by tag
+ALL_VARIANTS = tuple(ISO_VARIANTS + MATCHED_VARIANTS + PRE_VARIANTS + COMBO_VARIANTS + [FINAL] + FINAL_VARIANTS)
 
 
 def study_points() -> list[dict]:
     pts = []
     for d in (1, 0):
         pts.append(dict(name=f"ideal_w{d}", kind="ideal", data=d, tag="ideal"))
-    for v in ISO_VARIANTS + MATCHED_VARIANTS + PRE_VARIANTS + COMBO_VARIANTS + [FINAL] + FINAL_VARIANTS:
+    for v in ALL_VARIANTS:
         for d in (1, 0):
             pts.append(dict(v, name=f"{v['tag']}_w{d}", kind="real", data=d))
     for v in DRV_VARIANTS:
@@ -190,7 +198,7 @@ def probe_points() -> list[dict]:
     rbl node with no array load and no latch, gates idle (precharge off, isolation on), discharged
     by a constant current. C = I*dt/dV is the capacitance the periphery adds to rbl; the latch gate
     load is present in the ideal and the real column alike and is not part of it."""
-    allv = {v["tag"]: v for v in ISO_VARIANTS + PRE_VARIANTS + COMBO_VARIANTS + [FINAL] + FINAL_VARIANTS}
+    allv = {v["tag"]: v for v in BASE_VARIANTS}
     pts = []
     for t in PROBE_TAGS:
         pts.append(dict(allv[t], name=f"cp_{t}", kind="cprobe", data=1, probe="real"))
@@ -219,9 +227,7 @@ def build_netlist(points: list[dict], c_sn_f: float, title: str) -> str:
     cell = G.parse_cards(G.DESIGN / "gain_cell_2t.spice")
     latch = G.parse_cards(G.DESIGN / "sense_latch.spice")
     per = baseline_cards()
-    wr_m, wr_p = cell["M_WR"][1], cell["M_WR"][2]
-    rd_m, rd_p = cell["M_RD"][1], cell["M_RD"][2]
-    t_pre_rel = G.T_READ_S - G.T_PRE_GAP_S
+    wr_card, rd_card = cell["M_WR"][1:], cell["M_RD"][1:]
     fm = fmt_g6
     L: list[str] = []
     a = L.append
@@ -243,34 +249,13 @@ def build_netlist(points: list[dict], c_sn_f: float, title: str) -> str:
     a("")
     L += G.param_lines(c_sn_f)
     a("")
-    a("* ---- shared control (ideal digital edges) ----")
-    a("vdd   vdd 0 dc {VDD}")
-    e, te = fm(G.T_PRE_ON_S), fm(G.T_PRE_ON_S + G.T_EDGE_S)
-    a(f"vpca  pca 0 pwl(0 0 {e} 0 {te} {{VDD}} {fm(t_pre_rel)} {{VDD}} {fm(t_pre_rel + G.T_EDGE_S)} 0)")
-    a(f"vpcb  pcb 0 pwl(0 {{VDD}} {e} {{VDD}} {te} 0 {fm(t_pre_rel)} 0 {fm(t_pre_rel + G.T_EDGE_S)} {{VDD}})")
-    a(f"vwen  wen 0 pwl(0 0 {fm(G.T_WBL_ON_S)} 0 {fm(G.T_WBL_ON_S + G.T_EDGE_S)} {{VDD}} {fm(G.T_WBL_OFF_S)} {{VDD}} {fm(G.T_WBL_OFF_S + G.T_EDGE_S)} 0)")
-    a(f"vwenb wenb 0 pwl(0 {{VDD}} {fm(G.T_WBL_ON_S)} {{VDD}} {fm(G.T_WBL_ON_S + G.T_EDGE_S)} 0 {fm(G.T_WBL_OFF_S)} 0 {fm(G.T_WBL_OFF_S + G.T_EDGE_S)} {{VDD}})")
-    a("vdinb1 dinb1 0 dc 0          $ data '1': wbl = NOT dinb = VDD")
-    a("vdinb0 dinb0 0 dc {VDD}      $ data '0'")
-    a(f"vwl   wl 0 pwl(0 0 {fm(G.T_WL_ON_S)} 0 {fm(G.T_WL_ON_S + G.T_EDGE_S)} {{VDD}} {fm(G.T_WL_OFF_S)} {{VDD}} {fm(G.T_WL_OFF_S + G.T_EDGE_S)} 0)")
-    a(f"vrwls rwl_sel 0 pwl(0 {{VDD}} {fm(G.T_READ_S)} {{VDD}} {fm(G.T_READ_S + G.T_EDGE_S)} 0)")
-    a("vrwld rwl_des 0 dc {VDD}")
-    a(f"ven   en  0 pwl(0 0 {fm(G.T_EN_S)} 0 {fm(G.T_EN_S + G.T_EDGE_S)} {{VDD}})")
-    a(f"venb  enb 0 pwl(0 {{VDD}} {fm(G.T_EN_S)} {{VDD}} {fm(G.T_EN_S + G.T_EDGE_S)} 0)")
-    a("vprea prea 0 dc {VRBL}       $ ASSUMPTION: ideal 0.9 V precharge rail")
-    a("vpref pref 0 dc {VREF}")
-    a(".model swpre sw(vt=0.9 vh=0.1 ron=100 roff=1e12)")
+    G.emit_shared_controls(a, include_sel=False, pre_comments=False)
     # per-release-edge precharge pairs for the real instances (the ideal switches keep pca/pcb)
     for ped in sorted({round(p["pedge"] * 1e12) for p in points if p["kind"] == "real"}):
-        tr = ped * 1e-12
-        a(f"vpca_{ped} pca_{ped} 0 pwl(0 0 {e} 0 {te} {{VDD}} {fm(t_pre_rel)} {{VDD}} {fm(t_pre_rel + tr)} 0)")
-        a(f"vpcb_{ped} pcb_{ped} 0 pwl(0 {{VDD}} {e} {{VDD}} {te} 0 {fm(t_pre_rel)} 0 {fm(t_pre_rel + tr)} {{VDD}})")
+        G.emit_precharge_pair(a, f"_{ped}", ped * 1e-12)
     # distinct isolation edge times (one source pair per lead value)
-    leads = sorted({round(t_iso(p) * 1e12) for p in points if p["kind"] == "real"})
-    for ti in leads:
-        t = ti * 1e-12
-        a(f"vsel_{ti}  sel_{ti}  0 pwl(0 {{VDD}} {fm(t)} {{VDD}} {fm(t + G.T_EDGE_S)} 0)")
-        a(f"vselb_{ti} selb_{ti} 0 pwl(0 0 {fm(t)} 0 {fm(t + G.T_EDGE_S)} {{VDD}})")
+    for ti in sorted({round(t_iso(p) * 1e12) for p in points if p["kind"] == "real"}):
+        G.emit_select_pair(a, f"_{ti}", ti * 1e-12)
     a("")
     ics: list[str] = []
     for p in points:
@@ -281,15 +266,9 @@ def build_netlist(points: list[dict], c_sn_f: float, title: str) -> str:
             a(f"* ---- instance {p['idx']}: {n} (capacitance probe, no array load) ----")
             a(f"icp_{n} {rb} 0 dc {fm(I_PROBE_A)}")
             ics += [f"v({rb})={fm(G.VRBL_V)}", f"v({sbl})={fm(G.VRBL_V)}"]
-            pw = {"MNS": p["wn"], "MPS": p["wp"], "MPPRE": p["wpre"]}
             nm = {"rbl": rb, "sbl": sbl, "pre_b": "vdd", "vpre": "prea", "sel": "vdd", "selb": "0", "GND": "0", "vdd": "vdd"}
-            for dev in ("MPPRE", "MNS", "MPS"):
-                nets, model, params = per[dev]
-                if pw[dev] <= 0:
-                    continue
-                if abs(pw[dev] - float(params.split("W=")[1].split()[0])) > 1e-12:
-                    params = set_width(params, pw[dev])
-                a(f"X{dev}_{n} {' '.join(nm[x] for x in nets)} {model} {params}")
+            G.emit_slice_devices(a, n, per, nm, devices=("MPPRE", "MNS", "MPS"),
+                                 widths={"MNS": p["wn"], "MPS": p["wp"], "MPPRE": p["wpre"]}, sig_digits=14)
             if p["pdum"] > 0:
                 a(f"XMPDUM_{n} {rb} vdd {rb} prea {per['MPPRE'][1]} {set_width(per['MPPRE'][2], p['pdum'] * p['wpre'])}")
             if p["csb"] > 0:
@@ -297,18 +276,10 @@ def build_netlist(points: list[dict], c_sn_f: float, title: str) -> str:
             a("")
             continue
         a(f"* ---- instance {p['idx']}: {n}" + (f" ({p['desc']})" if kind == "real" else "") + " ----")
-
-        def sn_ic(r: int) -> float:
-            return (0.0 if d == 1 else G.SN_HOLD1_V) if r == 0 else (G.SN_HOLD1_V if d == 1 else 0.0)
-
-        S.emit_column_cells(a, ics, n, rb, wb, (wr_m, wr_p), (rd_m, rd_p),
-                            rwl=("rwl_sel", "rwl_des"), wwl=("wl", "0"), sn_ic=sn_ic, n_rows=G.N_ROWS)
-        a(f"crbl_{n} {rb} 0 " + (fm(p["crbl"]) if p.get("crbl") else "{C_RBL}"))
-        a(f"cwbl_{n} {wb} 0 {{C_WBL}}")
-        a(f"cref_{n} {rf} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
-        if kind == "ideal" or p["refpre"] == "ideal":
-            a(f"spr_{n} pref {rf} pca 0 swpre   $ reference-side precharge: ideal switch (#114 convention)")
-        ics += [f"v({rb})=0", f"v({rf})={fm(G.VRBL_V - G.DREF_V)}", f"v({wb})=0"]
+        G.emit_column_block(a, ics, n, d, wr_card, rd_card,
+                            crbl_expr=fm(p["crbl"]) if p.get("crbl") else "{C_RBL}",
+                            refpre_ideal=(kind == "ideal" or p["refpre"] == "ideal"),
+                            refpre_comment="reference-side precharge: ideal switch (#114 convention)")
         if kind == "ideal":
             sbl, sref = rb, rf
             G.emit_ideal_periphery(a, n, rb, wb, d)
@@ -323,17 +294,8 @@ def build_netlist(points: list[dict], c_sn_f: float, title: str) -> str:
             width = {"MNS": p["wn"], "MPS": p["wp"],
                      "MNSR": p["wn"] * p["dscale"], "MPSR": p["wp"] * p["dscale"], "MPPRE": p["wpre"],
                      **p["drv"]}
-            for dev, (nets, model, params) in per.items():
-                if dev in width:
-                    if width[dev] <= 0:
-                        continue  # device omitted
-                    if abs(width[dev] - float(params.split("W=")[1].split()[0])) > 1e-12:
-                        params = set_width(params, width[dev])
-                nn = [netmap.get(x, f"{x}_{n}") for x in nets]
-                a(f"X{dev}_{n} {' '.join(nn)} {model} {params}")
-            pre_params = per["MPPRE"][2]
-            if abs(p["wpre"] - 4.0) > 1e-12:
-                pre_params = set_width(pre_params, p["wpre"])
+            G.emit_slice_devices(a, n, per, netmap, widths=width, sig_digits=14)
+            pre_params = G.resize_card_params(per["MPPRE"][2], p["wpre"], sig_digits=14)
             if p["refpre"] == "matched":
                 a(f"XMPPREF_{n} {rf} pcb_{ped} pref pref {per['MPPRE'][1]} {pre_params}   $ reference-side precharge: copy of MPPRE")
             if p["pdum"] > 0:
@@ -361,24 +323,8 @@ def build_request(points: list[dict], netlist: str, mc: bool) -> dict:
                 meas.append({"name": f"vcp{k}_{n}", "unit": "V",
                              "spice": f".meas tran vcp{k}_{n} FIND v(rbl_{n}) AT={f(t)}n"})
             continue
-        meas += [
-            {"name": f"sn_{n}", "unit": "V",
-             "spice": f".meas tran sn_{n} FIND v(sn_{n}_0) AT={f(G.T_WRCHK_S)}n"},
-            {"name": f"snmin_{n}", "unit": "V",
-             "spice": f".meas tran snmin_{n} MIN v(sn_{n}_0) FROM={f(G.T_WL_OFF_S)}n TO={f(G.T_WRCHK_S)}n"},
-            {"name": f"din_{n}", "unit": "V",
-             "spice": f".meas tran din_{n} FIND v(d_{n}) AT={f(G.T_EN_S)}n"},
-            {"name": f"dend_{n}", "unit": "V",
-             "spice": f".meas tran dend_{n} FIND v(d_{n}) AT={f(G.T_STOP_S)}n"},
-            {"name": f"tdec_{n}", "unit": "s",
-             "spice": f".meas tran tdec_{n} WHEN v(dabs_{n})=0.9 RISE=1 TD={f(G.T_EN_S)}n"},
-        ]
-        meas += [
-            {"name": f"tpre_{n}", "unit": "s",
-             "spice": f".meas tran tpre_{n} WHEN v(rbl_{n})={fmt_g6(G.VRBL_V - G.SETTLE_V)} RISE=1"},
-            {"name": f"vrel_{n}", "unit": "V",
-             "spice": f".meas tran vrel_{n} FIND v(rbl_{n}) AT={f(G.T_READ_S - G.T_PRE_GAP_S)}n"},
-        ]
+        meas += G.sense_meas(n, include_snmin=True)
+        meas += G.precharge_meas(n)
         meas.append({"name": f"dpost_{n}", "unit": "V",
                      "spice": f".meas tran dpost_{n} FIND v(rbl_{n}) AT={f(G.T_READ_S - 0.1e-9)}n"})
         meas.append({"name": f"rpre_{n}", "unit": "V",
