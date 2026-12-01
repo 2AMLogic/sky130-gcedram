@@ -63,6 +63,7 @@ sys.path.insert(0, str(HERE.parent / "write-disturb"))
 sys.path.insert(0, str(REPO / "layout"))
 import analyze_geometry_leakage as AN  # noqa: E402
 import compact_parasitics as CP  # noqa: E402
+import compare_array_c_sn as CA  # noqa: E402  (shared retention_s / rel / --check)
 import gen_write_disturb as WD  # noqa: E402  (extracted-array parser, as sim/refresh-energy)
 from _evidence_common import fmt_g6, sha256_prefixed, VDD_V  # noqa: E402
 from klt_request import build_request as klt_request  # noqa: E402
@@ -120,15 +121,29 @@ def hub_of(net: str) -> str:
     return net.split("__t")[0]
 
 
+def v2_spec(entries: dict) -> dict:
+    """Reduce ``CP.sn_entries`` output to the generator's inputs: ``poly`` = {net: poly
+    ground C (fF)}, ``nodes`` = the storage nets in numeric order, ``limiting`` = the
+    lowest-total node and ``insts`` = the instance list built from them."""
+    poly = {n: float(e["by_layer_ground_ff"].get("poly", 0.0)) for n, e in entries.items()}
+    limiting = min(entries, key=lambda n: (entries[n]["total_ff"], n))
+    nodes = sorted(poly, key=lambda n: int(re.sub(r"\D", "", n)))
+    return {"poly": poly, "nodes": nodes, "limiting": limiting, "insts": instances(nodes, limiting)}
+
+
 def storage(extraction: dict) -> dict:
     """{net: poly ground C (fF)} for every storage node, found from device connectivity."""
-    entries = CP.sn_entries(extraction)
-    return {n: float(e["by_layer_ground_ff"].get("poly", 0.0)) for n, e in entries.items()}
+    return v2_spec(CP.sn_entries(extraction))["poly"]
 
 
 def limiting_node(extraction: dict) -> str:
-    entries = CP.sn_entries(extraction)
-    return min(entries, key=lambda n: (entries[n]["total_ff"], n))
+    return v2_spec(CP.sn_entries(extraction))["limiting"]
+
+
+def load_v2_spec() -> dict:
+    """The committed v2 extraction read and reduced ONCE (issue #471), shared by
+    render_deck / build_request / build_result instead of three separate reads."""
+    return v2_spec(CP.sn_entries(json.loads(V2_EXTRACT.read_text())))
 
 
 def instances(nodes: list[str], limiting: str) -> list[dict]:
@@ -146,12 +161,10 @@ def hub_node(inst: dict) -> str:
     return "ctl_hub" if inst["variant"] == "ctl" else nn(inst["node"], inst["id"])
 
 
-def render_deck() -> str:
+def render_deck(*, spec: dict | None = None) -> str:
+    spec = load_v2_spec() if spec is None else spec
     arr = parse_v2()
-    ext = json.loads(V2_EXTRACT.read_text())
-    poly = storage(ext)
-    nodes = sorted(poly, key=lambda n: int(re.sub(r"\D", "", n)))
-    insts = instances(nodes, limiting_node(ext))
+    poly, nodes, insts = spec["poly"], spec["nodes"], spec["insts"]
     L: list[str] = []
     a = L.append
     a("* compact_device_c_sn.spice -- device-inclusive storage-node capacitance, compact v2 extracted array (issue #208).")
@@ -248,9 +261,8 @@ def parse_v2() -> dict:
         raise DeviceCError(str(e)) from e
 
 
-def build_request() -> dict:
-    ext = json.loads(V2_EXTRACT.read_text())
-    insts = instances(sorted(storage(ext), key=lambda n: int(re.sub(r"\D", "", n))), limiting_node(ext))
+def build_request(*, spec: dict | None = None) -> dict:
+    insts = (load_v2_spec() if spec is None else spec)["insts"]
     meas = [{"name": meas_name(i["id"], v), "unit": "s",
              "spice": f".meas tran {meas_name(i['id'], v)} WHEN v({hub_node(i)})={fmt_g6(v)} FALL=1"}
             for i in insts for v in LEVELS_V]
@@ -259,12 +271,13 @@ def build_request() -> dict:
                        extra_options={"ngspice_init": ["set measureprec=12", "set numdgt=12"]})
 
 
-def render_request() -> str:
-    return json.dumps(build_request(), indent=1) + "\n"
+def render_request(*, spec: dict | None = None) -> str:
+    return json.dumps(build_request(spec=spec), indent=1) + "\n"
 
 
 def check_generated() -> int:
-    bad = [p.name for p, want in ((DECK_PATH, render_deck()), (REQUEST_PATH, render_request()))
+    spec = load_v2_spec()
+    bad = [p.name for p, want in ((DECK_PATH, render_deck(spec=spec)), (REQUEST_PATH, render_request(spec=spec)))
            if not p.is_file() or p.read_text() != want]
     if bad:
         print(f"STALE: {bad} do not match the committed extraction (re-run `gen`)", file=sys.stderr)
@@ -312,7 +325,7 @@ def load_leakage_v2() -> dict:
 
 
 def retention_us(c_ff: float, i_leak_a: float) -> float:
-    return c_ff * 1e-15 * DELTA_V_V / i_leak_a * 1e6
+    return CA.retention_s(c_ff, DELTA_V_V, i_leak_a) * 1e6
 
 
 def reduce_points(times: dict, insts: list[dict], wiring: dict) -> list[dict]:
@@ -371,16 +384,15 @@ def verdicts(rows: list[dict]) -> dict:
 
 
 def build_result(report_path: Path, report: dict) -> dict:
-    ext = json.loads(V2_EXTRACT.read_text())
-    insts = instances(sorted(storage(ext), key=lambda n: int(re.sub(r"\D", "", n))), limiting_node(ext))
-    if DECK_PATH.read_text() != render_deck() or REQUEST_PATH.read_text() != render_request():
+    spec = load_v2_spec()
+    insts = spec["insts"]
+    if DECK_PATH.read_text() != render_deck(spec=spec) or REQUEST_PATH.read_text() != render_request(spec=spec):
         raise AN.AnalysisError("generated deck/request do not match the extraction (stale?)")
     times = extract_times(report, insts)
     wiring = load_wiring_baseline()
     rows = reduce_points(times, insts, wiring)
     v = verdicts(rows)
     env = report.get("environment", {})
-    rel = lambda p: str(Path(p).resolve().relative_to(REPO))  # noqa: E731
     return {
         "schema": SCHEMA, "issue": 208, "label": LABEL, "n_points": len(rows),
         "method": {"window_v": [LEVELS_V[0], LEVELS_V[-1]], "levels_v": LEVELS_V, "delta_v_v_ASSUMPTION": DELTA_V_V,
@@ -392,12 +404,12 @@ def build_result(report_path: Path, report: dict) -> dict:
         "checks": {k: v[k] for k in v if k != "worst_case"},
         "worst_case": v["worst_case"],
         "points": rows,
-        "inputs": {"report": rel(report_path), "report_sha256": sha256_prefixed(report_path),
+        "inputs": {"report": CA.rel(report_path), "report_sha256": sha256_prefixed(report_path),
                    "deck_sha256": sha256_prefixed(DECK_PATH), "request_sha256": sha256_prefixed(REQUEST_PATH),
-                   "extraction": rel(V2_EXTRACT), "extraction_sha256": sha256_prefixed(V2_EXTRACT),
-                   "extracted_netlist": rel(V2_NETLIST), "extracted_netlist_sha256": sha256_prefixed(V2_NETLIST),
-                   "leakage_points": rel(LEAKAGE_POINTS), "leakage_points_sha256": sha256_prefixed(LEAKAGE_POINTS),
-                   "wiring_baseline": rel(WIRING_BASELINE), "wiring_baseline_sha256": sha256_prefixed(WIRING_BASELINE)},
+                   "extraction": CA.rel(V2_EXTRACT), "extraction_sha256": sha256_prefixed(V2_EXTRACT),
+                   "extracted_netlist": CA.rel(V2_NETLIST), "extracted_netlist_sha256": sha256_prefixed(V2_NETLIST),
+                   "leakage_points": CA.rel(LEAKAGE_POINTS), "leakage_points_sha256": sha256_prefixed(LEAKAGE_POINTS),
+                   "wiring_baseline": CA.rel(WIRING_BASELINE), "wiring_baseline_sha256": sha256_prefixed(WIRING_BASELINE)},
         "engine": {"engine": env.get("engine"), "engine_version": env.get("engine_version")},
         "batch": env.get("remote"), "models_lib_sha256": env.get("models_lib_sha256"),
         "pdk_open_pdks_commit": AN.G_pin(), "klt_provenance": report.get("provenance"),
@@ -412,7 +424,7 @@ def cmd_reduce(report_path: Path) -> int:
         return 2
     try:
         doc = build_result(report_path, json.loads(report_path.read_text()))
-    except (AN.AnalysisError, DeviceCError, CP.CompactError) as e:
+    except (AN.AnalysisError, DeviceCError, CP.CompactError, CA.ComparisonError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     out.write_text(json.dumps(doc, indent=1) + "\n")
@@ -435,11 +447,7 @@ def cmd_check(path: Path) -> int:
     committed = json.loads(path.read_text())
     report = REPO / committed["inputs"]["report"]
     doc = build_result(report, json.loads(report.read_text()))
-    if json.loads(json.dumps(doc)) != committed:
-        print(f"DRIFT: {path} does not match a recomputation from the committed inputs", file=sys.stderr)
-        return 1
-    print(f"OK: {path} reproduces from the committed inputs")
-    return 0
+    return CA.check_doc(path, committed, doc, volatile_keys=())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -457,14 +465,15 @@ def main(argv: list[str] | None = None) -> int:
         if a.check:
             return cmd_check(a.check)
         if a.cmd == "gen":
+            spec = load_v2_spec()
             OUT.mkdir(exist_ok=True)
-            DECK_PATH.write_text(render_deck())
-            REQUEST_PATH.write_text(render_request())
+            DECK_PATH.write_text(render_deck(spec=spec))
+            REQUEST_PATH.write_text(render_request(spec=spec))
             print(f"wrote {DECK_PATH} and {REQUEST_PATH}")
             return 0
         if a.cmd == "reduce":
             return cmd_reduce(a.report)
-    except (AN.AnalysisError, DeviceCError, CP.CompactError) as e:
+    except (AN.AnalysisError, DeviceCError, CP.CompactError, CA.ComparisonError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     ap.print_help()
