@@ -825,3 +825,150 @@ For a run that outlives one client, `--submit-only -o <dir>` prints the
 shard map; `--attach <dir>/batch-shards.json` (or `--resume` with the same
 `-o`, which also launches shards the client never submitted) collects the
 shards into one report.
+
+## Row 2e re-grade at the committed reference on the Q6 15-point grid (issue #485, 2026-12-02)
+
+**Row 2e fails its per-decision form at every one of the 30 grid points**,
+on the point estimate and on both 95 % sigma bounds. This section is that
+grade. It is pure reduction of two committed JSON files (#484's centred
+summary and the 2a summary): **no simulation was run**, no pre-existing file
+under `results/` was touched, the criterion is the operator-directed
+per-decision form of
+[`spec/row-2e-per-decision-threshold-decision-PROPOSED.md`](../../spec/row-2e-per-decision-threshold-decision-PROPOSED.md)
+(issue #466, ruling `r23-gcedram466`, **PROPOSED, not ratified**), and this
+grade is provisional until both keys sign. The threshold was not lowered, the
+grid was not narrowed and no `STATUS` line changed; `offset_yield_validated`
+stays **false**.
+
+### The rule, and the quantity that is graded
+
+For grid point `i` (process x temperature x age) with the row 2a quantities
+`s1` = max V(rbl|1) and `s0` = min V(rbl|0) at `t_sense`, separation
+`S = s0 - s1`, and the ONE committed reference `V_REF` = 0.825097 V (ASSUMPTION,
+#484, not validated):
+
+* **Per-group half-window**: `S / 2 >= 6 sigma`, equivalently
+  `S >= 12 sigma`. This is the margin a reference at *that point's own*
+  midpoint would leave each stored state. It is the ruling's wording and an
+  **upper bound** on the next quantity.
+* **Per-decision margin (graded)**: `m = min(s0 - V_REF, V_REF - s1) >= 6 sigma`
+  with that corner's input-referred latch offset sigma. `m <= S / 2`, with
+  equality only where `V_REF` is the point's midpoint. `m` is reported
+  **negative** where the reference lies outside the window; it is never
+  clamped.
+
+The grade is the point estimate over all 30 points, one failing point failing
+the row. Beside it, every point is re-graded with sigma at its 95 % upper
+bound (conservative: the larger requirement) and at its lower bound
+(optimistic). A corner whose fit is not identifiable, whose sigma interval is
+open, or that has failed samples, missing values or unresolved trials is
+`not_gradable` and can never make the row pass. Here all 15 corners are
+gradable (128 samples, 10752 stored-'0' decisions in each fit, 0 failed
+samples, 0 unresolved trials).
+
+### Result: FAIL, 0 of 30 points
+
+| Corner | n | sigma (mV) [95 % CI] | 6 sigma / 12 sigma (mV) | m fresh / refresh-bound (mV) | m / 6 sigma fresh / rb | separation >= 12 sigma fresh / rb | Grade |
+|---|---:|---|---|---|---|---|---|
+| tt/-40 C | 128 | 25.10 [24.16, 26.09] | 150.6 / 301.2 | +73.7465 / +73.7464 | 0.490 / 0.490 | pass / pass | **FAIL** |
+| tt/27 C | 128 | 22.98 [22.11, 23.89] | 137.9 / 275.7 | +73.7619 / +73.7613 | 0.535 / 0.535 | pass / pass | **FAIL** |
+| tt/125 C | 128 | 20.87 [20.07, 21.72] | 125.2 / 250.5 | +73.9122 / +73.7595 | 0.590 / 0.589 | pass / pass | **FAIL** |
+| ss/-40 C | 128 | 24.70 [23.77, 25.68] | 148.2 / 296.4 | +73.8644 / +73.6126 | 0.498 / 0.497 | **fail** / **fail** | **FAIL** |
+| ss/27 C | 128 | 22.95 [22.08, 23.88] | 137.7 / 275.4 | +73.8751 / +73.8749 | 0.536 / 0.536 | pass / pass | **FAIL** |
+| ss/125 C | 128 | 20.05 [19.27, 20.87] | 120.3 / 240.6 | +73.9470 / +73.8551 | 0.615 / 0.614 | pass / pass | **FAIL** |
+| ff/-40 C | 128 | 26.09 [25.12, 27.11] | 156.5 / 313.1 | +73.6119 / +73.6117 | 0.470 / 0.470 | pass / pass | **FAIL** |
+| ff/27 C | 128 | 23.79 [22.89, 24.73] | 142.7 / 285.5 | +73.6427 / +73.6380 | 0.516 / 0.516 | pass / pass | **FAIL** |
+| ff/125 C | 128 | 19.25 [18.50, 20.05] | 115.5 / 231.0 | +73.9055 / +73.6492 | 0.640 / 0.638 | pass / pass | **FAIL** |
+| sf/-40 C | 128 | 26.93 [25.93, 27.98] | 161.6 / 323.1 | +73.6612 / +73.6610 | 0.456 / 0.456 | pass / pass | **FAIL** |
+| sf/27 C | 128 | 25.14 [24.20, 26.13] | 150.8 / 301.7 | +73.7097 / +73.6960 | 0.489 / 0.489 | pass / pass | **FAIL** |
+| sf/125 C | 128 | 21.45 [20.62, 22.32] | 128.7 / 257.4 | +74.0345 / +73.7194 | 0.575 / 0.573 | pass / pass | **FAIL** |
+| fs/-40 C | 128 | 21.35 [20.53, 22.21] | 128.1 / 256.2 | -47.1181 / -49.3402 | -0.368 / -0.385 | **fail** / **fail** | **FAIL** |
+| fs/27 C | 128 | 20.27 [19.48, 21.10] | 121.6 / 243.2 | +73.8313 / +73.8311 | 0.607 / 0.607 | pass / pass | **FAIL** |
+| fs/125 C | 128 | 17.51 [16.82, 18.25] | 105.1 / 210.1 | +73.9064 / +73.8155 | 0.703 / 0.703 | pass / pass | **FAIL** |
+
+`m` is the per-decision margin at `V_REF`; `m / 6 sigma` its fraction of the
+requirement; sigma is the stored-'0' probit fit of #484 (the `din` fit agrees
+within ~1 mV at every corner). The grade on both sigma bounds is FAIL at all
+30 points as well (6 sigma at the upper bound 109.47 .. 167.86 mV, at the
+lower bound 100.91 .. 155.60 mV; the largest margin on the grid is 74.03 mV).
+
+* **Worst-case offset**: **sf/-40 C**, sigma 26.93 mV [25.93, 27.98], 10752
+  decisions of 128 samples; the same corner by the CI upper bound. The
+  **worst-case temperature is -40 C**: sigma runs 21.35-26.93 mV at -40 C,
+  20.27-25.14 mV at 27 C, 17.51-21.45 mV at 125 C.
+* **Worst per-state margin**: **fs/-40 C** refresh-bound, **-49.3402 mV**
+  (fresh -47.1181 mV), stored '1': the stored-'1' sense level 0.8744372 V
+  lies above the reference. A wrong-sign point, not an offset shortfall.
+* **Smallest fraction of the requirement inside the window**: **sf/-40 C**
+  refresh-bound, 73.6610 mV = **0.456 x** 6 sigma, shortfall 87.907 mV. The
+  best point on the grid, fs/125 C fresh, reaches 73.9064 mV = **0.703 x**,
+  shortfall 31.169 mV.
+* **The two forms are not one grade at a committed reference.**
+  `separation >= 12 sigma` **passes 26 of 30 points** (it fails only at
+  ss/-40 C: 147.4769 mV refresh-bound against 296.4 mV; and at fs/-40 C), and
+  `m >= 6 sigma` passes **0 of 30**. One reference leaves each state at most
+  half the *common* window, and the common window is set by two cold corners:
+  ss/-40 C refresh-bound stored '1' at 0.7514844 V and ff/-40 C
+  refresh-bound stored '0' at 0.8987087 V, 147.22 mV in all, 73.61 mV per
+  state. That is the floor under every `m` in the table, however wide a
+  corner's own separation is (ff/-40 C: 648.6 mV, which is why the separation
+  form passes there and the per-decision form does not).
+
+### What the grade does not establish (the unresolved tail)
+
+* **The 6-sigma rate is a model statement, not an observation.** At the
+  threshold the fitted normal model gives `Phi(-6)` = 9.87e-10 one-sided per
+  decision. The trials resolve a per-decision error rate only down to
+  2.79e-4 (exact one-sided 95 % bound, zero errors, 10752 decisions per
+  corner); at the committed reference, 1536 near-zero-error trials per state
+  bound it to 1.9e-3. Nothing smaller is observed.
+* **The normal offset model is questioned at one corner.** Pearson
+  chi-square per dof exceeds 2 only at fs/-40 C (29.2857 on 11 dof, 2.66);
+  everywhere else it is 0.24-1.47.
+* **The stored-'1' read is not in sigma.** The grade compares the nominal
+  row 2a sense levels with the latch's own offset. Read-device mismatch and
+  the post-enable droop are reported end to end in the centred summary and
+  are not folded in: at the committed reference a stored '1' at the
+  window-edge pre-read level is decided correctly in **1017/1536 at ss/-40 C**
+  (P(correct) 0.662), and at fs/-40 C in 592/1536 (0.385) at the window-edge
+  level and 253/1536 (0.165) at the fs/-40 C level. A latch-offset
+  improvement alone would not make the stored-'1' decision at the cold
+  weak-read corners.
+* Not in any number: the reference generator's offset (ideal source),
+  an extracted `C_RBL` (10 fF ASSUMPTION), a supply axis, more than one latch
+  with first-pass sizes.
+* `mu` is -4.32 .. +4.15 mV over the grid (its interval excludes zero at 13
+  of 15 corners); the grade does not spend it: `m` is compared with `6 sigma`
+  alone, as the row is written.
+
+### Response (filed, not decided here)
+
+The threshold is not lowered and the operating range is not narrowed; the
+fs/-40 C and ss/-40 C points are graded, not dropped (Q6 ruling, `r19-q292`).
+The design work a pass would need is filed as **#507** with the figures above
+and the derived single-lever targets: at fixed sigma the common window must
+widen from 147.22 mV to at least 323.14 mV (+87.9 mV per state, x2.19); at
+fixed window the worst-corner sigma must fall from 26.928 mV to at most
+12.28 mV (x0.456); and fs/-40 C is a wrong-sign cell / read-path failure that
+no reference choice repairs.
+
+### Files and reproduction
+
+| File | Content |
+|---|---|
+| `results/row2e_grade_20261202T054201Z.json` | the grade: criterion, reference, both input files (path, sha256, run id), the campaign's provenance, all 15 corners x 2 ages with every field of the rule above, `worst_case`, `unresolved_tail`, `claims`, the 30 `failing_points` |
+
+```
+python3 -I sim/sense-mismatch/analyze_sense_mismatch.py grade-row2e \
+  sim/sense-mismatch/results/centred_summary_20261202T030351Z.json --out-dir <scratch dir>
+```
+
+writes `row2e_grade_<UTC stamp>.json` (a NEW file; exit 2 rather than
+overwrite, exit 1 and nothing written for a summary that is not the committed
+reference over the full 15-point grid). The legacy modes are untouched:
+`test_committed_summaries_reproduce_from_committed_reports` and
+`test_committed_centred_summary_reproduces_from_its_report` still byte-check
+every pre-existing summary, and
+`test_committed_grade_reproduces_from_the_committed_inputs` re-derives the
+committed grade from its two inputs and recomputes `separation / 2` and
+`min(s0 - V_ref, V_ref - s1)` for all 30 groups independently.

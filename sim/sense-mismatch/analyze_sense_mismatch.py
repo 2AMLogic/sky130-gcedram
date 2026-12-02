@@ -18,6 +18,16 @@ the per-sample report is tens of MB) and writes NEW files next to it
   profile-likelihood 95 % CIs, decision count), and the end-to-end decisions at the
   committed reference per stored state. Row 2e is NOT graded here.
 
+* ``grade-row2e results/centred_summary_<RUN_ID>.json [--run-id ID] [--out-dir DIR]``
+  (issue #485): writes ``row2e_grade_<RUN_ID>.json`` -- row 2e in its per-decision form
+  (issue #466, PROPOSED): at the ONE committed reference, every point of the Q6
+  15-point grid x fresh/refresh-bound is graded on ``min(V(rbl|0)_min - V_ref,
+  V_ref - V(rbl|1)_max) >= 6 sigma`` with that corner's fitted latch offset sigma (point
+  estimate; the 95 % CI bounds beside it), joined from the centred summary and the
+  committed 2a summary. The per-group half-window (``separation / 2 >= 6 sigma``, i.e.
+  ``separation >= 12 sigma``) is reported next to it as the upper bound it is. Pure
+  reduction of committed JSON: no report is re-read and nothing above changes.
+
 Every Monte Carlo sample of every corner is one row group in the CSV,
 including samples klt reports as failed (values empty) -- failed points are
 kept and counted, never dropped silently.
@@ -52,6 +62,7 @@ import gzip
 import json
 import math
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from statistics import NormalDist
 
@@ -64,6 +75,9 @@ from _evidence_common import measurements_of  # noqa: E402
 from _evidence_common import tdec_in_window  # noqa: E402
 from _evidence_common import PROPOSED_RANGE_STATUS  # noqa: E402
 from _evidence_common import klt_provenance  # noqa: E402
+from _evidence_common import check_new_outputs  # noqa: E402
+from _evidence_common import sha256_hex  # noqa: E402
+from _evidence_common import write_summary_json  # noqa: E402
 import gen_sense_mismatch as M  # noqa: E402
 import analyze_sense_stage as SS  # noqa: E402  (sim/sense-stage, on sys.path via gen_sense_mismatch)
 
@@ -608,7 +622,342 @@ def centred_summary(rep: dict, summ: list[dict], run_id: str) -> dict:
     )
 
 
+# ------------------------------------------- row 2e per-decision grade (issue #485)
+# Operator ruling r23-gcedram466 (issue #466, PROPOSED decision record): row 2e keeps the
+# 6-sigma multiplier (#391) and applies it to EACH stored state's margin at the ONE
+# committed reference, `m = min(s0 - V_REF, V_REF - s1) >= 6 sigma`, at every point of the
+# Q6 15-point grid. Where V_REF is a point's own midpoint, m = separation / 2 and this is
+# the ruling's other wording, `separation >= 12 sigma`; at one reference m <= separation / 2,
+# so the per-group half-window is an upper bound on the graded quantity, not the grade.
+ROW2E_SIGMA_PER_DECISION = 6.0                       # per stored state, at the committed reference
+ROW2E_SEPARATION_SIGMA = 2 * ROW2E_SIGMA_PER_DECISION   # the same criterion on the full separation
+ROW2E_AGES = ("fresh", "refresh_bound")
+ROW2E_GRADE_PREFIX = "row2e_grade"
+ROW2E_DECISION_RECORD = "spec/row-2e-per-decision-threshold-decision-PROPOSED.md"
+ROW2E_Q6_RECORD = "spec/macro-pass-conditions-q6-fallback-decision.md"
+ROW2E_CONSISTENCY_V = 1e-9                           # the campaign's margins vs the 2a summary's
+
+
+def grade_row2e_point(stored0_rbl_min_v: float, stored1_rbl_max_v: float, reference_v: float,
+                      sigma_mv: float | None, sigma_ci95_mv: list[float | None] | None) -> dict:
+    """Per-decision grade of ONE grid point (process x temperature x age) at ``reference_v``.
+
+    ``s0`` = min V(rbl|0) and ``s1`` = max V(rbl|1) at ``t_sense`` (the row 2a quantities);
+    the full separation is ``S = s0 - s1``, the per-group half-window ``S / 2``. The graded
+    quantity is ``m = min(s0 - V_REF, V_REF - s1)``: <= S / 2, equal to it only where
+    ``V_REF`` is this point's midpoint, and NEGATIVE when the reference lies outside the
+    window (reported as such, never clamped). Each quantity is compared with its multiple of
+    sigma on the point estimate, on the sigma upper 95 % bound (conservative: the larger
+    requirement) and on the lower bound (optimistic). Sigma-dependent fields are None when
+    the fit gave no sigma: nothing then passes."""
+    s0, s1, vref = stored0_rbl_min_v, stored1_rbl_max_v, reference_v
+    k, kk = ROW2E_SIGMA_PER_DECISION, ROW2E_SEPARATION_SIGMA
+    sep_mv = (s0 - s1) * 1e3
+    half_mv = sep_mv / 2
+    m0, m1 = (s0 - vref) * 1e3, (vref - s1) * 1e3
+    m = min(m0, m1)
+    quantities = (("separation", sep_mv, kk), ("half_window", half_mv, k), ("per_state_margin", m, k))
+    res: dict = dict(
+        stored0_rbl_min_v=s0, stored1_rbl_max_v=s1, reference_v=vref,
+        separation_mv=sep_mv, half_window_mv=half_mv,
+        group_midpoint_v=(s0 + s1) / 2,
+        reference_offset_from_midpoint_mv=(vref - (s0 + s1) / 2) * 1e3,
+        stored0_margin_mv=m0, stored1_margin_mv=m1, per_state_margin_mv=m,
+        limiting_state="stored0" if m0 <= m1 else "stored1",
+        reference_inside_window=bool(m0 > 0 and m1 > 0),
+        passes_2a=bool((s0 - s1) >= M.ROW2A_MIN_SEPARATION_V),
+        sigma_mv=sigma_mv, sigma_ci95_mv=sigma_ci95_mv,
+        threshold_6sigma_mv=None, threshold_12sigma_mv=None,
+        threshold_6sigma_ci95_mv=[None, None], threshold_12sigma_ci95_mv=[None, None],
+        half_window_ratio=None, per_state_margin_ratio=None,
+    )
+    for q, _value, _mult in quantities:
+        for suffix in ("", "_ci_upper", "_ci_lower"):
+            res[f"{q}_pass{suffix}"] = None
+    if sigma_mv is None:
+        return res
+    ci = list(sigma_ci95_mv) if sigma_ci95_mv else [None, None]
+    res["threshold_6sigma_mv"], res["threshold_12sigma_mv"] = k * sigma_mv, kk * sigma_mv
+    res["threshold_6sigma_ci95_mv"] = [None if s is None else k * s for s in ci]
+    res["threshold_12sigma_ci95_mv"] = [None if s is None else kk * s for s in ci]
+    res["half_window_ratio"] = half_mv / (k * sigma_mv)
+    res["per_state_margin_ratio"] = m / (k * sigma_mv)
+    for q, value, mult in quantities:
+        # [point estimate, sigma lower bound, sigma upper bound]: the upper bound is the larger
+        # requirement, so _ci_upper is the conservative flag
+        thresholds = [mult * sigma_mv] + res[f"threshold_{int(mult)}sigma_ci95_mv"]
+        for suffix, t in zip(("", "_ci_lower", "_ci_upper"), thresholds):
+            res[f"{q}_pass{suffix}"] = None if t is None else bool(value >= t)
+    return res
+
+
+def row2e_run_id() -> str:
+    """A new run id in the repository's UTC form (``20261202T030351Z``): every grade is a NEW file."""
+    return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def row2e_sources(centred_summary: Path, loaded_column_summary: Path) -> dict:
+    """Provenance of the two committed inputs of the grade: path (repository-relative when the
+    file is in the repository), sha256 of its bytes and its run id."""
+    def one(path: Path) -> dict:
+        path, resolved = Path(path), Path(path).resolve()
+        rel = resolved.relative_to(M.REPO) if resolved.is_relative_to(M.REPO) else None
+        return dict(path=str(rel if rel is not None else path), sha256=sha256_hex(resolved),
+                    run_id=json.loads(resolved.read_text()).get("run_id"))
+    return dict(centred_summary=one(centred_summary), loaded_column_summary=one(loaded_column_summary))
+
+
+def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float) -> dict:
+    """One Q6 corner: its fitted offset, its two ages graded, and why it cannot be graded if so."""
+    base, temp = key[0].removesuffix("_mm"), key[1]
+    fit = c["latch_offset"]["probit_fit_nominal_d"]
+    sigma, ci = fit.get("sigma_mv"), fit.get("sigma_ci95_mv")
+    reasons = []
+    if fit.get("fit") != "ok":
+        reasons.append("offset_fit_not_identifiable")
+    if sigma is None or not ci or len(ci) != 2 or any(v is None for v in ci) or not ci[0] <= ci[1]:
+        reasons.append("sigma_interval_open")
+    if c.get("missing_values"):
+        reasons.append("missing_values")
+    if c.get("n_failed_samples"):
+        reasons.append("failed_samples")
+    if c.get("n_no_definite_polarity"):
+        reasons.append("unresolved_trials")
+    gradeable = not reasons
+    points = {}
+    for age in ROW2E_AGES:
+        g = by_group[(base, temp, age)]
+        s1, s0 = g["v_rbl_sense_stored1_v"]["max"], g["v_rbl_sense_stored0_v"]["min"]
+        w = c["window_2a_at_reference"][age]
+        for name, value in (("stored1_margin_v", vref - s1), ("stored0_margin_v", s0 - vref),
+                            ("separation_v", s0 - s1)):
+            if w.get(name) is None or abs(w[name] - value) > ROW2E_CONSISTENCY_V:
+                raise ValueError(f"centred summary and the loaded-column summary disagree at {key[0]}/{temp} C "
+                                 f"{age}: {name} {w.get(name)} vs {value}")
+        points[age] = grade_row2e_point(s0, s1, vref, sigma if gradeable else None, ci if gradeable else None)
+
+    def decisions(x: dict) -> dict:
+        return {k: x[k] for k in ("trials", "correct", "errors", "p_correct", "p_correct_ci95", "wrong_sign_fraction",
+                                  "din_mean_mv", "din_min_mv", "din_max_mv") if x.get(k) is not None}
+    cr = c.get("committed_reference") or {}
+    n_dec = c["latch_offset"]["n_decisions"]
+    flags = [p["per_state_margin_pass"] for p in points.values()]
+    return dict(
+        corner=key[0], temp_c=temp, supply_v=M.VDD_V, base_corner=base,
+        n_samples=c["n_samples"], n_failed_samples=c["n_failed_samples"],
+        failed_sample_indices=list(c.get("failed_sample_indices") or []), distinct_seeds=c["distinct_seeds"],
+        missing_values=c.get("missing_values"), n_no_definite_polarity=c.get("n_no_definite_polarity"),
+        latch_offset=dict(n_decisions=n_dec, fit=fit.get("fit"), sigma_mv=sigma, sigma_ci95_mv=ci, mu_mv=fit.get("mu_mv"),
+                          mu_ci95_mv=fit.get("mu_ci95_mv"), goodness_of_fit=fit.get("goodness_of_fit"),
+                          basis=c["latch_offset"].get("basis")),
+        empirical_error_rate_upper95=rule_of_three_upper(n_dec),
+        end_to_end_at_reference=dict(stored0=decisions(cr.get("stored0") or {}),
+                                     stored1={lvl: decisions(v) for lvl, v in (cr.get("stored1") or {}).items()}),
+        gradeable=gradeable, not_gradeable_reason=reasons[0] if reasons else None,
+        points=points,
+        corner_grade=("not_gradable" if not gradeable else "fail" if False in flags else "pass"),
+    )
+
+
+def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sources: dict | None = None) -> dict:
+    """Grade row 2e in its per-decision form on the Q6 15-point grid: #484's committed centred
+    summary (per-corner sigma and the reference) joined with the 30 ``column_all_rows`` groups
+    of the committed 2a summary. Pure -- nothing is read or written; the CLI passes the file
+    provenance in ``sources``. Refuses (ValueError) a summary that is not the committed
+    reference over the full grid, so a restricted-set study is never graded as the Q6 grid."""
+    if summary.get("study") != "centred":
+        raise ValueError(f"not a centred-reference summary (study {summary.get('study')!r}): row 2e is graded "
+                         "only at the committed reference")
+    reference = dict(summary["reference"])
+    vref = reference["reference_v"]
+    committed = M.centred_reference()["reference_v"]
+    if vref != committed:
+        raise ValueError(f"summary reference {vref} V is not the committed reference {committed} V")
+    corners = {(c["corner"], c["temp_c"]): c for c in summary["corners"]}
+    if len(corners) != len(summary["corners"]) or sorted(corners) != sorted(M.CENTRED_CORNERS):
+        raise ValueError(f"summary covers {len(corners)} corner(s), not the Q6 15-point grid "
+                         f"({len(M.CENTRED_CORNERS)} corners): row 2e is graded on the full grid")
+    by_group = {(g["corner"], g["temp_c"], g["age"]): g for g in groups}
+    out = [_row2e_corner(key, corners[key], by_group, vref) for key in M.CENTRED_CORNERS]
+    pts = [(c, age, p) for c in out for age, p in c["points"].items()]
+    fitted = [c for c in out if c["gradeable"]]
+    fpts = [(c, age, p) for c in fitted for age, p in c["points"].items()]
+
+    def verdict(flag: str) -> str:
+        counts = {v: sum(1 for *_x, p in pts if p[flag] is v) for v in (True, False, None)}
+        return "FAIL" if counts[False] else "NOT_GRADABLE" if counts[None] else "PASS"
+
+    def short(c: dict, age: str, p: dict) -> dict:
+        return dict(corner=c["corner"], temp_c=c["temp_c"], age=age, limiting_state=p["limiting_state"],
+                    per_state_margin_mv=p["per_state_margin_mv"], half_window_mv=p["half_window_mv"],
+                    separation_mv=p["separation_mv"], sigma_mv=p["sigma_mv"],
+                    per_state_margin_ratio=p["per_state_margin_ratio"],
+                    shortfall_mv=(None if p["threshold_6sigma_mv"] is None
+                                  else p["threshold_6sigma_mv"] - p["per_state_margin_mv"]),
+                    reference_inside_window=p["reference_inside_window"])
+
+    def corner_of(c: dict) -> dict:
+        f = c["latch_offset"]
+        return dict(corner=c["corner"], temp_c=c["temp_c"], sigma_mv=f["sigma_mv"], sigma_ci95_mv=f["sigma_ci95_mv"],
+                    mu_mv=f["mu_mv"], n_decisions=f["n_decisions"], n_samples=c["n_samples"])
+
+    def at(items: list, key) -> dict | None:
+        return short(*min(items, key=lambda x: key(x[2]))) if items else None
+
+    grade = dict(
+        point=verdict("per_state_margin_pass"), ci_upper=verdict("per_state_margin_pass_ci_upper"),
+        ci_lower=verdict("per_state_margin_pass_ci_lower"),
+        n_points_pass=sum(1 for *_x, p in pts if p["per_state_margin_pass"] is True),
+        n_points_fail=sum(1 for *_x, p in pts if p["per_state_margin_pass"] is False),
+        n_points_not_gradable=sum(1 for *_x, p in pts if p["per_state_margin_pass"] is None),
+        n_points_pass_ci_upper=sum(1 for *_x, p in pts if p["per_state_margin_pass_ci_upper"] is True),
+        n_points_fail_ci_upper=sum(1 for *_x, p in pts if p["per_state_margin_pass_ci_upper"] is False),
+        n_points_pass_ci_lower=sum(1 for *_x, p in pts if p["per_state_margin_pass_ci_lower"] is True),
+        n_points_fail_ci_lower=sum(1 for *_x, p in pts if p["per_state_margin_pass_ci_lower"] is False),
+        n_points_separation_pass=sum(1 for *_x, p in pts if p["separation_pass"] is True),
+        n_points_half_window_pass=sum(1 for *_x, p in pts if p["half_window_pass"] is True),
+        failing_points=[short(*x) for x in pts if x[2]["per_state_margin_pass"] is False],
+        not_gradable_points=[dict(corner=c["corner"], temp_c=c["temp_c"], age=age, reason=c["not_gradeable_reason"])
+                             for c, age, _p in pts if not c["gradeable"]],
+        basis=("the grade is the point estimate over all 30 grid points, a fail at any one of them failing the "
+               "row; ci_upper re-grades every point with sigma at its 95 % upper bound (conservative), ci_lower "
+               "with the lower bound (optimistic); a corner that cannot be graded leaves the row NOT_GRADABLE "
+               "unless some other point already fails it"),
+    )
+    sig = max(fitted, key=lambda c: c["latch_offset"]["sigma_mv"]) if fitted else None
+    sig_u = max(fitted, key=lambda c: c["latch_offset"]["sigma_ci95_mv"][1]) if fitted else None
+
+    def sigma_range(temp: int) -> list[float] | None:
+        at_t = [c["latch_offset"]["sigma_mv"] for c in fitted if c["temp_c"] == temp]
+        return [min(at_t), max(at_t)] if at_t else None
+
+    def worst_decisions(key) -> dict | None:
+        """The corner with the lowest end-to-end P(correct) at the committed reference for a
+        stored state (per stored-'1' level where there are several), with that state's figures."""
+        rows = [(c, lvl, v) for c in out for lvl, v in key(c).items() if v.get("p_correct") is not None]
+        if not rows:
+            return None
+        c, lvl, v = min(rows, key=lambda x: x[2]["p_correct"])
+        return dict(corner=c["corner"], temp_c=c["temp_c"], level=lvl, **v)
+
+    return dict(
+        run_id=run_id, study="row2e_grade", status=PROPOSED_RANGE_STATUS,
+        scope=("row 2e in its per-decision form (issue #466, ruling r23-gcedram466, PROPOSED) graded at the "
+               "committed centred reference on the Q6 15-point grid (tt/ss/ff/sf/fs x -40/27/125 C), VDD = 1.8 V, "
+               "both fresh and refresh-bound, sky130 *_mm sections; PROPOSED, not ratified: a grade against a "
+               "PROPOSED criterion, provisional until both keys sign"),
+        criterion=dict(
+            form="m_i = min(V(rbl|0)_min - V_REF, V_REF - V(rbl|1)_max) >= 6 sigma at every grid point i "
+                 "(process x temperature x age); m_i is the row 2a sense level of that state against the ONE "
+                 "committed reference, sigma that corner's input-referred latch offset",
+            sigma_per_decision=ROW2E_SIGMA_PER_DECISION, separation_sigma=ROW2E_SEPARATION_SIGMA,
+            decision_record=ROW2E_DECISION_RECORD, grid_record=ROW2E_Q6_RECORD,
+            half_window_vs_per_state_margin=("half_window = separation / 2 >= 6 sigma, equivalently separation >= "
+                                             "12 sigma, is the margin a reference at the point's OWN midpoint would "
+                                             "leave; it is an upper bound on m_i, equal to it only where V_REF is that "
+                                             "midpoint. The graded quantity is m_i at the one committed reference"),
+            conservative_direction=("pass_ci_upper compares with 6 x sigma at the 95 % upper bound (the larger "
+                                    "requirement), pass_ci_lower with the lower bound; the grade is the point estimate"),
+            thresholds_fixed_before_results=("the 6-sigma multiplier (2026-10-09, #391 kept it) and the "
+                                             "per-decision form (2026-12-01, #466) both precede this grade; neither "
+                                             "was fitted to it"),
+        ),
+        reference=reference,
+        grid=dict(process=list(M.CENTRED_PROCESSES), temperature_c=list(M.CENTRED_TEMPS_C), supply_v=M.VDD_V,
+                  ages=list(ROW2E_AGES), n_corners=len(out), n_points=len(pts), c_rbl_f=M.G.C_RBL_F,
+                  rule="Q6 fallback (r19-q292): grade on the full 15-point grid, report the fs/-40 C failures as failures"),
+        sources=sources or {},
+        provenance={k: summary[k] for k in ("klt_status", "corner_count", "klt_errored", "monte_carlo", "batch_job_ids",
+                                            "worker_pdk_stamp_comparisons", "netlist_sha256", "models_lib_sha256",
+                                            "engine_version") if summary.get(k) is not None},
+        grade=grade,
+        worst_case=dict(
+            sigma=corner_of(sig) if sig else None, sigma_by_ci_upper=corner_of(sig_u) if sig_u else None,
+            temperature_c=sig["temp_c"] if sig else None,
+            sigma_range_by_temperature_c_mv={str(t): sigma_range(t) for t in M.CENTRED_TEMPS_C},
+            per_state_margin=at(fpts, lambda p: p["per_state_margin_mv"]),
+            per_state_margin_ratio_inside_window=at([x for x in fpts if x[2]["reference_inside_window"]],
+                                                    lambda p: p["per_state_margin_ratio"]),
+            per_state_margin_ratio_best=at(fpts, lambda p: -p["per_state_margin_ratio"]),
+            half_window=at(fpts, lambda p: p["half_window_mv"]),
+            half_window_passing_2a=at([x for x in fpts if x[2]["passes_2a"]], lambda p: p["half_window_mv"]),
+            end_to_end_at_reference=dict(
+                stored0=worst_decisions(lambda c: {"stored0": c["end_to_end_at_reference"]["stored0"]}),
+                stored1=worst_decisions(lambda c: c["end_to_end_at_reference"]["stored1"])),
+            basis=("worst = largest fitted sigma (its temperature stated) / smallest per-state margin at the "
+                   "committed reference over the grid / smallest margin-to-6-sigma ratio among the points whose "
+                   "window contains the reference / largest ratio any point reaches / smallest per-group "
+                   "half-window, over the grid and over the groups that pass row 2a / lowest end-to-end P(correct) "
+                   "at the committed reference per stored state"),
+        ),
+        unresolved_tail=dict(
+            statement=("The criterion is a Gaussian-model statement about a rate no run here observes: the "
+                       "grade compares nominal sense levels with a fitted sigma, and everything beyond the "
+                       "error rates the trials resolve is extrapolation of that model."),
+            model_one_sided_error_at_threshold=_phi(-ROW2E_SIGMA_PER_DECISION),
+            empirical_resolution=dict(
+                decisions_per_corner=(min(c["latch_offset"]["n_decisions"] for c in fitted) if fitted else None),
+                error_rate_upper95=(min(c["empirical_error_rate_upper95"] for c in fitted) if fitted else None),
+                basis="rule of three (exact one-sided 95 % bound, zero errors) on the stored-'0' decisions the "
+                      "sigma fit uses: nothing smaller is observed"),
+            goodness_of_fit_exceptions=[
+                dict(corner=c["corner"], temp_c=c["temp_c"], pearson_chi2=g["pearson_chi2"], dof=g["dof"],
+                     chi2_per_dof=round(g["pearson_chi2"] / g["dof"], 4) if g["dof"] else None,
+                     note="Pearson chi-square per dof above 2: the normal offset model is questioned at this corner")
+                for c in out for g in [c["latch_offset"]["goodness_of_fit"]]
+                if g and g.get("dof") and g["pearson_chi2"] / g["dof"] > 2],
+            not_in_sigma=[
+                "read-device mismatch and the post-enable droop of the stored-'1' read: the sigma is the latch's "
+                "own offset (stored-'0' sweep); the stored-'1' decision at the committed reference is reported "
+                "end to end per corner (end_to_end_at_reference) and is NOT folded into sigma",
+                "the reference generator's offset: the reference is an ideal source",
+                "C_RBL is the 10 fF ASSUMPTION with ideal precharge and drivers; no extracted bitline, no supply axis",
+                "one latch, first-pass sizes; a different latch or reference has a different sigma and window",
+            ],
+        ),
+        claims=dict(row_2e_graded=True, offset_yield_validated=False, array_level_yield=False,
+                    reference_validated=False, ratified=False, threshold_lowered=False,
+                    operating_range_narrowed=False, status_flipped_to_ratified=False,
+                    read_device_spread_folded_into_latch_sigma=False, extracted_c_rbl=False,
+                    supply_tolerance_studied=False),
+        corners=out,
+    )
+
+
+def grade_row2e_main(argv: list[str]) -> int:
+    """``grade-row2e <centred_summary.json> [--run-id ID] [--out-dir DIR]``: grade row 2e from the
+    committed centred summary and write ``row2e_grade_<RUN_ID>.json`` as a NEW file next to
+    it (exit 2 rather than overwrite; exit 1 and nothing written when the summary is not the
+    committed reference over the Q6 15-point grid)."""
+    ap = argparse.ArgumentParser(prog="analyze_sense_mismatch.py grade-row2e",
+                                 description="Grade spec row 2e (per-decision form, issue #466) at the committed "
+                                             "centred reference on the Q6 15-point grid (issue #485).")
+    ap.add_argument("centred_summary", type=Path, help="results/centred_summary_<RUN_ID>.json of #484's campaign")
+    ap.add_argument("--run-id", default=None, help="run id of the grade file (default: the current UTC stamp)")
+    ap.add_argument("--out-dir", type=Path, default=None, help="output directory (default: next to the summary)")
+    a = ap.parse_args(argv)
+    run_id = a.run_id or row2e_run_id()
+    out = (a.out_dir or a.centred_summary.parent) / f"{ROW2E_GRADE_PREFIX}_{run_id}.json"
+    if not check_new_outputs(out):
+        return 2
+    try:
+        grade = grade_row2e_centred(json.loads(a.centred_summary.read_text()), M.column_groups(), run_id=run_id,
+                                    sources=row2e_sources(a.centred_summary, M.LOADED_COLUMN_SUMMARY))
+    except (OSError, ValueError, KeyError, TypeError, IndexError) as e:
+        print(f"row 2e grade not produced from {a.centred_summary}: {e}", file=sys.stderr)
+        return 1
+    out.parent.mkdir(parents=True, exist_ok=True)
+    write_summary_json(out, grade)
+    g = grade["grade"]
+    print(f"wrote {out.name}: row 2e {g['point']} at V_ref = {grade['reference']['reference_v']} V "
+          f"({g['n_points_fail']} of {grade['grid']['n_points']} grid points below 6 sigma)")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["grade-row2e"]:                     # issue #485: the row 2e grade mode
+        return grade_row2e_main(argv[1:])
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="results/klt_report_[cell_]<RUN_ID>.json[.gz]")
     a = ap.parse_args(argv)
