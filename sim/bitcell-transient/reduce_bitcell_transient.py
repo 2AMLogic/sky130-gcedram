@@ -9,8 +9,9 @@ rewrites existing rows.
 
 Usage:
     python3 -I sim/bitcell-transient/reduce_bitcell_transient.py --reports-dir DIR [--dry-run]
-where DIR holds ``request_<...>.json`` -> ``<name>/report.json`` (klt's ``.klt/sim`` layout) or
-``klt_report_<request-stem>*.json`` files, i.e. the committed ``results/klt_report_*`` copies.
+DIR may contain ``<request-stem>/report.json`` (klt's ``.klt/sim`` layout),
+``klt_report_<request-stem>.json``, or a unique timestamped copy as in ``results/klt_report_*``.
+Each layout accepts a gzip-compressed report with the additional ``.gz`` suffix.
 
 ``t_ret_tran_s`` comes from the fixed level ladder (a `.meas` card cannot read another `.meas`
 result, so the data-dependent threshold ``v_sn_hold_start_v - delta_V`` cannot be a WHEN target):
@@ -109,10 +110,12 @@ def load_report(path: Path) -> dict:
 
 
 def find_report(root: Path, stem: str) -> Path:
-    for cand in (root / stem / "report.json", root / f"klt_report_{stem}.json"):
-        if cand.is_file():
-            return cand
-    hits = sorted(root.glob(f"klt_report_{stem.removeprefix('request_')}_*.json"))
+    for report in (root / stem / "report.json", root / f"klt_report_{stem}.json"):
+        for candidate in (report, report.with_suffix(".json.gz")):
+            if candidate.is_file():
+                return candidate
+    pattern = f"klt_report_{stem.removeprefix('request_')}_*.json"
+    hits = [*root.glob(pattern), *root.glob(pattern + ".gz")]
     if len(hits) == 1:
         return hits[0]
     raise ReduceError(f"no unique report for {stem} under {root}")

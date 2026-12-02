@@ -5,10 +5,12 @@ import csv
 import gzip
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -236,6 +238,42 @@ class Reducer(unittest.TestCase):
                 json.dump({"status": "fail", "failed": 1}, fh)
             with self.assertRaises(RED.ReduceError):
                 RED.load_report(p)
+
+    @mock.patch.object(RED.datetime, "datetime")
+    def test_build_rows_matches_plain_reports_for_each_gzip_layout(self, clock):
+        clock.now.return_value = datetime(2026, 11, 2, tzinfo=timezone.utc)
+        results = HERE / "results"
+        expected_rows, expected_warnings = RED.build_rows(results)
+        self.assertEqual(len(expected_rows), 30)
+        read_report, = results.glob("klt_report_read_d1_*.json")
+        compressed = gzip.compress(read_report.read_bytes())
+        for name in ("request_read_d1/report.json.gz", "klt_report_request_read_d1.json.gz",
+                     read_report.name + ".gz"):
+            with self.subTest(name=name), tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                for report in results.glob("klt_report_*.json"):
+                    if report != read_report:
+                        shutil.copyfile(report, root / report.name)
+                path = root / name
+                path.parent.mkdir(exist_ok=True)
+                path.write_bytes(compressed)
+                self.assertEqual(RED.build_rows(root), (expected_rows, expected_warnings))
+
+    def test_exact_report_precedence_and_ambiguous_timestamped_reports(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            stem = "request_read_d1"
+            (root / stem).mkdir()
+            exact = [root / stem / "report.json", root / stem / "report.json.gz",
+                     root / f"klt_report_{stem}.json", root / f"klt_report_{stem}.json.gz"]
+            timestamped = [root / "klt_report_read_d1_first.json", root / "klt_report_read_d1_second.json.gz"]
+            for path in exact + timestamped:
+                path.touch()
+            for path in exact:
+                self.assertEqual(RED.find_report(root, stem), path)
+                path.unlink()
+            with self.assertRaisesRegex(RED.ReduceError, "no unique report for request_read_d1"):
+                RED.find_report(root, stem)
 
 
 class ReducerStampGate(unittest.TestCase):
