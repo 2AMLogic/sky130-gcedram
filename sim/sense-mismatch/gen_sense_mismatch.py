@@ -56,8 +56,8 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 import gen_sense_stage as G  # noqa: E402
 sys.path.insert(0, str(REPO / "sim"))
-from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
-from klt_request import build_request as klt_request, mc_block  # noqa: E402
+from _evidence_common import VDD_V, fmt_g6, load_json, parse_cards  # noqa: E402
+from klt_request import build_request as klt_request, find_at, mc_block  # noqa: E402
 
 STAGE_NETLIST_PATH = HERE / "sense_mismatch.spice"
 STAGE_REQUEST_PATH = HERE / "request.json"
@@ -264,37 +264,61 @@ def build_stage_netlist(ref_offset_v: float = 0.0) -> str:
     return "\n".join(L)
 
 
+def _cell_drivers() -> list[str]:
+    """The three read-driver cards shared by the end-to-end decks (cell and centred): the
+    selected read wordline pulse, the deselected read wordline and the precharge supply."""
+    return [
+        "vrwls rwl_sel 0 pwl(0 {VDD} {T_READ} {VDD} {T_READ+TEDGE} 0)",
+        "vrwld rwl_des 0 dc {VDD}",
+        "vpre  prea 0 dc {VRBL}",
+    ]
+
+
+def _emit_end_to_end_instances(L: list[str], insts: list[dict], wr_card: tuple[str, str],
+                               rd_card: tuple[str, str], *, comment_fn, pref_tag_fn, ref_ic_fn) -> None:
+    """The instance block shared by the end-to-end decks (``build_cell_netlist`` and
+    ``build_centred_netlist``): per instance the precharge switch, the 4-row column
+    (``G.emit_column_cells``; read device on ``rwl_sel`` / ``rwl_des``), ``C_RBL``, the dummy
+    reference load and the sense latch, then the ``.ic`` footer. Each deck supplies its own
+    ``comment_fn(p)`` (the instance banner), ``pref_tag_fn(p)`` (the tag of the ``pref_<tag>``
+    reference-precharge node) and ``ref_ic_fn(p)`` (the formatted reference level of its ``.ic``)."""
+    a = L.append
+    latch = parse_cards(G.REPO / "design" / "sense_latch.spice")
+    ics: list[str] = []
+    for p in insts:
+        n = p["name"]
+        rb, rf = f"rbl_{n}", f"ref_{n}"
+        a(comment_fn(p))
+        a(f"spa_{n} prea {rb} ctl 0 swpre")
+        ics.append(f"v({rb})={fmt_g6(G.VRBL_V)}")
+        G.emit_column_cells(a, ics, n, rb, "0", wr_card, rd_card,
+                            rwl=("rwl_sel", "rwl_des"), sn_ic=lambda _r: p["sn"])
+        a(f"crbl_{n} {rb} 0 {{C_RBL}}")
+        a(f"spr_{n} pref_{pref_tag_fn(p)} {rf} ctl 0 swpre")
+        a(f"cref_{n} {rf} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
+        ics.append(f"v({rf})={ref_ic_fn(p)}")
+        G.emit_sense_latch(a, ics, n, rb, rf, latch)
+        a("")
+    a("* initial conditions (tran uic): precharged rails, stored levels, tail nodes")
+    L += G.ic_lines(ics)
+    a("")
+
+
 def build_cell_netlist(c_sn_f: float) -> str:
     (wr_m, wr_p), (rd_m, rd_p) = G.design_cell_cards()
     L = _header("sense_mismatch_cell.spice -- end-to-end (4-row column + latch) Monte Carlo at fs/27 C",
                 "c1_* stored '1', c0_* stored '0'; r<mV> = reference offset; last field = replica")
     a = L.append
     a(f".param C_SN    = {fmt_g6(c_sn_f)}   $ extracted-from-netlist (layout/gain_cell_2t.extract.parasitics.json)")
-    a("vrwls rwl_sel 0 pwl(0 {VDD} {T_READ} {VDD} {T_READ+TEDGE} 0)")
-    a("vrwld rwl_des 0 dc {VDD}")
-    a("vpre  prea 0 dc {VRBL}")
+    L += _cell_drivers()
     for dref in CELL_DVREF_V:
         a(f"vref_{round(dref * 1000):03d} pref_{round(dref * 1000):03d} 0 dc {fmt_g6(G.VRBL_V - dref)}   $ reference = VRBL - {fmt_g6(dref)} (ASSUMPTION)")
     a("")
-    latch = parse_cards(G.REPO / "design" / "sense_latch.spice")
-    ics: list[str] = []
-    for p in cell_instances():
-        n = p["name"]
-        rb, rf = f"rbl_{n}", f"ref_{n}"
-        a(f"* ---- {n}: {p['kind']} SN = {p['sn']} V, ref offset {p['dref']} V, replica {p['rep']} ----")
-        a(f"spa_{n} prea {rb} ctl 0 swpre")
-        ics.append(f"v({rb})={fmt_g6(G.VRBL_V)}")
-        G.emit_column_cells(a, ics, n, rb, "0", (wr_m, wr_p), (rd_m, rd_p),
-                            rwl=("rwl_sel", "rwl_des"), sn_ic=lambda _r: p["sn"])
-        a(f"crbl_{n} {rb} 0 {{C_RBL}}")
-        a(f"spr_{n} pref_{round(p['dref'] * 1000):03d} {rf} ctl 0 swpre")
-        a(f"cref_{n} {rf} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
-        ics.append(f"v({rf})={G.VRBL_V - p['dref']:.6f}")
-        G.emit_sense_latch(a, ics, n, rb, rf, latch)
-        a("")
-    a("* initial conditions (tran uic): precharged rails, stored levels, tail nodes")
-    L += G.ic_lines(ics)
-    a("")
+    _emit_end_to_end_instances(
+        L, cell_instances(), (wr_m, wr_p), (rd_m, rd_p),
+        comment_fn=lambda p: f"* ---- {p['name']}: {p['kind']} SN = {p['sn']} V, ref offset {p['dref']} V, replica {p['rep']} ----",
+        pref_tag_fn=lambda p: f"{round(p['dref'] * 1000):03d}",
+        ref_ic_fn=lambda p: f"{G.VRBL_V - p['dref']:.6f}")
     return "\n".join(L)
 
 
@@ -313,26 +337,27 @@ def _request(netlist: str, cs: list[tuple[str, int]], n_mc: int, meas: list[dict
                        exclude=excl, monte_carlo=mc_block(n_mc, seed))
 
 
-def build_stage_request() -> dict:
+def _stage_request(netlist: str, n_mc: int, seed: int = MC_SEED) -> dict:
+    """A stage-deck request: the committed stage measurements, the stage corners, ``n_mc``
+    samples per corner and the base ``seed``."""
     names = [p["name"] for p in stage_instances()]
-    return _request(STAGE_NETLIST_PATH.name, STAGE_CORNERS, MC_N_STAGE,
-                    G.sense_stage_meas(names, t_stop_s=T_STOP_S))
+    return _request(netlist, STAGE_CORNERS, n_mc, G.sense_stage_meas(names, t_stop_s=T_STOP_S), seed=seed)
+
+
+def build_stage_request() -> dict:
+    return _stage_request(STAGE_NETLIST_PATH.name, MC_N_STAGE)
 
 
 def build_row2e_request() -> dict:
     """Nominal campaign for the row-2e yield evidence: the committed stage deck
     (netlist unchanged, same measurements), larger n, its own seed."""
-    names = [p["name"] for p in stage_instances()]
-    return _request(STAGE_NETLIST_PATH.name, STAGE_CORNERS, ROW2E_MC_N,
-                    G.sense_stage_meas(names, t_stop_s=T_STOP_S), seed=ROW2E_MC_SEED)
+    return _stage_request(STAGE_NETLIST_PATH.name, ROW2E_MC_N, seed=ROW2E_MC_SEED)
 
 
 def build_control_request() -> dict:
     """Negative-control campaign: the seeded-defect deck, same n and seed as
     the nominal row-2e campaign (common random numbers)."""
-    names = [p["name"] for p in stage_instances()]
-    return _request(CONTROL_NETLIST_PATH.name, STAGE_CORNERS, ROW2E_MC_N,
-                    G.sense_stage_meas(names, t_stop_s=T_STOP_S), seed=ROW2E_MC_SEED)
+    return _stage_request(CONTROL_NETLIST_PATH.name, ROW2E_MC_N, seed=ROW2E_MC_SEED)
 
 
 def build_cell_request() -> dict:
@@ -366,18 +391,18 @@ def _s7(x: float) -> str:
 
 
 def column_groups() -> list[dict]:
-    d = json.loads(LOADED_COLUMN_SUMMARY.read_text())
-    return [g for g in d["groups"] if g["scope"] == "column_all_rows"]
+    return [g for g in load_json(LOADED_COLUMN_SUMMARY)["groups"] if g["scope"] == "column_all_rows"]
 
 
-def centred_reference() -> dict:
+def centred_reference(groups: list[dict] | None = None) -> dict:
     """The ONE committed centred reference (issue #484), recomputed from the committed
     2a summary (`LOADED_COLUMN_SUMMARY`, scope ``column_all_rows``: the Q6 15-point
     grid x fresh/refresh-bound). Rule: midpoint of the common sense window
     [max V(rbl|stored '1'), min V(rbl|stored '0')] at ``t_sense`` over the groups that
     pass row 2a (separation >= ``ROW2A_MIN_SEPARATION_V``); the 2a-failing groups
-    (fs/-40 C) are excluded, and their exclusion is reported. ASSUMPTION, not validated."""
-    gs = column_groups()
+    (fs/-40 C) are excluded, and their exclusion is reported. ASSUMPTION, not validated.
+    ``groups``: ``column_groups()`` preloaded by a caller that reads the summary once."""
+    gs = groups if groups is not None else column_groups()
     passing = [g for g in gs if g["worst_case_separation_v"] >= ROW2A_MIN_SEPARATION_V]
     excluded = [g for g in gs if g["worst_case_separation_v"] < ROW2A_MIN_SEPARATION_V]
 
@@ -408,44 +433,41 @@ def centred_reference() -> dict:
     )
 
 
-def centred_stored1_groups() -> dict[str, dict]:
+def centred_stored1_groups(groups: list[dict] | None = None, ref: dict | None = None) -> dict[str, dict]:
     """The two summary groups whose pre-read stored-'1' level the deck's stored-'1'
     instances reproduce: the group that sets the window's lower edge, and the
     2a-failing group with the smallest separation (its stored-'1' sense level lies
-    above the committed reference)."""
-    r = centred_reference()
-    gs = column_groups()
+    above the committed reference). ``groups`` / ``ref``: ``column_groups()`` /
+    ``centred_reference()`` preloaded by a caller that reads the summary once."""
+    r = ref if ref is not None else centred_reference(groups)
+    gs = groups if groups is not None else column_groups()
     edge = next(g for g in gs if _group_key(g) == r["lower_edge_group"])
     failing = [g for g in gs if _group_key(g) in [e[:3] for e in r["excluded_groups"]]]
     return {"window_edge": edge, "excluded_worst": min(failing, key=lambda g: g["worst_case_separation_v"])}
 
 
-def centred_stored1_levels() -> dict[str, float]:
+def centred_stored1_levels(groups: list[dict] | None = None, ref: dict | None = None) -> dict[str, float]:
     """``{instance level key: pre-read stored-'1' level (V)}`` of ``centred_stored1_groups()``."""
-    return {k: g["stored1_preread_v"]["min"] for k, g in centred_stored1_groups().items()}
+    return {k: g["stored1_preread_v"]["min"] for k, g in centred_stored1_groups(groups, ref).items()}
 
 
-def _off_tag(off_v: float) -> str:
-    mv = round(off_v * 1000)
-    return f"z{mv:03d}" if mv == 0 else f"p{mv:03d}"
-
-
-def centred_instances() -> list[dict]:
-    pts = [dict(kind="cell0", roff=0.0, sn=CENTRED_SN0_LEVEL_V, rep=r, name=f"c0_{_off_tag(0.0)}_{r}")
+def centred_instances(groups: list[dict] | None = None, ref: dict | None = None) -> list[dict]:
+    pts = [dict(kind="cell0", roff=0.0, sn=CENTRED_SN0_LEVEL_V, rep=r, name=f"c0_{_mv_tag(0)}_{r}")
            for r in range(CENTRED_N_COMMITTED_REPLICAS)]
     for off in CENTRED_PROBE_OFFSETS_MV:
         for r in range(CENTRED_N_PROBE_REPLICAS):
             pts.append(dict(kind="cell0", roff=off * 1e-3, sn=CENTRED_SN0_LEVEL_V, rep=r,
-                            name=f"c0_{_off_tag(off * 1e-3)}_{r}"))
-    for key, lvl in centred_stored1_levels().items():
+                            name=f"c0_{_mv_tag(off)}_{r}"))
+    for key, lvl in centred_stored1_levels(groups, ref).items():
         for r in range(CENTRED_N_COMMITTED_REPLICAS):
             pts.append(dict(kind="cell1", roff=0.0, sn=lvl, rep=r, level=key,
-                            name=f"c1_{_off_tag(0.0)}_{G.sn_mv_tag(lvl)}_{r}"))
+                            name=f"c1_{_mv_tag(0)}_{G.sn_mv_tag(lvl)}_{r}"))
     return pts
 
 
-def _centred_header() -> list[str]:
-    ref = centred_reference()
+def _centred_header(ref: dict | None = None) -> list[str]:
+    if ref is None:
+        ref = centred_reference()
     lo, hi = ref["window_v"]
     ex = ref["excluded_groups"]
     ex_s1 = [g[4] for g in ex]
@@ -491,13 +513,17 @@ def _centred_header() -> list[str]:
     ]
 
 
-def build_centred_netlist(c_sn_f: float) -> str:
+def build_centred_netlist(c_sn_f: float, *, groups: list[dict] | None = None,
+                          ref: dict | None = None) -> str:
+    """``groups`` / ``ref``: ``column_groups()`` / ``centred_reference()`` preloaded by a caller
+    (``render``) that reads the committed 2a summary once for every centred file."""
     (wr_m, wr_p), (rd_m, rd_p) = G.design_cell_cards()
-    ref = centred_reference()
+    if ref is None:
+        ref = centred_reference(groups)
     vref = ref["reference_v"]
-    L = _centred_header()
+    L = _centred_header(ref)
     a = L.append
-    for key, g in centred_stored1_groups().items():
+    for key, g in centred_stored1_groups(groups, ref).items():
         rbl1 = _s7(g["v_rbl_sense_stored1_v"]["max"])
         what = (f"the window-edge group (V(rbl|1) max {rbl1} V)" if key == "window_edge"
                 else f"the 2a-failing group with the smallest separation "
@@ -521,45 +547,29 @@ def build_centred_netlist(c_sn_f: float) -> str:
     a(f".param C_SN    = {fmt_g6(c_sn_f)}   $ extracted-from-netlist (layout/gain_cell_2t.extract.parasitics.json)")
     a("")
     L += _drivers()
-    a("vrwls rwl_sel 0 pwl(0 {VDD} {T_READ} {VDD} {T_READ+TEDGE} 0)")
-    a("vrwld rwl_des 0 dc {VDD}")
-    a("vpre  prea 0 dc {VRBL}")
-    a(f"vref_{_off_tag(0.0)} pref_{_off_tag(0.0)} 0 dc {{VREF_C}}   $ the committed centred reference")
+    L += _cell_drivers()
+    a(f"vref_{_mv_tag(0)} pref_{_mv_tag(0)} 0 dc {{VREF_C}}   $ the committed centred reference")
     for off in CENTRED_PROBE_OFFSETS_MV:
-        t = _off_tag(off * 1e-3)
+        t = _mv_tag(off)
         a(f"vref_{t} pref_{t} 0 dc {{VREF_C+{fmt_g6(off * 1e-3)}}}   $ PROBE: committed reference + {off} mV "
           "(latch-offset sweep; not a committed level)")
     a("")
-    latch = parse_cards(G.REPO / "design" / "sense_latch.spice")
-    ics: list[str] = []
-    for p in centred_instances():
-        n = p["name"]
-        t = _off_tag(p["roff"])
-        rb, rf = f"rbl_{n}", f"ref_{n}"
-        a(f"* ---- {n}: stored '{p['kind'][-1]}' SN = {p['sn']} V, reference = VREF_C + {round(p['roff'] * 1000)} mV, "
-          f"replica {p['rep']} ----")
-        a(f"spa_{n} prea {rb} ctl 0 swpre")
-        ics.append(f"v({rb})={fmt_g6(G.VRBL_V)}")
-        G.emit_column_cells(a, ics, n, rb, "0", (wr_m, wr_p), (rd_m, rd_p),
-                            rwl=("rwl_sel", "rwl_des"), sn_ic=lambda _r: p["sn"])
-        a(f"crbl_{n} {rb} 0 {{C_RBL}}")
-        a(f"spr_{n} pref_{t} {rf} ctl 0 swpre")
-        a(f"cref_{n} {rf} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
-        ics.append(f"v({rf})={fmt_g6(vref + p['roff'])}")
-        G.emit_sense_latch(a, ics, n, rb, rf, latch)
-        a("")
-    a("* initial conditions (tran uic): precharged rails, stored levels, tail nodes")
-    L += G.ic_lines(ics)
-    a("")
+    _emit_end_to_end_instances(
+        L, centred_instances(groups, ref), (wr_m, wr_p), (rd_m, rd_p),
+        comment_fn=lambda p: (f"* ---- {p['name']}: stored '{p['kind'][-1]}' SN = {p['sn']} V, reference = VREF_C + "
+                              f"{round(p['roff'] * 1000)} mV, replica {p['rep']} ----"),
+        pref_tag_fn=lambda p: _mv_tag(round(p["roff"] * 1000)),
+        ref_ic_fn=lambda p: fmt_g6(vref + p["roff"]))
     return "\n".join(L)
 
 
-def build_centred_request() -> dict:
+def build_centred_request(*, groups: list[dict] | None = None, ref: dict | None = None) -> dict:
     """Q6 15-corner Monte Carlo campaign of the centred-reference deck: all 15 points
     (cold corners included, no ``exclude``), ``CENTRED_MC_N`` samples per corner with the
     recorded base seed, sharded into fleet jobs under the whole-job ceiling. The
-    transient starts from the operating point (``CENTRED_ANALYSIS_ARGS``, no ``uic``)."""
-    names = [p["name"] for p in centred_instances()]
+    transient starts from the operating point (``CENTRED_ANALYSIS_ARGS``, no ``uic``).
+    ``groups`` / ``ref``: as ``build_centred_netlist``."""
+    names = [p["name"] for p in centred_instances(groups, ref)]
     corners, excl = _corners(CENTRED_CORNERS)
     base = G.sense_stage_meas(names, t_stop_s=T_STOP_S)
     t_en_ns = fmt_g6(G.T_EN_S * 1e9)
@@ -567,8 +577,7 @@ def build_centred_request() -> dict:
     for k, n in enumerate(names):
         meas += base[3 * k: 3 * k + 3]
         if n.startswith("c1_"):        # the level actually read (the select edge disturbs it)
-            meas.append({"name": f"vsn_{n}", "unit": "V",
-                         "spice": f".meas tran vsn_{n} FIND v(sn_{n}_0) AT={t_en_ns}n"})
+            meas.append(find_at(f"vsn_{n}", f"sn_{n}_0", f"{t_en_ns}n"))
     req = klt_request(CENTRED_NETLIST_PATH.name, corners, CENTRED_ANALYSIS_ARGS, meas, 900,
                       exclude=excl, monte_carlo=mc_block(CENTRED_MC_N, CENTRED_MC_SEED))
     req["batch"] = dict(CENTRED_BATCH)
@@ -577,6 +586,8 @@ def build_centred_request() -> dict:
 
 def render() -> dict[Path, str]:
     c_sn_ff, _prov = G.load_extracted_c_sn(G.EXTRACT_JSON, "sn")
+    groups = column_groups()                 # the committed 2a summary, read once for every centred file
+    ref = centred_reference(groups)
     return {
         STAGE_NETLIST_PATH: build_stage_netlist(),
         STAGE_REQUEST_PATH: json.dumps(build_stage_request(), indent=1) + "\n",
@@ -585,8 +596,8 @@ def render() -> dict[Path, str]:
         CONTROL_NETLIST_PATH: build_stage_netlist(CONTROL_REF_OFFSET_V),
         ROW2E_REQUEST_PATH: json.dumps(build_row2e_request(), indent=1) + "\n",
         CONTROL_REQUEST_PATH: json.dumps(build_control_request(), indent=1) + "\n",
-        CENTRED_NETLIST_PATH: build_centred_netlist(c_sn_ff * 1e-15),
-        CENTRED_REQUEST_PATH: json.dumps(build_centred_request(), indent=1) + "\n",
+        CENTRED_NETLIST_PATH: build_centred_netlist(c_sn_ff * 1e-15, groups=groups, ref=ref),
+        CENTRED_REQUEST_PATH: json.dumps(build_centred_request(groups=groups, ref=ref), indent=1) + "\n",
     }
 
 
