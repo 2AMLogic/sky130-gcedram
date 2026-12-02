@@ -26,8 +26,11 @@ Usage:
         writes DIR/gain_cell_2t_<variant>_array.gds (+ .layout.json,
         _mos.json, .lvs.request.json, .lvs_reference.spice)
 
-Stdlib + klayout only. Run with a venv that has klayout==0.30.12
-(the pinned generation/check toolchain venvs both qualify).
+Stdlib + klayout only. `klayout.db` is imported lazily: a Builder made
+without one calls require_klayout, so the module itself imports under a
+stdlib-only `python3 -I` (tests pass `Builder(name, kdb=...)`). Run with a
+venv that has klayout==0.30.12 (the pinned generation/check toolchain venvs
+both qualify).
 """
 from __future__ import annotations
 
@@ -36,7 +39,9 @@ import json
 import sys
 from pathlib import Path
 
-import klayout.db as db
+LAYOUT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(LAYOUT))          # layout/xor_layout_geometry.py; -I puts no script dir on sys.path
+from xor_layout_geometry import require_klayout  # noqa: E402
 
 # --- public sky130 rules / dimensions used (um) -----------------------------
 W = 0.42            # nfet width (ratified)
@@ -74,15 +79,16 @@ def nm(v: float) -> int:
 
 
 class Builder:
-    def __init__(self, name: str):
-        self.ly = db.Layout()
+    def __init__(self, name: str, kdb=None):
+        self.kdb = kdb if kdb is not None else require_klayout()
+        self.ly = self.kdb.Layout()
         self.ly.dbu = 0.001
         self.top = self.ly.create_cell(name)
         self.li = {k: self.ly.layer(*v) for k, v in LAYERS.items()}
 
     def rect(self, layer: str, x0: float, y0: float, x1: float, y1: float):
         self.top.shapes(self.li[layer]).insert(
-            db.Box(nm(x0), nm(y0), nm(x1), nm(y1)))
+            self.kdb.Box(nm(x0), nm(y0), nm(x1), nm(y1)))
 
     def sq(self, layer: str, cx: float, cy: float, s: float):
         h = s / 2
@@ -104,7 +110,7 @@ class Builder:
         self.rect("met1", cx - 0.16, cy - 0.13, cx + 0.16, cy + 0.13)
 
     def text(self, layer: str, s: str, x: float, y: float):
-        self.top.shapes(self.li[layer]).insert(db.Text(s, nm(x), nm(y)))
+        self.top.shapes(self.li[layer]).insert(self.kdb.Text(s, nm(x), nm(y)))
 
 
 # --- variant geometry -------------------------------------------------------
@@ -426,7 +432,7 @@ def main() -> int:
     bb = b.top.bbox()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    opts = db.SaveLayoutOptions()          # byte-reproducible: no write date
+    opts = b.kdb.SaveLayoutOptions()     # byte-reproducible: no write date
     opts.format = "GDS2"
     opts.gds2_write_timestamps = False
     b.ly.write(str(out / f"{stem}.gds"), opts)

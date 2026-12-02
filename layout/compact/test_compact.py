@@ -14,7 +14,12 @@ from committed bytes:
     committed baseline result (the --layout-json/--mos-json/--gds flags did
     not change the default behaviour);
   * variants keep the ratified topology (32 devices, W=0.42, L=0.15 in the
-    LVS reference) and never re-use the committed baseline's files.
+    LVS reference) and never re-use the committed baseline's files;
+  * the generator and the three DRC scripts import under this stdlib-only
+    interpreter (klayout.db is lazy, issue #491), Builder threads the
+    `klayout.db` module it is given, and the shared DRC CLI/report helpers
+    keep their exit codes, the exact missing-PDK_ROOT line and the committed
+    report bytes.
 
 Byte-for-byte regeneration of the GDS needs KLayout and is gated by
 `layout/compact/generate.sh --check`.
@@ -24,21 +29,32 @@ Run: python3 -I layout/compact/test_compact.py
 from __future__ import annotations
 
 import hashlib
+import io
 import json
+import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 LAYOUT = HERE.parent
 REPO = LAYOUT.parent
 sys.path.insert(0, str(LAYOUT))
+sys.path.insert(0, str(HERE))
 import area_density as A  # noqa: E402
+import check_extra_rules as EXTRA  # noqa: E402  (klayout.db is lazy: imports without it)
+import gen_compact as GEN  # noqa: E402
+import klayout_mr_drc as MR  # noqa: E402  (holds the shared DRC helpers)
+import magic_drc as MAGIC  # noqa: E402
 
 VARIANTS = ("v1", "v2")
 SRAM_PRIMARY_UM2 = 2.0698  # 1.31 x 1.58, quoted-not-measured (spec/density-vs-sram.md S4)
+PDK_FAIL = "FAIL: PDK_ROOT not set (source design/env.sh)\n"
+LAZY_MODULES = (GEN, MAGIC, EXTRA, MR)   # must import without klayout (issue #491)
 
 
 def sha(p: Path) -> str:
@@ -53,6 +69,10 @@ def result_path(v: str) -> Path:
     found = sorted((LAYOUT / "results").glob(f"density_*_{v}.json"))
     assert len(found) == 1, f"expected exactly one density result for {v}: {found}"
     return found[0]
+
+
+def env_without_pdk_root() -> dict:
+    return {k: v for k, v in os.environ.items() if k != "PDK_ROOT"}
 
 
 class VariantTests(unittest.TestCase):
@@ -133,6 +153,111 @@ class VariantTests(unittest.TestCase):
              "--gds", str(HERE / f"{stem('v2')}.gds"), "--dry-run"],
             capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class LazyKlayoutImportTests(unittest.TestCase):
+    """The generator and the DRC scripts import under a stdlib-only
+    `python3 -I` (issue #491): the three that need klayout.db import it
+    lazily, and importing none of the four pulls klayout in."""
+
+    def test_modules_import_under_isolated_python_without_klayout(self):
+        names = [m.__name__ for m in LAZY_MODULES]
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); "
+                f"import {', '.join(names)}; "
+                "assert 'klayout.db' not in sys.modules, 'klayout.db imported eagerly'; "
+                "assert not any(hasattr(sys.modules[m], 'db') for m in "
+                f"{names!r}), 'a module-global db survives'")
+        r = subprocess.run([sys.executable, "-I", "-c", code, str(HERE)],
+                           capture_output=True, text=True, cwd=str(REPO))
+        self.assertEqual((r.returncode, r.stderr), (0, ""), r.stdout + r.stderr)
+
+
+class BuilderTests(unittest.TestCase):
+    """Builder threads the `klayout.db` module it is given through every use;
+    only a Builder made without one calls require_klayout (issue #491)."""
+
+    def test_builder_without_kdb_calls_require_klayout(self):
+        with mock.patch.object(GEN, "require_klayout") as req:
+            GEN.Builder("top")
+        req.assert_called_once_with()
+
+    def test_builder_uses_the_kdb_it_is_given(self):
+        kdb = mock.MagicMock()
+        with mock.patch.object(GEN, "require_klayout") as req:
+            b = GEN.Builder("top", kdb=kdb)
+            b.rect("diff", 0.0, 0.0, 1.0, 2.0)
+            b.text("poly_lbl", "wl_0", 0.5, 0.25)
+        req.assert_not_called()
+        kdb.Layout.assert_called_once_with()
+        self.assertIs(b.ly, kdb.Layout.return_value)
+        self.assertIs(b.top, b.ly.create_cell.return_value)
+        b.ly.create_cell.assert_called_once_with("top")
+        self.assertIs(b.li["diff"], b.ly.layer.return_value)
+        b.ly.layer.assert_any_call(65, 20)
+        kdb.Box.assert_called_once_with(0, 0, 1000, 2000)
+        kdb.Text.assert_called_once_with("wl_0", 500, 250)
+        self.assertEqual(b.top.shapes.return_value.insert.call_args_list,
+                         [mock.call(kdb.Box.return_value), mock.call(kdb.Text.return_value)])
+
+
+class DrcHelperTests(unittest.TestCase):
+    """Shared parse_pdk_drc_args / emit_drc_report contract (issue #491): the
+    exact missing-PDK_ROOT line, exit codes 2 / 1 / 0, and unchanged report
+    bytes for the committed results."""
+
+    def test_missing_pdk_root_exits_2_with_the_exact_fail_line(self):
+        err = io.StringIO()
+        with mock.patch.dict(os.environ), mock.patch("sys.stderr", err):
+            os.environ.pop("PDK_ROOT", None)
+            with self.assertRaises(SystemExit) as cm:
+                MR.parse_pdk_drc_args("d", ["a.gds", "top"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertEqual(err.getvalue(), PDK_FAIL)
+
+    def test_returns_the_args_and_the_pdk_paths(self):
+        for env, want in (({}, "sky130A"), ({"PDK": "sky130B"}, "sky130B")):
+            with self.subTest(env=env), mock.patch.dict(os.environ, {"PDK_ROOT": "/pdk", **env}):
+                a, root, pdk = MR.parse_pdk_drc_args("d", ["a.gds", "top", "--json", "r.json"])
+            self.assertEqual((a.gds, a.top, a.json), ("a.gds", "top", "r.json"))
+            self.assertEqual((root, pdk), ("/pdk", want))
+
+    def test_usage_error_exits_2(self):
+        with mock.patch.dict(os.environ, {"PDK_ROOT": "/pdk"}), \
+                mock.patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit) as cm:
+            MR.parse_pdk_drc_args("d", [])
+        self.assertEqual(cm.exception.code, 2)
+
+    def test_emit_drc_report_exit_code_and_bytes(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td, "r.json")
+            self.assertEqual(MR.emit_drc_report(p, {"gds": "a.gds", "total": 0}), 0)
+            self.assertEqual(p.read_text(), '{\n  "gds": "a.gds",\n  "total": 0\n}\n')
+            self.assertEqual(MR.emit_drc_report(p, {"gds": "a.gds", "total": 3}), 1)
+            p.unlink()
+            self.assertEqual(MR.emit_drc_report(None, {"total": 3}), 1)
+            self.assertEqual(MR.emit_drc_report(None, {"total": 0}), 0)
+            self.assertFalse(p.exists(), "no --json: nothing may be written")
+
+    def test_emit_drc_report_reproduces_the_committed_report_bytes(self):
+        """The frozen per-variant results were written by the old inline
+        writers; the shared writer must emit the same bytes for the same dict."""
+        for v in VARIANTS:
+            for name in ("mr_drc", "extra_rules", "magic_drc"):
+                with self.subTest(v=v, name=name):
+                    committed = HERE / f"{stem(v)}.{name}.result.json"
+                    with tempfile.TemporaryDirectory() as td:
+                        out = Path(td, "r.json")
+                        self.assertEqual(MR.emit_drc_report(out, json.loads(committed.read_text())), 0)
+                        self.assertEqual(out.read_bytes(), committed.read_bytes())
+
+    def test_pdk_backed_scripts_exit_2_on_missing_pdk_root(self):
+        """End to end through the two PDK-backed CLIs, before any tool is
+        needed, under this stdlib-only interpreter."""
+        for script in ("magic_drc.py", "klayout_mr_drc.py"):
+            with self.subTest(script=script):
+                r = subprocess.run([sys.executable, "-I", str(HERE / script), "a.gds", "top"],
+                                   capture_output=True, text=True, env=env_without_pdk_root(), cwd=str(REPO))
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (2, "", PDK_FAIL))
 
 
 if __name__ == "__main__":
