@@ -49,8 +49,12 @@ between the S/D and gate bands, and ref's pair-internal leg is pinned to a
 met2 (`metal3` role) backbone that hops over rbl's metal -- the per-leg
 `layer_role` override, with via drops at each pin only.
 
-Requires no third-party packages (stdlib only) -- run directly by
-layout/generate_sense_latch.sh via `python3 sense_latch_topology.py ...`.
+Requires no third-party packages (stdlib only; its one sibling import is
+array_topology.py, itself stdlib-only, for the shared compose `routing`
+block and `klt lvs` request shape -- issue #490) -- run directly by
+layout/generate_sense_latch.sh via `python3 -I sense_latch_topology.py
+...` from any working directory (the sibling is resolved next to this
+file, since -I puts no script directory on sys.path).
 The block reports it reads for placement/waypoint geometry are the `klt
 gen` JSON responses generate_sense_latch.sh produces in step 1 (the
 array_topology.py `_load_mos_ports_um` precedent: derive geometry from the
@@ -63,10 +67,14 @@ import argparse
 from collections import Counter
 import json
 import math
+from pathlib import Path
 import re
 import sys
-from pathlib import Path
 from typing import Any
+
+# array_topology.py; -I puts no script dir on sys.path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from array_topology import COMPOSE_ROUTING, lvs_request_dict  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sim"))
 from _evidence_common import sha256_hex  # noqa: E402
@@ -399,11 +407,7 @@ def build_compose_request(reports: dict[str, dict], parsed: dict[str, Any]) -> d
             },
         },
         "connectivity": connectivity,
-        "routing": {
-            "layer_role": "metal",
-            "width_um": 0.17,
-            "cross_block_layer_role": "metal2",
-        },
+        "routing": dict(COMPOSE_ROUTING),
         "pins": [
             {"net": en_net, "block": "footer", "port": "U0_G"},
             {"net": enb_net, "block": "header", "port": "U0_G"},
@@ -697,10 +701,8 @@ def build_lvs_reference(source_spice: str, source_hash: str, parsed: dict) -> st
 
 
 def build_lvs_request(reference_path: str) -> dict:
-    return {
-        "layout": {"file": "sense_latch.gds", "deck": "sky130", "top": "sense_latch_layout_0"},
-        "reference": {"netlist": reference_path, "top": "sense_latch"},
-    }
+    return lvs_request_dict(
+        "sense_latch.gds", "sense_latch_layout_0", reference_path, "sense_latch")
 
 
 # ---- extract verification --------------------------------------------------

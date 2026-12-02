@@ -15,11 +15,18 @@ from committed bytes:
     not change the default behaviour);
   * variants keep the ratified topology (32 devices, W=0.42, L=0.15 in the
     LVS reference) and never re-use the committed baseline's files;
+  * the v1/v2 LVS reference netlists and `klt lvs` requests are byte-identical
+    to what layout/array_topology.py's shared render_array_subckt /
+    lvs_request_dict emit through gen_compact.py (issue #490);
   * the generator and the three DRC scripts import under this stdlib-only
     interpreter (klayout.db is lazy, issue #491), Builder threads the
     `klayout.db` module it is given, and the shared DRC CLI/report helpers
     keep their exit codes, the exact missing-PDK_ROOT line and the committed
-    report bytes.
+    report bytes;
+  * the shared Builder geometry helpers (issue #492) emit exactly the shapes
+    V1.build / V2.build delegate to them, and both builds keep their
+    per-layer shape-insertion order (what the committed GDS bytes pin),
+    their `device_ports` and `V2.plan` -- read off a recording fake `kdb`.
 
 Byte-for-byte regeneration of the GDS needs KLayout and is gated by
 `layout/compact/generate.sh --check`.
@@ -28,6 +35,7 @@ Run: python3 -I layout/compact/test_compact.py
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import os
@@ -45,6 +53,7 @@ REPO = LAYOUT.parent
 sys.path.insert(0, str(LAYOUT))
 sys.path.insert(0, str(HERE))
 import area_density as A  # noqa: E402
+import array_topology as AT  # noqa: E402
 import check_extra_rules as EXTRA  # noqa: E402  (klayout.db is lazy: imports without it)
 import gen_compact as GEN  # noqa: E402
 import klayout_mr_drc as MR  # noqa: E402  (holds the shared DRC helpers)
@@ -152,6 +161,32 @@ class VariantTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
 
 
+class LvsEmitterTests(unittest.TestCase):
+    """gen_compact.py writes its LVS reference netlist and `klt lvs` request
+    through layout/array_topology.py's shared render_array_subckt /
+    lvs_request_dict (issue #490); the committed v1/v2 files must stay
+    byte-identical to what those helpers emit, so the compaction variants and
+    the committed 4x4 array can never drift apart in device set or shape."""
+
+    def test_lvs_reference_and_request_match_the_committed_bytes(self):
+        for v in VARIANTS:
+            with self.subTest(v=v):
+                s = stem(v)
+                self.assertEqual(GEN.lvs_reference(4, 4, f"{s}_4x4").encode(),
+                                 (HERE / f"{s}.lvs_reference.spice").read_bytes())
+                self.assertEqual((json.dumps(GEN.lvs_request(s, 4, 4), indent=2) + "\n").encode(),
+                                 (HERE / f"{s}.lvs.request.json").read_bytes())
+
+    def test_lvs_request_follows_stem_rows_and_cols(self):
+        self.assertEqual(GEN.lvs_request("s", 2, 3), {
+            "layout": {"file": "s.gds", "deck": "sky130", "top": "s_2x3_layout_0"},
+            "reference": {"netlist": "s.lvs_reference.spice", "top": "s_2x3"}})
+
+    def test_emitters_are_array_topologys_helpers(self):
+        self.assertIs(GEN.render_array_subckt, AT.render_array_subckt)
+        self.assertIs(GEN.lvs_request_dict, AT.lvs_request_dict)
+
+
 class LazyKlayoutImportTests(unittest.TestCase):
     """The generator and the DRC scripts import under a stdlib-only
     `python3 -I` (issue #491): the three that need klayout.db import it
@@ -195,6 +230,296 @@ class BuilderTests(unittest.TestCase):
         kdb.Text.assert_called_once_with("wl_0", 500, 250)
         self.assertEqual(b.top.shapes.return_value.insert.call_args_list,
                          [mock.call(kdb.Box.return_value), mock.call(kdb.Text.return_value)])
+
+
+LAYER_NAME = {v: k for k, v in GEN.LAYERS.items()}
+
+
+class _FakeShapes(list):
+    def __init__(self, kdb, layer):
+        super().__init__()
+        self.kdb, self.layer = kdb, layer
+
+    def insert(self, shape):
+        self.append(shape)
+        self.kdb.log.append((self.layer, shape))
+
+
+class _FakeCell:
+    def __init__(self, kdb):
+        self.kdb, self.by_layer = kdb, {}
+
+    def shapes(self, layer):
+        return self.by_layer.setdefault(layer, _FakeShapes(self.kdb, layer))
+
+
+class _FakeLayout:
+    def __init__(self, kdb):
+        self.kdb, self.dbu, self.cells = kdb, None, {}
+
+    def create_cell(self, name):
+        return self.cells.setdefault(name, _FakeCell(self.kdb))
+
+    def layer(self, layer, datatype):
+        return LAYER_NAME[(layer, datatype)]
+
+
+class FakeKdb:
+    """Stand-in for klayout.db that needs no KLayout: Box and Text are plain
+    tuples, and every insert is appended to `log` as (layer, shape), so a
+    build's per-layer shape-insertion order can be read off it."""
+
+    def __init__(self):
+        self.log = []
+
+    def Layout(self):
+        return _FakeLayout(self)
+
+    @staticmethod
+    def Box(x0, y0, x1, y1):
+        return ("box", x0, y0, x1, y1)
+
+    @staticmethod
+    def Text(s, x, y):
+        return ("text", s, x, y)
+
+
+def fake_builder():
+    kdb = FakeKdb()
+    return GEN.Builder("top", kdb=kdb), kdb
+
+
+def box(layer, x0, y0, x1, y1):
+    """Expected log entry for Builder.rect(layer, x0, y0, x1, y1), in um."""
+    return (layer, ("box", GEN.nm(x0), GEN.nm(y0), GEN.nm(x1), GEN.nm(y1)))
+
+
+def build_log(variant, rows, cols):
+    """(full log, per-layer shape lists) of a build, in insertion order."""
+    b, kdb = fake_builder()
+    GEN.VARIANTS[variant].build(b, rows, cols)
+    per_layer = {}
+    for layer, shape in kdb.log:
+        per_layer.setdefault(layer, []).append(shape)
+    return kdb.log, per_layer
+
+
+def log_digest(per_layer) -> str:
+    return hashlib.sha256(json.dumps(per_layer, sort_keys=True).encode()).hexdigest()
+
+
+class BuilderGeometryTests(unittest.TestCase):
+    """The shared Builder helpers V1.build and V2.build delegate to (issue
+    #492): each emits exactly the shapes it replaced, in the same order."""
+
+    def test_rd_gate_pad_upward_puts_the_pad_above_the_gate(self):
+        for d in (1, None):
+            with self.subTest(direction=d):
+                b, kdb = fake_builder()
+                pcx, pcy = b.rd_gate_pad(0.0, 0.0) if d is None else b.rd_gate_pad(0.0, 0.0, d)
+                self.assertEqual((GEN.nm(pcx), GEN.nm(pcy)), (695, 525))
+                self.assertEqual(kdb.log, [
+                    box("poly", -0.13, 0.0, 0.645, 0.15),      # strip over the gate
+                    box("poly", 0.495, 0.0, 0.645, 0.36),      # riser, flush with the strip end
+                    box("poly", 0.495, 0.36, 0.86, 0.69),      # landing pad, flush with the riser
+                    box("licon", 0.61, 0.44, 0.78, 0.61),
+                    box("li1", 0.61, 0.36, 0.78, 0.69),        # vertical li1 pad over the licon
+                ])
+
+    def test_rd_gate_pad_downward_puts_the_pad_below_the_gate(self):
+        b, kdb = fake_builder()
+        pcx, pcy = b.rd_gate_pad(0.0, 0.0, -1)
+        self.assertEqual((GEN.nm(pcx), GEN.nm(pcy)), (695, -375))
+        self.assertEqual(kdb.log, [
+            box("poly", -0.13, 0.0, 0.645, 0.15),
+            box("poly", 0.495, -0.21, 0.645, 0.15),        # riser hangs below the gate
+            box("poly", 0.495, -0.54, 0.86, -0.21),
+            box("licon", 0.61, -0.46, 0.78, -0.29),
+            box("li1", 0.61, -0.54, 0.78, -0.21),
+        ])
+
+    def test_sn_jog_with_the_pad_below_the_sn(self):
+        b, kdb = fake_builder()
+        b.sn_jog(0.21, 1.135, 0.695, 0.81)
+        self.assertEqual(kdb.log, [
+            box("li1", 0.045, 1.05, 0.78, 1.22),      # SN pad -> right to the RD pad lane
+            box("li1", 0.61, 0.81, 0.78, 1.22),       # down the lane to the RD pad
+        ])
+
+    def test_sn_jog_with_the_pad_above_the_sn(self):
+        b, kdb = fake_builder()
+        b.sn_jog(0.21, 1.995, 0.695, 2.32)
+        self.assertEqual(kdb.log, [
+            box("li1", 0.045, 1.91, 0.78, 2.08),
+            box("li1", 0.61, 1.995, 0.78, 2.405),     # up the lane to the RD pad
+        ])
+
+    def test_rbl_tap(self):
+        b, kdb = fake_builder()
+        b.rbl_tap(0.21, 0.66, 0.145)
+        self.assertEqual(kdb.log, [
+            box("mcon", 0.125, 0.06, 0.295, 0.23),
+            box("met1", 0.065, 0.06, 0.805, 0.23),    # jog out to the RBL via
+            box("met1", 0.5, 0.015, 0.82, 0.275),     # via pad at x_rbl
+            box("met1", 0.065, 0.0, 0.355, 0.29),     # pad over the mcon
+            box("via", 0.585, 0.07, 0.735, 0.22),
+        ])
+
+    def test_bl_via_stack(self):
+        b, kdb = fake_builder()
+        b.bl_via_stack(0.21, 1.565)
+        self.assertEqual(kdb.log, [
+            box("mcon", 0.125, 1.48, 0.295, 1.65),
+            box("met1", 0.05, 1.435, 0.37, 1.695),
+            box("via", 0.135, 1.49, 0.285, 1.64),
+        ])
+
+    def test_row_bus(self):
+        for r, cols, gx1, mx1 in ((0, 1, 0.55, 0.355), (1, 2, 1.535, 1.34)):
+            with self.subTest(r=r, cols=cols):
+                b, kdb = fake_builder()
+                b.row_bus(r, cols, 0.985, 1.275, 0.575)
+                self.assertEqual(kdb.log, [
+                    box("poly", -0.13, 1.275, gx1, 1.425),    # WL bar through the WR gates
+                    box("met1", -0.145, 0.49, mx1, 0.66),     # RWL bar through the RWL contacts
+                    ("poly_lbl", ("text", f"wl_{r}", -110, 1350)),
+                    ("met1_lbl", ("text", f"rwl_{r}", 0, 575)),
+                ])
+
+    def test_col_buses(self):
+        b, kdb = fake_builder()
+        b.col_buses(2, 0.985, (1.565, 7.505), (0.145, 6.085))
+        self.assertEqual(kdb.log, [
+            box("met2", 0.08, 1.405, 0.34, 7.665),        # bl_0: first..last via +- M2_END
+            box("met2", 0.53, -0.015, 0.79, 6.245),       # rbl_0
+            ("met2_lbl", ("text", "bl_0", 210, 7505)),    # labels at the highest via
+            ("met2_lbl", ("text", "rbl_0", 660, 6085)),
+            box("met2", 1.065, 1.405, 1.325, 7.665),
+            box("met2", 1.515, -0.015, 1.775, 6.245),
+            ("met2_lbl", ("text", "bl_1", 1195, 7505)),
+            ("met2_lbl", ("text", "rbl_1", 1645, 6085)),
+        ])
+
+
+# SHA-256 of the per-layer shape-insertion log of each build (see log_digest),
+# captured from the generator before issue #492 extracted the Builder helpers,
+# whose GDS output under klayout==0.30.12 is the committed one. Any change to
+# what V1.build / V2.build emit, or to the order they emit it in, moves these.
+INSERTION_ORDER_DIGESTS = {
+    ("v1", 4, 4): "643b4b724dc3b3626a5b682808e89d972b3f2267c4b0c9ec3f0c4027ba7f8d89",
+    ("v1", 2, 3): "e84c2cf3e50555c1cad8f36209775454b02fa9cea4a1eb3b88fb1197ff6ea03a",
+    ("v2", 4, 4): "58036fb528adeb19a8d4dfe25eb5009d5b5577b11f70edee91bd4a267686a110",
+    ("v2", 2, 2): "0b3aa2b2bc29867ecec7eed831bbc481e4d8138db1eb1a37d6a3b1e4082f6223",
+}
+
+RWL_BAR_X0 = -GEN.nm(GEN.M1_PAD / 2)
+
+
+class BuildInsertionOrderTests(unittest.TestCase):
+    """What V1.build / V2.build emit, layer by layer, in insertion order.
+    KLayout writes each layer in the order its shapes were inserted (for the
+    big licon / li1 collections, a deterministic function of that order), so
+    the per-layer insertion sequence is what the committed GDS bytes pin."""
+
+    def test_per_layer_insertion_order_is_pinned(self):
+        for (v, rows, cols), want in INSERTION_ORDER_DIGESTS.items():
+            with self.subTest(v=v, rows=rows, cols=cols):
+                _, per_layer = build_log(v, rows, cols)
+                self.assertEqual(log_digest(per_layer), want)
+
+    def test_v1_interleaves_each_rows_bars_after_its_cells(self):
+        rows, cols = 2, 2
+        _, per_layer = build_log("v1", rows, cols)
+        gx1 = GEN.nm((cols - 1) * GEN.V1.X + GEN.W + GEN.ENDCAP)
+        for layer, per_cell, is_bar in (("poly", 3, lambda s: s[3] == gx1),
+                                        ("met1", 5, lambda s: s[1] == RWL_BAR_X0)):
+            with self.subTest(layer=layer):
+                self.assertEqual(["bar" if is_bar(s) else "cell" for s in per_layer[layer]],
+                                 ["cell"] * (cols * per_cell) + ["bar"] + ["cell"] * (cols * per_cell) + ["bar"])
+        wl_y0 = [s[2] for s in per_layer["poly"] if s[3] == gx1]
+        self.assertEqual(wl_y0, [GEN.nm(r * GEN.V1.Y + GEN.V1.DEV + GEN.DIFF_SPACE + GEN.EXT) for r in range(rows)])
+        self.assertEqual([s[1] for s in per_layer["poly_lbl"]], ["wl_0", "wl_1"])
+        self.assertEqual([s[1] for s in per_layer["met1_lbl"]], ["rwl_0", "rwl_1"])
+
+    def test_v2_emits_all_cells_before_the_row_bars(self):
+        rows, cols = 4, 2
+        _, per_layer = build_log("v2", rows, cols)
+        gx1 = GEN.nm((cols - 1) * GEN.V2.X + GEN.W + GEN.ENDCAP)
+        bars, cells = per_layer["poly"][-rows:], per_layer["poly"][:-rows]
+        self.assertTrue(all(s[3] == gx1 for s in bars) and not any(s[3] == gx1 for s in cells))
+        self.assertEqual(len(cells), cols * 12)
+        wl_y = {}
+        for kind, y0, gate_rows in GEN.V2.plan(rows)[0]:
+            if kind == "wr2":
+                wl_y[gate_rows[0]] = y0 + GEN.EXT
+                wl_y[gate_rows[1]] = y0 + GEN.EXT + GEN.L + GEN.GATE_GAP
+        self.assertEqual([s[2] for s in bars], [GEN.nm(wl_y[r]) for r in range(rows)])
+        bars, cells = per_layer["met1"][-rows:], per_layer["met1"][:-rows]
+        self.assertTrue(all(s[1] == RWL_BAR_X0 for s in bars) and not any(s[1] == RWL_BAR_X0 for s in cells))
+        self.assertEqual([s[1] for s in per_layer["poly_lbl"]], [f"wl_{r}" for r in range(rows)])
+        self.assertEqual([s[1] for s in per_layer["met1_lbl"]], [f"rwl_{r}" for r in range(rows)])
+
+    def test_column_buses_close_both_builds(self):
+        for v, rows, cols in (("v1", 2, 2), ("v2", 4, 2)):
+            with self.subTest(v=v):
+                log, _ = build_log(v, rows, cols)
+                tail = log[-4 * cols:]
+                self.assertEqual([layer for layer, _ in tail], ["met2", "met2", "met2_lbl", "met2_lbl"] * cols)
+                for c in range(cols):
+                    bl_x, rbl_x = c * GEN.VARIANTS[v].X + GEN.W / 2, c * GEN.VARIANTS[v].X + 0.66
+                    wire, rwire, bl_lbl, rbl_lbl = tail[4 * c:4 * c + 4]
+                    self.assertEqual((wire[1][1], wire[1][3]),
+                                     (GEN.nm(bl_x - GEN.M2_W / 2), GEN.nm(bl_x + GEN.M2_W / 2)))
+                    self.assertEqual((rwire[1][1], rwire[1][3]),
+                                     (GEN.nm(rbl_x - GEN.M2_W / 2), GEN.nm(rbl_x + GEN.M2_W / 2)))
+                    self.assertEqual((bl_lbl[1][1], bl_lbl[1][2]), (f"bl_{c}", GEN.nm(bl_x)))
+                    self.assertEqual((rbl_lbl[1][1], rbl_lbl[1][2]), (f"rbl_{c}", GEN.nm(rbl_x)))
+
+
+class VariantMetadataTests(unittest.TestCase):
+    """device_ports and V2.plan stay as they were through the extraction."""
+
+    def test_device_ports_reproduce_the_committed_mos_json(self):
+        for v in VARIANTS:
+            with self.subTest(v=v):
+                mos = json.loads((HERE / f"{stem(v)}_mos.json").read_text())
+                self.assertEqual(GEN.VARIANTS[v].device_ports(4, 4), mos["ports"])
+
+    def test_v1_device_ports_are_the_wr_bl_licons(self):
+        rows, cols = 2, 3
+        ports = GEN.V1.device_ports(rows, cols)
+        self.assertEqual([p["name"] for p in ports],
+                         [f"U{2 * r * cols + 2 * c}_S" for r in range(rows) for c in range(cols)])
+        for i, p in enumerate(ports):
+            r, c = divmod(i, cols)
+            self.assertEqual(p["x_um"], round(c * GEN.V1.X + GEN.W / 2, 6))
+            self.assertEqual(p["y_um"], round(
+                r * GEN.V1.Y + GEN.V1.DEV + GEN.DIFF_SPACE + GEN.V1.DEV - GEN.EXT + 0.055 + GEN.LICON / 2, 6))
+
+    def test_v2_device_ports_are_the_periodic_grid(self):
+        rows, cols = 4, 2
+        ports = GEN.V2.device_ports(rows, cols)
+        self.assertEqual([p["name"] for p in ports],
+                         [f"U{2 * r * cols + 2 * c}_S" for r in range(rows) for c in range(cols)])
+        self.assertEqual([(p["x_um"], p["y_um"]) for p in ports],
+                         [(round(c * GEN.V2.X, 6), round(r * GEN.V2.Y, 6)) for r in range(rows) for c in range(cols)])
+
+    def test_v2_plan_stack(self):
+        for rows, stack, ytop in (
+            (2, [("rd1_up", 0, [0]), ("wr2", 990, [0, 1]), ("rd1_dn", 2410, [1])], 3130),
+            (4, [("rd1_up", 0, [0]), ("wr2", 990, [0, 1]), ("rd2", 2410, [1, 2]),
+                 ("wr2", 3830, [2, 3]), ("rd1_dn", 5250, [3])], 5970),
+            (6, [("rd1_up", 0, [0]), ("wr2", 990, [0, 1]), ("rd2", 2410, [1, 2]), ("wr2", 3830, [2, 3]),
+                 ("rd2", 5250, [3, 4]), ("wr2", 6670, [4, 5]), ("rd1_dn", 8090, [5])], 8810)):
+            with self.subTest(rows=rows):
+                got, got_top = GEN.V2.plan(rows)
+                self.assertEqual([(k, GEN.nm(y), g) for k, y, g in got], stack)
+                self.assertEqual(GEN.nm(got_top), ytop)
+
+    def test_v2_plan_needs_an_even_row_count_of_at_least_two(self):
+        for rows in (0, 1, 3):
+            with self.subTest(rows=rows), self.assertRaises(AssertionError):
+                GEN.V2.plan(rows)
 
 
 class DrcHelperTests(unittest.TestCase):

@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 164/164 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 166/166 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 164,
-    "passed_count": 164,
+    "check_count": 166,
+    "passed_count": 166,
     "checks": [
       {
         "check": "present",
@@ -890,6 +890,13 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/sense-mismatch/request_row2e_centred.json",
+        "passed": true,
+        "content_hash": "sha256:858b3254eda8477d3e2c5a3ffe9477786a59544d7450137f82a54f6923bfd6fc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/sense-mismatch/request_row2e_control.json",
         "passed": true,
         "content_hash": "sha256:ab8191df928de7109fa2d264cb3bc2246d19d3771e4b1ff0866b4da7b154f691"
@@ -907,6 +914,13 @@
         "path": "sim/sense-mismatch/sense_mismatch_cell.spice",
         "passed": true,
         "content_hash": "sha256:94d86ecd72f4d4641c56f4848f2e9234a040aa097a2f4ade0e19de8ffc251804"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/sense_mismatch_centred_ref.spice",
+        "passed": true,
+        "content_hash": "sha256:74d58fa73d98ae95e9a0fae8aa744d91dd02c43c73dc01005ca07e4162150cdc"
       },
       {
         "check": "present",
@@ -1186,7 +1200,7 @@
         "path": "attest/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:61c3f1efe1e2a1b32e8daa58a97d4268317a8b471ab44a195238985ef97e47fa"
+      "content_hash": "sha256:a58c3d7f69ffa3b301c2e4ba292dab68a3f4d3cac4c6befeac1002e3bc162b16"
     }
   }
 }
