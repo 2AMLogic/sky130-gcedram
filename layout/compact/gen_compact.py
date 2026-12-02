@@ -109,6 +109,75 @@ class Builder:
         pair), 0.055 top/bottom (via.4a); 0.32 x 0.26 = 0.0832 >= m1.6."""
         self.rect("met1", cx - 0.16, cy - 0.13, cx + 0.16, cy + 0.13)
 
+    def rd_gate_pad(self, cx: float, gy0: float, direction: int = 1) -> tuple[float, float]:
+        """RD gate at gy0 of the diffusion column whose left edge is cx: poly
+        strip over the gate, a riser beside it and a licon'd landing pad,
+        above the gate when direction > 0 and below it when direction < 0.
+        Returns the licon centre."""
+        gy1 = gy0 + L
+        sx1 = cx + W + POLY_DIFF + L            # strip end
+        self.rect("poly", cx - ENDCAP, gy0, sx1, gy1)
+        px0 = sx1 - L                            # riser, flush with strip end
+        if direction > 0:
+            py0 = gy1 + POLY_SPACE
+            self.rect("poly", px0, gy0, px0 + L, py0)
+        else:
+            py0 = gy0 - POLY_SPACE - POLY_PAD
+            self.rect("poly", px0, py0 + POLY_PAD, px0 + L, gy1)
+        pcx = cx + W + POLYLICON_DIFF + LICON / 2     # licon.14
+        pcy = py0 + POLY_PAD / 2
+        self.rect("poly", px0, py0, pcx + POLY_PAD / 2, py0 + POLY_PAD)   # pad (flush with riser)
+        self.sq("licon", pcx, pcy, LICON)
+        self.lipad(pcx, pcy, vertical=True)
+        return pcx, pcy
+
+    def sn_jog(self, xm: float, sn_y: float, pcx: float, pcy: float):
+        """SN link from the WR SN pad at (xm, sn_y) to the RD poly pad at
+        (pcx, pcy): li1 right along the SN pad, then a vertical jog in the
+        poly-pad lane (exactly as wide as its li1, so the two merge) to
+        whichever pad centre is higher."""
+        self.rect("li1", xm - LICON / 2 - 0.08, sn_y - 0.085, pcx + 0.085, sn_y + 0.085)
+        lo_, hi_ = sorted((pcy, sn_y))
+        self.rect("li1", pcx - 0.085, lo_, pcx + 0.085, hi_ + 0.085)
+
+    def rbl_tap(self, xm: float, x_rbl: float, y: float):
+        """RBL contact of the RD diffusion at (xm, y): mcon, met1 jog out to
+        the via column x_rbl, via pad there, met1 pad over the mcon, via."""
+        self.sq("mcon", xm, y, MCON)
+        self.rect("met1", xm - M1_PAD / 2, y - M1_W / 2, x_rbl + M1_PAD / 2, y + M1_W / 2)
+        self.via_pad(x_rbl, y)
+        self.sq("met1", xm, y, M1_PAD)
+        self.sq("via", x_rbl, y, VIA1)
+
+    def bl_via_stack(self, x: float, y: float):
+        """BL contact to the met2 column wire: mcon, met1 pad, via at (x, y)."""
+        self.sq("mcon", x, y, MCON)
+        self.via_pad(x, y)
+        self.sq("via", x, y, VIA1)
+
+    def row_bus(self, r: int, cols: int, pitch_x: float, wl_y0: float, rwl_y: float):
+        """Row r's word line (poly bar through the WR gates, bottom at wl_y0)
+        and read-word line (met1 bar through the RWL contacts at rwl_y), with
+        their labels."""
+        gx1 = (cols - 1) * pitch_x + W + ENDCAP
+        self.rect("poly", -ENDCAP, wl_y0, gx1, wl_y0 + L)       # WL
+        self.rect("met1", -M1_PAD / 2, rwl_y - M1_W / 2,
+                  (cols - 1) * pitch_x + W / 2 + M1_PAD / 2, rwl_y + M1_W / 2)
+        self.text("poly_lbl", f"wl_{r}", -ENDCAP + 0.02, wl_y0 + L / 2)
+        self.text("met1_lbl", f"rwl_{r}", 0.0, rwl_y)
+
+    def col_buses(self, cols: int, pitch_x: float, bl_span: tuple[float, float], rbl_span: tuple[float, float]):
+        """BL and RBL met2 column wires. Each wire spans its first..last via
+        centre +- M2_END (0.085 end enclosure + 0.075 half via), given as
+        (lowest, highest) per bus; labels sit at the highest via."""
+        for c in range(cols):
+            cx = c * pitch_x
+            bl_x, rbl_x = cx + W / 2, cx + 0.66
+            self.rect("met2", bl_x - M2_W / 2, bl_span[0] - M2_END, bl_x + M2_W / 2, bl_span[1] + M2_END)
+            self.rect("met2", rbl_x - M2_W / 2, rbl_span[0] - M2_END, rbl_x + M2_W / 2, rbl_span[1] + M2_END)
+            self.text("met2_lbl", f"bl_{c}", bl_x, bl_span[1])
+            self.text("met2_lbl", f"rbl_{c}", rbl_x, rbl_span[1])
+
     def text(self, layer: str, s: str, x: float, y: float):
         self.top.shapes(self.li[layer]).insert(self.kdb.Text(s, nm(x), nm(y)))
 
@@ -132,25 +201,15 @@ class V1:
         for r in range(rows):
             ry = r * Y
             yw = ry + DEV + DIFF_SPACE              # WR diff bottom
+            rbl_y = ry + EXT - 0.055 - LICON / 2
+            rwl_y = ry + DEV - EXT + 0.055 + LICON / 2
             for c in range(cols):
                 cx = c * X
                 xm = cx + W / 2
                 # --- RD device (bottom): RBL end at bottom, RWL end at top
                 b.rect("diff", cx, ry, cx + W, ry + DEV)
-                gy0, gy1 = ry + EXT, ry + EXT + L
-                rbl_y = ry + EXT - 0.055 - LICON / 2
-                rwl_y = ry + DEV - EXT + 0.055 + LICON / 2
                 # gate strip to the right, then pad above it
-                sx1 = cx + W + POLY_DIFF + L          # 0.645
-                b.rect("poly", cx - ENDCAP, gy0, sx1, gy1)
-                px0 = sx1 - L                                  # riser, flush with strip end
-                py0 = gy1 + POLY_SPACE
-                b.rect("poly", px0, gy0, px0 + L, py0)                   # riser
-                pcx = cx + W + POLYLICON_DIFF + LICON / 2         # licon.14
-                pcy = py0 + POLY_PAD / 2
-                b.rect("poly", px0, py0, pcx + POLY_PAD / 2, py0 + POLY_PAD)  # pad (flush with riser)
-                b.sq("licon", pcx, pcy, LICON)
-                b.lipad(pcx, pcy, vertical=True)
+                pcx, pcy = b.rd_gate_pad(cx, ry + EXT)
                 # --- WR device (top): SN end at bottom, BL end at top
                 b.rect("diff", cx, yw, cx + W, yw + DEV)
                 sn_y = yw + EXT - 0.055 - LICON / 2
@@ -160,46 +219,20 @@ class V1:
                     b.sq("licon", xm, yy, LICON)
                     b.lipad(xm, yy)
                 # --- SN link: SN pad -> right -> down to the RD poly pad
-                lane_x = pcx
-                # lane is exactly as wide as the poly-pad li1 (one merged polygon)
-                b.rect("li1", xm - LICON / 2 - 0.08, sn_y - 0.085,
-                       lane_x + 0.085, sn_y + 0.085)
-                b.rect("li1", lane_x - 0.085, pcy, lane_x + 0.085, sn_y + 0.085)
+                b.sn_jog(xm, sn_y, pcx, pcy)
                 # --- RWL (met1 line across the row) at RD top contact
                 b.sq("mcon", xm, rwl_y, MCON)
                 b.sq("met1", xm, rwl_y, M1_PAD)
                 # --- RBL: mcon, met1 jog to x_rbl, via, met2 column wire
-                x_rbl = cx + 0.66
-                b.sq("mcon", xm, rbl_y, MCON)
-                b.rect("met1", xm - M1_PAD / 2, rbl_y - M1_W / 2,
-                       x_rbl + M1_PAD / 2, rbl_y + M1_W / 2)
-                b.via_pad(x_rbl, rbl_y)
-                b.sq("met1", xm, rbl_y, M1_PAD)
-                b.sq("via", x_rbl, rbl_y, VIA1)
+                b.rbl_tap(xm, cx + 0.66, rbl_y)
                 # --- BL: mcon, met1 pad, via, met2 column wire
-                b.sq("mcon", xm, bl_y, MCON)
-                b.via_pad(xm, bl_y)
-                b.sq("via", xm, bl_y, VIA1)
+                b.bl_via_stack(xm, bl_y)
             # --- row lines
-            gx1 = (cols - 1) * X + W + ENDCAP
-            wl_y0 = yw + EXT
-            b.rect("poly", -ENDCAP, wl_y0, gx1, wl_y0 + L)       # WL
-            rwl_y = ry + DEV - EXT + 0.055 + LICON / 2
-            b.rect("met1", -M1_PAD / 2, rwl_y - M1_W / 2,
-                   (cols - 1) * X + W / 2 + M1_PAD / 2, rwl_y + M1_W / 2)
-            b.text("poly_lbl", f"wl_{r}", -ENDCAP + 0.02, wl_y0 + L / 2)
-            b.text("met1_lbl", f"rwl_{r}", 0.0, rwl_y)
+            b.row_bus(r, cols, X, yw + EXT, rwl_y)
         # --- column wires on met2
-        # each wire spans its first..last via centre +- M2_END (0.085 end enclosure + 0.075 half via)
         bl_y = lambda r: r * Y + DEV + DIFF_SPACE + DEV - EXT + 0.055 + LICON / 2
         rbl_y = lambda r: r * Y + EXT - 0.055 - LICON / 2
-        for c in range(cols):
-            cx = c * X
-            bl_x, rbl_x = cx + W / 2, cx + 0.66
-            b.rect("met2", bl_x - M2_W / 2, bl_y(0) - M2_END, bl_x + M2_W / 2, bl_y(rows - 1) + M2_END)
-            b.rect("met2", rbl_x - M2_W / 2, rbl_y(0) - M2_END, rbl_x + M2_W / 2, rbl_y(rows - 1) + M2_END)
-            b.text("met2_lbl", f"bl_{c}", bl_x, bl_y(rows - 1))
-            b.text("met2_lbl", f"rbl_{c}", rbl_x, rbl_y(rows - 1))
+        b.col_buses(cols, X, (bl_y(0), bl_y(rows - 1)), (rbl_y(0), rbl_y(rows - 1)))
 
     @classmethod
     def device_ports(cls, rows: int, cols: int):
@@ -277,8 +310,7 @@ class V2:
                         b.lipad(xm, sn_of_row[r])
                     yb = y0 + EXT + L + GATE_GAP / 2
                     b.sq("licon", xm, yb, LICON); b.lipad(xm, yb)
-                    b.sq("mcon", xm, yb, MCON); b.via_pad(xm, yb)
-                    b.sq("via", xm, yb, VIA1)
+                    b.bl_via_stack(xm, yb)
                     continue
                 n = 2 if kind == "rd2" else 1
                 length = cls.PAIR if n == 2 else cls.DEV
@@ -300,58 +332,23 @@ class V2:
                     contacts = [(y0 + EXT - 0.055 - LICON / 2, "rwl", gate_rows[0]),
                                 (y0 + length - EXT + 0.055 + LICON / 2, "rbl", None)]
                 for (row, gy0, d) in gates:
-                    gy1 = gy0 + L
-                    sx1 = cx + W + POLY_DIFF + L
-                    b.rect("poly", cx - ENDCAP, gy0, sx1, gy1)
-                    px0 = sx1 - L
-                    if d > 0:
-                        py0 = gy1 + POLY_SPACE
-                        b.rect("poly", px0, gy0, px0 + L, py0)
-                    else:
-                        py0 = gy0 - POLY_SPACE - POLY_PAD
-                        b.rect("poly", px0, py0 + POLY_PAD, px0 + L, gy1)
-                    pcx = cx + W + POLYLICON_DIFF + LICON / 2     # licon.14
-                    pcy = py0 + POLY_PAD / 2
-                    b.rect("poly", px0, py0, pcx + POLY_PAD / 2, py0 + POLY_PAD)   # pad (flush with riser)
-                    b.sq("licon", pcx, pcy, LICON)
-                    b.lipad(pcx, pcy, vertical=True)
-                    sny = sn_of_row[row]
-                    b.rect("li1", xm - LICON / 2 - 0.08, sny - 0.085,
-                           pcx + 0.085, sny + 0.085)
-                    lo_, hi_ = sorted((pcy, sny))
-                    b.rect("li1", pcx - 0.085, lo_, pcx + 0.085, hi_ + 0.085)
+                    pcx, pcy = b.rd_gate_pad(cx, gy0, d)
+                    b.sn_jog(xm, sn_of_row[row], pcx, pcy)
                 for (yy, net, row) in contacts:
                     b.sq("licon", xm, yy, LICON)
                     b.lipad(xm, yy)
-                    b.sq("mcon", xm, yy, MCON)
                     if net == "rwl":
+                        b.sq("mcon", xm, yy, MCON)
                         b.sq("met1", xm, yy, M1_PAD)
                         rwl_y[row] = yy
                     else:
-                        b.rect("met1", xm - M1_PAD / 2, yy - M1_W / 2,
-                               x_rbl + M1_PAD / 2, yy + M1_W / 2)
-                        b.via_pad(x_rbl, yy)
-                        b.sq("met1", xm, yy, M1_PAD)
-                        b.sq("via", x_rbl, yy, VIA1)
+                        b.rbl_tap(xm, x_rbl, yy)
                         if c == 0:
                             rbl_pts.append(yy)
         # --- row lines
-        gx1 = (cols - 1) * X + W + ENDCAP
         for r in range(rows):
-            b.rect("poly", -ENDCAP, wl_y[r], gx1, wl_y[r] + L)
-            b.rect("met1", -M1_PAD / 2, rwl_y[r] - M1_W / 2,
-                   (cols - 1) * X + W / 2 + M1_PAD / 2, rwl_y[r] + M1_W / 2)
-            b.text("poly_lbl", f"wl_{r}", -ENDCAP + 0.02, wl_y[r] + L / 2)
-            b.text("met1_lbl", f"rwl_{r}", 0.0, rwl_y[r])
-        for c in range(cols):
-            cx = c * X
-            bl_x, rbl_x = cx + W / 2, cx + 0.66
-            b.rect("met2", bl_x - M2_W / 2, min(bl_pts) - M2_END,
-                   bl_x + M2_W / 2, max(bl_pts) + M2_END)
-            b.rect("met2", rbl_x - M2_W / 2, min(rbl_pts) - M2_END,
-                   rbl_x + M2_W / 2, max(rbl_pts) + M2_END)
-            b.text("met2_lbl", f"bl_{c}", bl_x, max(bl_pts))
-            b.text("met2_lbl", f"rbl_{c}", rbl_x, max(rbl_pts))
+            b.row_bus(r, cols, X, wl_y[r], rwl_y[r])
+        b.col_buses(cols, X, (min(bl_pts), max(bl_pts)), (min(rbl_pts), max(rbl_pts)))
 
     @classmethod
     def device_ports(cls, rows: int, cols: int):
