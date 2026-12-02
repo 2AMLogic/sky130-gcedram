@@ -21,17 +21,14 @@ of interest and are reviewed by a human, not sourced.
 """
 from __future__ import annotations
 
-import argparse
-import json
 import re
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-from _evidence_common import PROPOSED_RANGE_STATUS, c_sn_provenance_json, fmt_g6, sha256_hex as sha  # noqa: E402
+from _evidence_common import PROPOSED_RANGE_STATUS, c_sn_provenance_json, fmt_g6, write_summary_json  # noqa: E402
 from klt_request import find_at  # noqa: E402
 import gen_refresh_replay as GR  # noqa: E402
 import replay_lib as L  # noqa: E402
@@ -210,14 +207,8 @@ def extra_meas(p: dict) -> list[dict]:
 
 
 def build_request(allinst: list[dict]) -> dict:
-    req = GR.build_request(allinst)
-    for p in allinst:
-        if p["kind"] != "ref":
-            req["measurements"] += extra_meas(p)
     t_stop = max([GR.t_stop_ns(allinst)] + [max(max(traj_times(p)), p["t_rwl_release_ns"] + PIN_OFFSETS_NS[-1]) + 1.0 for p in allinst if p["kind"] != "ref"])
-    req["analysis"] = {"kind": "tran", "args": f"10p {t_stop:.6g}n 0 50p uic"}
-    req["netlist"] = "rwl_driver_sweep.spice"
-    return req
+    return GR.build_request(allinst, netlist="rwl_driver_sweep.spice", extra_meas=extra_meas, stop_ns=t_stop)
 
 
 # ---- verification (declared-change-only proof) ----------------------------------------------------------------
@@ -262,21 +253,19 @@ def verify_sweep(deck: str, allinst: list[dict]) -> dict:
         if ic_tokens(deck, name) != want:
             findings.append(dict(kind="initial_conditions_changed", got=ic_tokens(deck, name), expected=want))
         # RWL source: parse back with the declared slew and compare with the parent edge list (+declared release)
-        init, edges, inv = i["nodes"]["rwls"]
+        init, _, inv = i["nodes"]["rwls"]
         try:
             g_init, g_edges = L.pwl_to_edges(ss["vrs_"].split(None, 3)[3], inv, pt["slew_ns"])
         except (KeyError, ValueError) as ex:
             findings.append(dict(kind="rwl_source_unparsable", detail=str(ex)))
             g_init, g_edges = None, None
-        p_init, p_edges, _ = par["nodes"]["rwls"]
+        _, p_edges, _ = par["nodes"]["rwls"]
         exp_edges = list(p_edges)
         declared_release = pt["rwl_release_ns"]
         if declared_release is not None:
             exp_edges = [(declared_release if v == 0 else t, v) for t, v in exp_edges]
-        if g_edges is not None:
-            if g_init != init or len(g_edges) != len(exp_edges) or any(a[1] != b[1] or abs(a[0] - b[0]) > L.TIME_TOL_NS
-                                                                     for a, b in zip(sorted(g_edges), sorted(exp_edges))):
-                findings.append(dict(kind="rwl_edges_not_parent_plus_declared_release", got=g_edges, expected=exp_edges))
+        if g_edges is not None and not GR.edges_match(g_init, g_edges, init, exp_edges, sort=True):
+            findings.append(dict(kind="rwl_edges_not_parent_plus_declared_release", got=g_edges, expected=exp_edges))
         # the other control nodes' logical waveforms equal the parent's
         d = [x for x in L.diff_node_waveforms(par["nodes"], i["nodes"]) if x["node"] != "rwls"]
         if d:
@@ -288,17 +277,11 @@ def verify_sweep(deck: str, allinst: list[dict]) -> dict:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("trace", type=Path, help="golden RTL trace JSON (export_rtl_trace.py)")
-    ap.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
-    ap.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
-    ap.add_argument("--only", default=None, help="DEBUG: comma list of sweep point ids (plus no controls) -> small probe deck")
-    a = ap.parse_args(argv)
-    run_dir = a.results_dir / a.run_id
-    if run_dir.exists():
-        print(f"refusing to reuse existing run directory {run_dir}", file=sys.stderr)
+    opened = GR.open_gen_run(argv, description=__doc__.split("\n")[0], default_results_dir=RESULTS_DIR,
+                             only_help="DEBUG: comma list of sweep point ids (plus no controls) -> small probe deck")
+    if opened is None:
         return 2
-    golden = json.loads(a.trace.read_text())
+    a, run_dir, golden, c_sn_ff, prov = opened
     controls = GR.build_instances(golden)
     points = sweep_points()
     if a.only:
@@ -307,18 +290,10 @@ def main(argv=None) -> int:
         controls = [c for c in controls if c["variant"] in {"rtl_hold", "baseline_analog", "rwl_late_hold", "neg_missing_wb", "reference_write"}]
     sweep = build_sweep_instances(golden, controls, points)
     allinst = controls + sweep
-    c_sn_ff, prov = S.load_extracted_c_sn(S.EXTRACT_JSON, "sn")
     deck = build_deck(c_sn_ff * 1e-15, controls, sweep)
     req = build_request(allinst)
     check = verify_sweep(deck, allinst)
-    ctl_check = GR.verify_deck(deck, controls, golden)       # controls: deck vs trace / golden RTL (as #131)
-    for n, c in ctl_check.items():
-        check[n] = dict(check[n], deck_matches_trace=c["deck_matches_trace"], trace_matches_golden_rtl=c["trace_matches_golden_rtl"],
-                        experiment_diff=c.get("experiment_diff"))
-    run_dir.mkdir(parents=True)
-    (run_dir / "rtl_trace.json").write_text(json.dumps(golden, indent=1) + "\n")
-    (run_dir / "rwl_driver_sweep.spice").write_text(deck)
-    (run_dir / "request.json").write_text(json.dumps(req, indent=1) + "\n")
+    GR.merge_control_checks(check, deck, controls, golden, include_experiment_diff=True)
     wf = {}
     for p in sweep:
         if p["point"]["id"] in wf:
@@ -327,8 +302,7 @@ def main(argv=None) -> int:
                                     rwl_source_pwl_ns_level=[[t, lv] for t, lv in L.edges_to_pwl(*p["nodes"]["rwls"], p["point"]["slew_ns"])],
                                     t_src_release_start_ns=p["t_src_release_start_ns"], t_src_release_50_ns=p["t_src_release_50_ns"],
                                     t_src_release_end_ns=p["t_src_release_end_ns"], t_wwl_fall_start_ns=p["t_wwl_fall_ns"])
-    (run_dir / "waveforms.json").write_text(json.dumps(wf, indent=1) + "\n")
-    (run_dir / "consistency_check.json").write_text(json.dumps(check, indent=1) + "\n")
+    deck_hash, request_hash = GR.write_run_files(run_dir, golden=golden, deck=deck, req=req, check=check, waveforms=wf)
     man = dict(
         run_id=a.run_id, status=PROPOSED_RANGE_STATUS, issue=134,
         experimental_stimulus_model="RWL source: PWL with declared 0-100% ramp time (all RWL edges) + series resistor to the cell pin; NOT a designed physical driver",
@@ -336,7 +310,7 @@ def main(argv=None) -> int:
                                       release_delays_ns=RELEASE_DELAYS_NS, release_drivers_slew_ns_r_ohm=RELEASE_DRIVERS, ic_artifact_check=IC_CHECK,
                                       wwl_fall_start_ns=WWL_FALL_NS, ideal_slew_ns=IDEAL_SLEW_NS,
                                       note="ASSUMPTIONS; no committed driver design exists. Human review of bounds requested."),
-        deck_sha256=sha(run_dir / "rwl_driver_sweep.spice"), request_sha256=sha(run_dir / "request.json"),
+        deck_sha256=deck_hash, request_sha256=request_hash,
         control_variants=GR.VARIANTS, control_negatives=GR.NEGATIVE, patterns=[dict(kind=k, sn_v=v) for k, v in GR.PATTERNS],
         points=points, traj_offsets_ns=TRAJ_OFFSETS_NS, pin_offsets_ns=PIN_OFFSETS_NS,
         probe_definitions=dict(
@@ -362,11 +336,8 @@ def main(argv=None) -> int:
         assumptions=dict(cycle_ns=1.0, vdd_v=L.VDD_V, budget_cycles_provisional=34, c_rbl_f=S.C_RBL_F, c_wbl_f=GEN.C_WBL_F, c_sn_ff=c_sn_ff,
                          c_sn_provenance=c_sn_provenance_json(prov), loads_fixed="C_RBL, C_WBL, C_SN, 100 ohm switches, other rows' RWL (ideal VDD) are identical to #131; the "
                          "driver model adds only the RWL source ramp time and a series resistor on the selected row"),
-        pins=GR.pins(golden))
-    man["pins"]["source_sha256"]["sim/refresh-replay/gen_rwl_driver_sweep.py"] = sha(HERE / "gen_rwl_driver_sweep.py")
-    man["pins"]["source_sha256"]["sim/refresh-replay/analyze_rwl_driver_sweep.py"] = sha(HERE / "analyze_rwl_driver_sweep.py") if (HERE / "analyze_rwl_driver_sweep.py").exists() else None
-    man["pins"]["source_sha256"]["sim/refresh-replay/replay_lib.py"] = sha(HERE / "replay_lib.py")
-    (run_dir / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
+        pins=GR.pins(golden, extra_files=("sim/refresh-replay/gen_rwl_driver_sweep.py", "sim/refresh-replay/analyze_rwl_driver_sweep.py")))
+    write_summary_json(run_dir / "manifest.json", man)
     bad = [n for n, c in check.items() if not c["declared_changes_only"] or not c.get("deck_matches_trace", True)]
     print(f"wrote {run_dir} ({len(allinst)} instances: {len(controls)} control, {len(sweep)} sweep); mismatches: {bad or 'none'}")
     return 1 if bad else 0
