@@ -2,6 +2,7 @@
 """Tests for gen_bitcell_transient.py / reduce_bitcell_transient.py (issue #182).
 Run: python3 -I sim/bitcell-transient/test_gen_bitcell_transient.py"""
 import csv
+import gzip
 import json
 import os
 import subprocess
@@ -84,6 +85,98 @@ class Generator(unittest.TestCase):
         end = [m for m in req["measurements"] if m["name"] == "v_sn_hold_end_v"][0]["spice"]
         self.assertLess(float(end.split("AT=")[1]), stop)
 
+    def test_read_sample_instants_track_tedge(self):
+        # issue #510: the 5*TEDGE read-phase settle is one definition.
+        p = {"TRWL_ON": 30e-9, "TRWL_OFF": 50e-9, "TEDGE": 1e-9}
+        self.assertEqual(R.read_sample_instants(p), (25e-9, 45e-9))
+
+    def test_deck_cards_and_driver_share_the_read_sample_instants(self):
+        t_pre, t_rend = R.read_sample_instants(G.params())
+        hold = {m["name"]: m["spice"] for m in G.hold_measurements(1, 1e-3)}
+        self.assertTrue(hold["v_sn_after_write_settled_v"].endswith(f"AT={G.g(t_pre)}"))
+        self.assertTrue(hold["v_sn_read_gate_v"].endswith(f"AT={G.g(t_rend)}"))
+        read = {m["name"]: m["spice"] for m in G.read_measurements()}
+        self.assertTrue(read["i_rbl_deselect_raw_a"].endswith(f"AT={G.g(t_pre)}"))
+        self.assertTrue(read["i_read_raw_a"].endswith(f"AT={G.g(t_rend)}"))
+
+
+class CsvRow(unittest.TestCase):
+    """Issue #510: the 31-column results row is built once (R.build_csv_row)
+    for the local driver and the batch reducer."""
+
+    PROV = {
+        "timestamp_utc": "2026-01-01T00:00:00+00:00",
+        "repo_git_sha": "0" * 40,
+        "pdk_open_pdks_commit": G.PIN,
+        "ngspice_version": "ngspice-42",
+        "corner": "tt",
+        "temp_c": 27,
+        "stored_value": 1,
+        "c_sn_ff": 0.396396,
+        "c_sn_source": "extracted",
+        "vdd_v": 1.8,
+        "vrbl_bias_v": 0.9,
+    }
+    M = {
+        "v_sn_end_wl_pulse_v": 1.5,
+        "v_sn_after_write_settled_v": 1.4,
+        "v_sn_read_gate_v": 1.3,
+        "v_sn_hold_start_v": 1.2,
+        "v_sn_hold_end_v": 1.1,
+        "dvdt_hold_start_v_per_s": -2e-3,
+        "i_read_a": 2e-6,
+        "i_rbl_deselect_a": 1e-9,
+        "t_ret_tran_s": 3.5e-5,
+    }
+
+    def _row(self, prov=None, m=None, **kw):
+        args = dict(tmax=5e-9, tstop=1e-3, hold_window=1e-3, delta_v=0.9, ratio=2.5, notes="n")
+        args.update(kw)
+        return R.build_csv_row({**self.PROV, **(prov or {})}, G.params(), {**self.M, **(m or {})}, **args)
+
+    def test_key_order_is_csv_fields(self):
+        self.assertEqual(len(R.CSV_FIELDS), 31)
+        self.assertEqual(list(self._row()), R.CSV_FIELDS)
+
+    def test_stored_one_formats_every_field(self):
+        row = self._row()
+        p = G.params()
+        self.assertEqual(row["c_sn_ff"], "0.396396")
+        self.assertEqual(row["t_edge_ns"], round(p["TEDGE"] * 1e9, 6))
+        self.assertEqual(row["t_wl_pulse_ns"], round((p["TWL_OFF"] - p["TWL_ON"]) * 1e9, 6))
+        self.assertEqual(row["t_rwl_pulse_ns"], round((p["TRWL_OFF"] - p["TRWL_ON"]) * 1e9, 6))
+        self.assertEqual(row["v_sn_read_disturb_v"], f"{1.2 - 1.4:.6f}")
+        self.assertEqual(row["i_read_a"], "2.000000e-06")
+        self.assertEqual(row["i_read_ratio_1_over_0"], "2.500000e+00")
+        self.assertEqual(row["t_ret_tran_s"], "3.500000e-05")
+        self.assertEqual(row["t_ret_linear_extrap_s"], f"{0.9 / 2e-3:.6e}")
+        self.assertEqual(row["delta_v_sense_margin_v_ASSUMPTION"], 0.9)
+        self.assertEqual(row["tmax_s"], "5.000000e-09")
+        self.assertEqual(row["notes"], "n")
+
+    def test_stored_zero_blanks_the_retention_columns_only(self):
+        # a stored '0' has no charge to decay: both t_ret_* blank, all
+        # sampled levels still recorded
+        row = self._row(prov={"stored_value": 0})
+        self.assertEqual(row["stored_value"], 0)
+        self.assertEqual(row["t_ret_tran_s"], "")
+        self.assertEqual(row["t_ret_linear_extrap_s"], "")
+        self.assertEqual(row["v_sn_hold_start_v"], "1.200000")
+        self.assertEqual(row["dvdt_hold_start_v_per_s"], "-2.000000e-03")
+
+    def test_unresolved_crossing_blanks_only_t_ret_tran(self):
+        row = self._row(m={"t_ret_tran_s": None})
+        self.assertEqual(row["t_ret_tran_s"], "")
+        self.assertNotEqual(row["t_ret_linear_extrap_s"], "")
+
+    def test_flat_dvdt_blanks_the_extrapolation(self):
+        row = self._row(m={"dvdt_hold_start_v_per_s": -1e-4})
+        self.assertEqual(row["t_ret_linear_extrap_s"], "")
+        self.assertEqual(row["t_ret_tran_s"], "3.500000e-05")
+
+    def test_none_ratio_is_blank(self):
+        self.assertEqual(self._row(ratio=None)["i_read_ratio_1_over_0"], "")
+
 
 class DeltaVSingleSource(unittest.TestCase):
     def test_default_delta_v_is_the_canonical_constant(self):
@@ -107,6 +200,42 @@ class Reducer(unittest.TestCase):
         ladder = {mv / 1000: 1e-3 for mv in G.LADDER_MV}
         self.assertIsNone(RED.ladder_crossing(0.9, ladder))
         self.assertIsNone(RED.ladder_crossing(0.1, {0.05: None, 0.075: None, 0.1: None, 0.125: None}))
+
+    @staticmethod
+    def _hold_ms(vhs: float, crossed: dict[float, float]) -> dict:
+        m = {G.ladder_name(mv): crossed.get(mv / 1000) for mv in G.LADDER_MV}
+        m["v_sn_hold_start_v"] = vhs
+        return m
+
+    def test_resolve_ladder_t_ret_crosses_at_hold_start_minus_delta_v(self):
+        # issue #510: the ladder/threshold/floor unpacker shared with pex_bench.
+        f = lambda v: 3e-3 - 2e-3 * v + 1e-3 * v * v - 5e-4 * v ** 3
+        res = RED.resolve_ladder_t_ret(self._hold_ms(1.2, {mv / 1000: f(mv / 1000) for mv in G.LADDER_MV}), 0.9)
+        self.assertEqual(res["threshold_v"], 1.2 - 0.9)
+        self.assertTrue(res["threshold_reachable"])
+        self.assertAlmostEqual(res["t_ret_tran_s"], f(0.3), places=12)
+        self.assertEqual(sorted(res["ladder"]), [mv / 1000 for mv in G.LADDER_MV])
+
+    def test_resolve_ladder_t_ret_floor_is_unreachable_even_if_rungs_crossed(self):
+        res = RED.resolve_ladder_t_ret(self._hold_ms(0.94, {mv / 1000: 1e-3 for mv in G.LADDER_MV}))
+        self.assertFalse(res["threshold_reachable"])
+        self.assertIsNone(res["t_ret_tran_s"])
+
+    def test_resolve_ladder_t_ret_reachable_but_uncrossed_is_none(self):
+        res = RED.resolve_ladder_t_ret(self._hold_ms(1.2, {}))
+        self.assertTrue(res["threshold_reachable"])
+        self.assertIsNone(res["t_ret_tran_s"])
+
+    def test_load_report_reads_gzipped_reports(self):
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "klt_report_request_hold_d1_tt_t27.json.gz"
+            with gzip.open(p, "wt") as fh:
+                json.dump({"status": "pass"}, fh)
+            self.assertEqual(RED.load_report(p), {"status": "pass"})
+            with gzip.open(p, "wt") as fh:
+                json.dump({"status": "fail", "failed": 1}, fh)
+            with self.assertRaises(RED.ReduceError):
+                RED.load_report(p)
 
 
 class ReducerStampGate(unittest.TestCase):

@@ -58,7 +58,7 @@ import run_bitcell_transient as R  # noqa: E402
 #: same name -- extract.md "SPICE model binding").
 NFET_MODEL = "sky130_fd_pr__nfet_01v8"
 
-from reduce_bitcell_transient import ladder_crossing  # noqa: E402
+from reduce_bitcell_transient import resolve_ladder_t_ret  # noqa: E402
 
 #: Ratified worst-case single-cell retention benchmark,
 #: spec/retention-refresh-budget.md §5 (the §7 5.03 us refresh interval is
@@ -248,8 +248,8 @@ def hold_measurements_for(cell: dict, window: float) -> list[dict]:
 def reduce_t_ret(m: dict, window_s: float) -> dict:
     """Reduce one corner's hold measurements (the names
     `hold_measurements_for` emits) into the `t_ret_tran_s` row of the
-    `klt pex` measurement document, reusing the bitcell-transient study's
-    crossing reduction verbatim (`reduce_bitcell_transient.ladder_crossing`):
+    `klt pex` measurement document, through the bitcell-transient study's
+    single ladder reduction (`reduce_bitcell_transient.resolve_ladder_t_ret`):
     the threshold is THIS leg's own `v_sn_hold_start_v` minus the 0.9 V
     sense margin, and the crossing is the cubic interpolation over the 4
     nearest crossed ladder rungs. The ladder `WHEN ... TD` values are
@@ -262,23 +262,20 @@ def reduce_t_ret(m: dict, window_s: float) -> dict:
     crossing), `message` (cause + observation window, unresolved rows
     only) and the audit fields."""
     vhs = m["v_sn_hold_start_v"]
-    thr = vhs - DELTA_V_V
-    ladder = {mv / 1000: m.get(G.ladder_name(mv)) for mv in G.LADDER_MV}
-    if thr <= R.THRESHOLD_FLOOR_V:
-        t_ret = None
+    res = resolve_ladder_t_ret(m, DELTA_V_V)
+    thr, ladder, t_ret = res["threshold_v"], res["ladder"], res["t_ret_tran_s"]
+    if not res["threshold_reachable"]:
         cause = (
             f"threshold {thr:.6f} V at or below the {R.THRESHOLD_FLOOR_V} V floor: "
             "written level below delta_v (write-margin failure, not a retention "
             "result)"
         )
-    else:
-        t_ret = ladder_crossing(thr, ladder)
-        if t_ret is None:
-            cause = (
-                f"threshold {thr:.6f} V outside the crossed .meas ladder "
-                f"({G.LADDER_MV[0]}-{G.LADDER_MV[-1]} mV) within the "
-                f"{window_s:.6e} s observation window"
-            )
+    elif t_ret is None:
+        cause = (
+            f"threshold {thr:.6f} V outside the crossed .meas ladder "
+            f"({G.LADDER_MV[0]}-{G.LADDER_MV[-1]} mV) within the "
+            f"{window_s:.6e} s observation window"
+        )
     return {
         "v_sn_hold_start_v": vhs,
         "threshold_v": thr,
