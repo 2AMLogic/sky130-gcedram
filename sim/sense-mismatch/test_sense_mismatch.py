@@ -412,6 +412,112 @@ class CentredReference(unittest.TestCase):
         self.assertEqual(sum(1 for i in insts if i["kind"] == "cell1" and i["sn"] == lv["window_edge"]),
                          M.CENTRED_N_COMMITTED_REPLICAS)
 
+    @staticmethod
+    def _synthetic_centred_report(process: str, temp_c: int, n_samples: int, sigma_mv: float, seed: int) -> dict:
+        """A klt-shaped Monte Carlo report of the centred deck in which every stored-'0' latch
+        decides from a Gaussian input-referred offset of ``sigma_mv`` and every stored-'1'
+        column delivers a fixed differential (so the stored-'1' side is not in the fit)."""
+        rng = random.Random(seed)
+        vref = M.centred_reference()["reference_v"]
+        corners = []
+        for s in range(n_samples):
+            meas = []
+            for i in M.centred_instances():
+                n = i["name"]
+                if i["kind"] == "cell0":
+                    d_mv = (M.G.VRBL_V - vref - i["roff"]) * 1e3 - rng.gauss(0.0, sigma_mv)
+                else:
+                    d_mv = -300.0 if temp_c != -40 or process != "fs_mm" else 40.0
+                dec = "0" if d_mv > 0 else "1"
+                dend = 1.8 if dec == "0" else -1.8
+                meas += [{"name": f"din_{n}", "value": d_mv * 1e-3}, {"name": f"dend_{n}", "value": dend},
+                         {"name": f"tdec_{n}", "value": 8e-10 if abs(d_mv) > 20 else None}]
+                if i["kind"] == "cell1":
+                    meas.append({"name": f"vsn_{n}", "value": i["sn"] - 0.14})
+            corners.append({"corner_id": f"{process}/novdd/{temp_c}C/mc{s}", "process": process,
+                            "temperature_c": temp_c, "status": "pass", "measurements": meas,
+                            "monte_carlo": {"sample_index": s, "seed": 1000 + s}})
+        return {"status": "pass", "corner_count": n_samples, "errored": 0, "corners": corners,
+                "environment": {"monte_carlo": {"n": n_samples, "seed": 7}}}
+
+    def test_centred_reduction_fits_the_latch_offset_from_the_stored0_sweep_only(self):
+        rep = self._synthetic_centred_report("ss_mm", -40, 48, sigma_mv=20.0, seed=484)
+        rows = A.centred_rows(rep)
+        self.assertEqual(len(rows), 48 * len(M.centred_instances()))
+        c0 = [r for r in rows if r["kind"] == "cell0"]
+        self.assertEqual((min(r["nominal_d_mv"] for r in c0), max(r["nominal_d_mv"] for r in c0)),
+                         (round((M.G.VRBL_V - M.centred_reference()["reference_v"] - 0.135) * 1e3, 6),
+                          round((M.G.VRBL_V - M.centred_reference()["reference_v"]) * 1e3, 6)))
+        self.assertTrue(all(r["expected"] == "0" for r in c0))
+        self.assertTrue(all(r["expected"] == "1" and r["nominal_d_mv"] == "" for r in rows if r["kind"] == "cell1"))
+        res = A.summarize_centred_corner(rows)
+        fit = res["latch_offset"]["probit_fit_nominal_d"]
+        self.assertEqual(fit["fit"], "ok")
+        self.assertTrue(fit["sigma_ci95_mv"][0] < 20.0 < fit["sigma_ci95_mv"][1], fit)
+        self.assertEqual(res["latch_offset"]["n_decisions"], 48 * 84)        # stored-'1' rows never enter the fit
+        self.assertGreater(res["latch_offset"]["replica_disagreements"], 0)
+        self.assertEqual([e["ref_offset_mv"] for e in res["per_offset"]],
+                         [0] + M.CENTRED_PROBE_OFFSETS_MV)
+        self.assertEqual(res["per_offset"][0]["trials"], 48 * M.CENTRED_N_COMMITTED_REPLICAS)
+        self.assertEqual(res["committed_reference"]["stored0"]["trials"], 48 * M.CENTRED_N_COMMITTED_REPLICAS)
+        self.assertEqual(res["committed_reference"]["stored0"]["p_correct"], 1.0)
+        self.assertEqual(sorted(res["committed_reference"]["stored1"]), sorted(M.centred_stored1_levels()))
+        self.assertEqual(res["committed_reference"]["stored1"]["window_edge"]["sn_level_v"],
+                         M.centred_stored1_levels()["window_edge"])
+        self.assertEqual(res["committed_reference"]["stored1"]["window_edge"]["p_correct"], 1.0)
+
+    def test_centred_reduction_reports_the_outside_window_corner(self):
+        rep = self._synthetic_centred_report("fs_mm", -40, 4, sigma_mv=20.0, seed=1)
+        rows = A.centred_rows(rep)
+        res = A.summarize_centred_corner(rows)
+        for age in ("fresh", "refresh_bound"):
+            w = res["window_2a_at_reference"][age]
+            self.assertFalse(w["passes_2a"])
+            self.assertFalse(w["reference_inside_window"])
+            self.assertLess(w["stored1_margin_v"], 0)                     # stored '1' above the reference
+            self.assertGreater(w["stored0_margin_v"], 0)
+        s = res["committed_reference"]["stored1"]["window_edge"]
+        self.assertEqual(s["wrong_sign_fraction"], 1.0)                   # din > 0 for a stored '1'
+        self.assertEqual(s["p_correct"], 0.0)
+        outside = A.centred_worst_case([res])["corners_with_reference_outside_2a_window"]
+        self.assertEqual([(o["corner"], o["temp_c"], o["age"]) for o in outside],
+                         [("fs_mm", -40, "fresh"), ("fs_mm", -40, "refresh_bound")])
+        self.assertTrue(all(o["stored1_margin_v"] < 0 for o in outside))
+        rep = self._synthetic_centred_report("ss_mm", -40, 4, sigma_mv=20.0, seed=1)
+        res = A.summarize_centred_corner(A.centred_rows(rep))
+        for age in ("fresh", "refresh_bound"):
+            self.assertTrue(res["window_2a_at_reference"][age]["reference_inside_window"])
+        # the window-edge group: the committed (rounded) level minus its stored-'1' sense level
+        w = res["window_2a_at_reference"]["refresh_bound"]
+        self.assertAlmostEqual(w["half_window_v"], 0.825097 - 0.7514844, places=9)
+        self.assertAlmostEqual(w["stored0_margin_v"], 0.8989613 - 0.825097, places=9)
+        self.assertLess(w["half_window_v"], w["stored0_margin_v"])
+
+    def test_centred_main_writes_new_files_only_and_needs_monte_carlo(self):
+        rep = self._synthetic_centred_report("tt_mm", 27, 4, sigma_mv=20.0, seed=3)
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "klt_report_centred_X.json"
+            p.write_text(json.dumps(rep))
+            self.assertEqual(A.main([str(p)]), 0)
+            d = json.loads((Path(td) / "centred_summary_X.json").read_text())
+            self.assertEqual(d["study"], "centred")
+            self.assertEqual(d["reference"], dict(M.centred_reference(),
+                                                  stored1_pre_read_levels_v=M.centred_stored1_levels()))
+            self.assertFalse(d["claims"]["row_2e_graded"])
+            self.assertFalse(d["claims"]["reference_validated"])
+            self.assertFalse(d["claims"]["offset_yield_validated"])
+            self.assertEqual([(c["corner"], c["temp_c"]) for c in d["corners"]], [("tt_mm", 27)])
+            self.assertEqual(d["worst_case"]["sigma"]["corner"], "tt_mm")
+            self.assertEqual(d["worst_case"]["sigma"]["temp_c"], 27)
+            self.assertEqual(d["worst_case"]["corners_with_reference_outside_2a_window"], [])  # corner not in this report
+            rows = list(csv.DictReader((Path(td) / "centred_points_X.csv").open()))
+            self.assertEqual(len(rows), 4 * len(M.centred_instances()))
+            self.assertEqual(A.main([str(p)]), 2)                           # refuses to overwrite
+            bad = dict(rep, corners=[dict(c, monte_carlo=None) for c in rep["corners"]])
+            (Path(td) / "klt_report_centred_Y.json").write_text(json.dumps(bad))
+            self.assertEqual(A.main([str(Path(td) / "klt_report_centred_Y.json")]), 1)
+            self.assertFalse((Path(td) / "centred_summary_Y.json").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

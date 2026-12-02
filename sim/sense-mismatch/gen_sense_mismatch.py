@@ -362,7 +362,7 @@ def _s7(x: float) -> str:
     return f"{x:.7f}"
 
 
-def _column_groups() -> list[dict]:
+def column_groups() -> list[dict]:
     d = json.loads(LOADED_COLUMN_SUMMARY.read_text())
     return [g for g in d["groups"] if g["scope"] == "column_all_rows"]
 
@@ -374,7 +374,7 @@ def centred_reference() -> dict:
     [max V(rbl|stored '1'), min V(rbl|stored '0')] at ``t_sense`` over the groups that
     pass row 2a (separation >= ``ROW2A_MIN_SEPARATION_V``); the 2a-failing groups
     (fs/-40 C) are excluded, and their exclusion is reported. ASSUMPTION, not validated."""
-    gs = _column_groups()
+    gs = column_groups()
     passing = [g for g in gs if g["worst_case_separation_v"] >= ROW2A_MIN_SEPARATION_V]
     excluded = [g for g in gs if g["worst_case_separation_v"] < ROW2A_MIN_SEPARATION_V]
 
@@ -411,7 +411,7 @@ def centred_stored1_groups() -> dict[str, dict]:
     2a-failing group with the smallest separation (its stored-'1' sense level lies
     above the committed reference)."""
     r = centred_reference()
-    gs = _column_groups()
+    gs = column_groups()
     edge = next(g for g in gs if _group_key(g) == r["lower_edge_group"])
     failing = [g for g in gs if _group_key(g) in [e[:3] for e in r["excluded_groups"]]]
     return {"window_edge": edge, "excluded_worst": min(failing, key=lambda g: g["worst_case_separation_v"])}
