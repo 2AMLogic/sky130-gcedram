@@ -1782,8 +1782,8 @@
   "waveforms": false
  },
  "batch": {
-  "max_units_per_job": 480,
-  "max_concurrent_jobs": 4,
+  "max_units_per_job": 160,
+  "max_concurrent_jobs": 12,
   "capacity_wait_s": 600
  }
 }

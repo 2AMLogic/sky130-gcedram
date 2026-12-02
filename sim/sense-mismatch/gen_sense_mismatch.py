@@ -114,7 +114,10 @@ CENTRED_CORNERS = [(p + "_mm", t) for p in CENTRED_PROCESSES for t in CENTRED_TE
 CENTRED_MC_N = 128                          # samples per corner (1920 units; row2e's 64 was insufficient)
 CENTRED_MC_SEED = 20261202_484              # base seed; klt derives per-sample seeds (SHA-256), as above
 # Fleet whole-job ceiling is 3600 s: split into shard jobs and keep the wait for capacity.
-CENTRED_BATCH = {"max_units_per_job": 480, "max_concurrent_jobs": 4, "capacity_wait_s": 600}
+# 160 units per job is about 8 min at the measured ~25 s/unit on 8 cores: the first attempt
+# (480-unit shards, 23-28 min) had two of four shards reclaimed by Spot and the fleet's
+# reconcile did not relaunch them within the client's 30 min grace.
+CENTRED_BATCH = {"max_units_per_job": 160, "max_concurrent_jobs": 12, "capacity_wait_s": 600}
 # Stored-'0' reference probe offsets (mV, ADDED to the committed reference; not committed levels).
 # The stored-'0' rbl level sits about 74 mV above the reference, so these move the latch's input
 # differential from about +54 mV to about -61 mV, through the decision transition (+/-3 sigma).
