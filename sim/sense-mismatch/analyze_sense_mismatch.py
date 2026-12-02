@@ -469,12 +469,13 @@ def summarize_centred_corner(rows: list[dict]) -> dict:
     for off in [0.0] + [o * 1e-3 for o in M.CENTRED_PROBE_OFFSETS_MV]:
         rr = [r for r in c0 if r["ref_offset_v"] == off]
         k0 = sum(1 for r in rr if r["decided"] == "0")
+        k1 = sum(1 for r in rr if r["decided"] == "1")
         per_off.append(dict(ref_offset_mv=round(off * 1000), nominal_d_mv=rr[0]["nominal_d_mv"],
-                            decided_0=k0, decided_1=sum(1 for r in rr if r["decided"] == "1"),
+                            decided_0=k0, decided_1=k1,
                             no_definite_polarity=sum(1 for r in rr if r["decided"] not in ("0", "1")),
                             **_dec_stats(rr)))
-        if k0:
-            groups_nom.append((rr[0]["nominal_d_mv"], k0, k0 + sum(1 for r in rr if r["decided"] == "1")))
+        if k0 + k1:
+            groups_nom.append((rr[0]["nominal_d_mv"], k0, k0 + k1))
     res["per_offset"] = per_off
     defin = [r for r in c0 if r["decided"] in ("0", "1")]
     fit_nom = probit_fit([r["nominal_d_mv"] for r in defin], [1 if r["decided"] == "0" else 0 for r in defin])
@@ -482,12 +483,11 @@ def summarize_centred_corner(rows: list[dict]) -> dict:
     fit_din = probit_fit([round(r["din_v"] * 1e3, 1) for r in dd], [1 if r["decided"] == "0" else 0 for r in dd])
     if fit_nom.get("fit") == "ok":
         fit_nom["goodness_of_fit"] = gof(groups_nom, fit_nom["mu_mv"], fit_nom["sigma_mv"])
-    disagree = 0
-    for s in {r["sample_index"] for r in c0}:
-        for off in {r["ref_offset_v"] for r in c0}:
-            decs = {r["decided"] for r in c0 if r["ref_offset_v"] == off and r["sample_index"] == s
-                    and r["decided"] in ("0", "1")}
-            disagree += len(decs) > 1
+    by_pair: dict = {}
+    for r in c0:
+        if r["decided"] in ("0", "1"):
+            by_pair.setdefault((r["sample_index"], r["ref_offset_v"]), set()).add(r["decided"])
+    disagree = sum(len(decs) > 1 for decs in by_pair.values())
     res["latch_offset"] = dict(
         basis=("stored-'0' instances only (committed reference + probe offsets): the read device is off, so "
                "the delivered differential is the reference position plus the latch's own offset; the "
@@ -582,7 +582,6 @@ def centred_provenance(rep: dict) -> dict:
 
 
 def centred_summary(rep: dict, summ: list[dict], run_id: str) -> dict:
-    env = rep.get("environment", {})
     return dict(
         run_id=run_id, study="centred", status=PROPOSED_RANGE_STATUS,
         scope=("end-to-end 4-row column + latch at ONE committed centred reference over the Q6 15-point grid "

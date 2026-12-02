@@ -467,6 +467,21 @@ class CentredReference(unittest.TestCase):
                          M.centred_stored1_levels()["window_edge"])
         self.assertEqual(res["committed_reference"]["stored1"]["window_edge"]["p_correct"], 1.0)
 
+    def test_goodness_of_fit_keeps_offsets_with_no_stored0_decisions(self):
+        rep = self._synthetic_centred_report("ss_mm", -40, 16, sigma_mv=20.0, seed=484)
+        rows = A.centred_rows(rep)
+        base = A.summarize_centred_corner(rows)["latch_offset"]["probit_fit_nominal_d"]["goodness_of_fit"]
+        top = max(M.CENTRED_PROBE_OFFSETS_MV) * 1e-3
+        flipped = [dict(r, decided="1") if (r["kind"] == "cell0" and r["ref_offset_v"] == top) else r
+                   for r in rows]
+        res = A.summarize_centred_corner(flipped)
+        po = next(e for e in res["per_offset"] if e["ref_offset_mv"] == round(top * 1000))
+        self.assertEqual((po["decided_0"], po["decided_1"] > 0), (0, True))
+        gof = res["latch_offset"]["probit_fit_nominal_d"]["goodness_of_fit"]
+        n_off = 1 + len(M.CENTRED_PROBE_OFFSETS_MV)
+        self.assertEqual((gof["points_used"], gof["dof"]), (n_off, n_off - 2), gof)
+        self.assertLessEqual(base["points_used"], n_off)
+
     def test_centred_reduction_reports_the_outside_window_corner(self):
         rep = self._synthetic_centred_report("fs_mm", -40, 4, sigma_mv=20.0, seed=1)
         rows = A.centred_rows(rep)
@@ -573,6 +588,8 @@ class CentredReference(unittest.TestCase):
                 self.assertLess(f["sigma_ci95_mv"][0], f["sigma_mv"])           # sigma with its interval, per corner
                 self.assertGreater(f["sigma_ci95_mv"][1], f["sigma_mv"])
                 self.assertEqual(c["latch_offset"]["n_decisions"], n_fit)
+                g = f["goodness_of_fit"]
+                self.assertEqual((g["points_used"], g["dof"]), (13, 11), (c["corner"], c["temp_c"], g))
                 self.assertGreater(c["latch_offset"]["replica_disagreements"], 0)  # mismatch really acts
                 self.assertEqual(c["committed_reference"]["stored0"]["trials"], M.CENTRED_MC_N * M.CENTRED_N_COMMITTED_REPLICAS)
                 for st in c["committed_reference"]["stored1"].values():

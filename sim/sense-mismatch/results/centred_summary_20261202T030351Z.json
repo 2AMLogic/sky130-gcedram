@@ -1666,9 +1666,9 @@
      ],
      "loglik": -3843.046671,
      "goodness_of_fit": {
-      "pearson_chi2": 8.3144,
-      "points_used": 12,
-      "dof": 10
+      "pearson_chi2": 9.6007,
+      "points_used": 13,
+      "dof": 11
      }
     },
     "probit_fit_din": {
@@ -4558,9 +4558,9 @@
      ],
      "loglik": -3670.759889,
      "goodness_of_fit": {
-      "pearson_chi2": 6.129,
-      "points_used": 12,
-      "dof": 10
+      "pearson_chi2": 6.6872,
+      "points_used": 13,
+      "dof": 11
      }
     },
     "probit_fit_din": {
@@ -7450,9 +7450,9 @@
      ],
      "loglik": -3407.905306,
      "goodness_of_fit": {
-      "pearson_chi2": 5.2112,
-      "points_used": 12,
-      "dof": 10
+      "pearson_chi2": 5.3049,
+      "points_used": 13,
+      "dof": 11
      }
     },
     "probit_fit_din": {
