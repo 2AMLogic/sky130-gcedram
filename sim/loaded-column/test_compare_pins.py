@@ -113,6 +113,11 @@ def equiv_pair(mutate=None):
         yield str(rep_p), str(csv_p)
 
 
+class NumTest(unittest.TestCase):
+    def test_accepts_v_keyword(self):
+        self.assertEqual(C.num(v="1.25"), 1.25)
+
+
 class EquivExactMatch(unittest.TestCase):
     def test_zero_deviation_prints_a_real_worst_and_passes(self):
         with equiv_pair() as (rep, csvp):

@@ -53,7 +53,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 from _evidence_common import load_json  # noqa: E402  (stdlib-only module)
-from analyze_loaded_column import KEY, MEASURED_FIELDS as FIELDS, f as num  # noqa: E402
+from analyze_loaded_column import KEY, MEASURED_FIELDS as FIELDS, f as _parse_number  # noqa: E402
 
 RESULTS_CSV = HERE / "results" / "loaded_column_results.csv"
 RESULTS_DIR = HERE / "results"
@@ -100,6 +100,10 @@ def index(rows: list[dict], run_id: str) -> dict[tuple, dict]:
             continue
         out[tuple(r[k] for k in KEY)] = r
     return out
+
+
+def num(v):
+    return _parse_number(v)
 
 
 def compare(base: dict[tuple, dict], head: dict[tuple, dict]) -> tuple[list[dict], dict]:
