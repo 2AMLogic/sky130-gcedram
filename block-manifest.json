@@ -64,11 +64,11 @@
     ],
     "9.analog": {
       "file": "attest/item9.envelope.json",
-      "content_hash": "sha256:955a6cd67a94031735b7b7c188d7db7af5f006502570dbbfa8710c3144d4bc22"
+      "content_hash": "sha256:61c3f1efe1e2a1b32e8daa58a97d4268317a8b471ab44a195238985ef97e47fa"
     },
     "10.analog": {
       "file": "attest/item10.envelope.json",
-      "content_hash": "sha256:6c596d04b4a466dc13011f241e85b150731ddad3545dec8d925b8f5ffd6e2a4a"
+      "content_hash": "sha256:59680c3171a4698474593b824e53a78f7125650567db02e921456added15219e"
     },
     "9.digital": {
       "file": "attest/item9.digital.envelope.json",
@@ -76,7 +76,7 @@
     },
     "10.digital": {
       "file": "attest/item10.envelope.json",
-      "content_hash": "sha256:6c596d04b4a466dc13011f241e85b150731ddad3545dec8d925b8f5ffd6e2a4a"
+      "content_hash": "sha256:59680c3171a4698474593b824e53a78f7125650567db02e921456added15219e"
     }
   },
   "spec_rows": {

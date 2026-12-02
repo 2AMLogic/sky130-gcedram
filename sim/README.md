@@ -315,6 +315,27 @@ python3 -I sim/sense-mismatch/gen_sense_mismatch.py
 python3 -I sim/sense-mismatch/test_sense_mismatch.py
 ```
 
+## `sense-opstart/` -- operating-point-start re-run of the end-to-end sense decks (issue #501)
+
+The end-to-end decks of [`sense-stage/`](sense-stage/README.md) (#60) and
+[`sense-mismatch/`](sense-mismatch/README.md) (#81) start with `uic`, which
+cancels the select-edge disturbance of the storage node, so their
+"stored '1' level" is the level during the read rather than the pre-read
+level a written cell has. This bench re-emits those five decks (the #60
+default, its three current `C_RBL` variants and the #81 Monte Carlo cell
+deck) byte-identical modulo comment lines, drops `uic` so the `.ic` levels
+are held during the operating point and released (as `loaded-column/`
+does), adds `vsn_*` storage-node measurements, and restates both
+stored-level findings on the pre-read axis, each quoted next to the
+committed `uic` run it replaces. Existing evidence is untouched and no
+`spec/` file changes. See [`sense-opstart/README.md`](sense-opstart/README.md);
+results in [`sense-opstart/results/`](sense-opstart/results/).
+
+```bash
+python3 -I sim/sense-opstart/gen_sense_opstart.py
+python3 -I sim/sense-opstart/test_sense_opstart.py
+```
+
 ## `column-periphery/` -- designed precharge/write-path slice versus ideal sources (issue #114)
 
 Epic #24 items 2, 3 and 6. Earlier sense-path studies drove the column

@@ -256,6 +256,8 @@ with the ratified ASSUMED value); first-pass latch; 0.05 V level grid; one
 corner (the cell variant was run only at fs/27 C). Reconsidering `delta_V`
 or the operating range needs a decision record.
 
+> **Update (2026-12-02, issue #501): the cell deck's "stored '1' level" is the level DURING the read, not the pre-read level.** The deck starts its transient with `uic`, which cancels the select-edge disturbance of the storage node (the note in [`sim/sense-stage/README.md`](../sense-stage/README.md) says how). Re-run without `uic` with the same seeds as new dated evidence in [`sim/sense-opstart/`](../sense-opstart/README.md) (run `20261202T050617Z`): on the pre-read axis **no swept level up to 1.00 V resolves without error at either reference** (1.00 V: 159/160), so the usable droop against the 0.932 V written level is **none** (a written-level cell resolves in 71-98 % of decisions), and the latch reads 0.697 V at the labelled 0.85 V and 0.771 V at 0.95 V. The FINDING above is kept unchanged as the record on its own axis. The stage-only deck (`request.json`) has no storage nodes and is affected only through its latch tail nodes.
+
 ## klayout-tools friction filed
 
 * [#2975](https://github.com/2AMLogic/klayout-tools/issues/2975): Monte
