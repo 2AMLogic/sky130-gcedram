@@ -66,6 +66,7 @@ import compact_parasitics as CP  # noqa: E402
 import compare_array_c_sn as CA  # noqa: E402  (shared retention_s / rel / --check)
 import gen_write_disturb as WD  # noqa: E402  (extracted-array parser, as sim/refresh-energy)
 from _evidence_common import fmt_g6, sha256_prefixed, VDD_V  # noqa: E402
+from _evidence_common import check_new_outputs, load_json, report_run_id, write_summary_json  # noqa: E402
 from klt_request import build_request as klt_request  # noqa: E402
 
 OUT = HERE / "compact-device-c-sn"
@@ -417,17 +418,16 @@ def build_result(report_path: Path, report: dict) -> dict:
 
 
 def cmd_reduce(report_path: Path) -> int:
-    run_id = report_path.stem.split("klt_report_", 1)[1]
+    run_id = report_run_id(report_path)
     out = report_path.with_name(f"{RESULT_PREFIX}{run_id}.json")
-    if out.exists():
-        print(f"refusing to overwrite existing evidence file {out}", file=sys.stderr)
+    if not check_new_outputs(out):
         return 2
     try:
-        doc = build_result(report_path, json.loads(report_path.read_text()))
+        doc = build_result(report_path, load_json(report_path))
     except (AN.AnalysisError, DeviceCError, CP.CompactError, CA.ComparisonError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    out.write_text(json.dumps(doc, indent=1) + "\n")
+    write_summary_json(out, doc)
     for line in summary_lines(doc):
         print(line)
     print(f"wrote {out}")
@@ -446,7 +446,7 @@ def summary_lines(doc: dict) -> list[str]:
 def cmd_check(path: Path) -> int:
     committed = json.loads(path.read_text())
     report = REPO / committed["inputs"]["report"]
-    doc = build_result(report, json.loads(report.read_text()))
+    doc = build_result(report, load_json(report))
     return CA.check_doc(path, committed, doc, volatile_keys=())
 
 

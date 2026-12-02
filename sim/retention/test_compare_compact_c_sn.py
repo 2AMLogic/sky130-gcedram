@@ -6,11 +6,16 @@ Run: python3 -I sim/retention/test_compare_compact_c_sn.py
 """
 from __future__ import annotations
 
+import contextlib
 import copy
+import gzip
+import io
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
@@ -85,6 +90,21 @@ class Reduce(unittest.TestCase):
             self.assertEqual(L.cmd_reduce(rp), 2)
             self.assertEqual((Path(d) / "compact_leakage_points_X.csv").read_text(), "keep")
             self.assertFalse((Path(d) / "compact_leakage_summary_X.json").exists())
+
+    def test_reduce_reads_a_gzipped_report(self):
+        # issue #500: the `.stem` run-id parse left `.json` in the output names and the plain-text read could not decompress
+        res = REPO / "sim" / "leakage" / "compact-geometry" / "results"
+        report = next(res.glob("klt_report_*.json"))
+        run = report.stem.split("klt_report_", 1)[1]
+        with tempfile.TemporaryDirectory() as d:
+            gz = Path(d) / f"klt_report_{run}.json.gz"
+            gz.write_bytes(gzip.compress(report.read_bytes()))
+            with mock.patch.object(L.AN, "rel_path", str), contextlib.redirect_stdout(io.StringIO()):   # the temp report is outside the repo
+                self.assertEqual(L.cmd_reduce(gz), 0)
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()),
+                             sorted([gz.name, f"compact_leakage_points_{run}.csv", f"compact_leakage_summary_{run}.json"]))
+            self.assertEqual((Path(d) / f"compact_leakage_points_{run}.csv").read_bytes(),
+                             (res / f"compact_leakage_points_{run}.csv").read_bytes())
 
 
 class Committed(unittest.TestCase):

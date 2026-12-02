@@ -31,7 +31,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import sys
 from pathlib import Path
 
@@ -39,6 +38,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import load_clean_corners, load_json  # noqa: E402
+from _evidence_common import report_run_id, write_summary_json  # noqa: E402
 # The contract gate and its thresholds live in _periphery_contract, so the
 # isolation study (issue #117) gates on this very function and not on a copy of
 # it -- see that module's docstring and issue #283. T_PRE_MID_S / T_EN_MID_S stay
@@ -94,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="results/klt_report_<RUN_ID>.json")
     a = ap.parse_args(argv)
-    run_id = a.report.stem.removeprefix("klt_report_")
+    run_id = report_run_id(a.report)
     csv_path = a.report.with_name(f"periphery_points_{run_id}.csv")
     sum_path = a.report.with_name(f"periphery_summary_{run_id}.json")
     ensure_new_outputs(csv_path, sum_path)
@@ -114,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             for n, x in c["instances"].items():
                 w.writerow([proc, temp.rstrip("C"), n] + [x.get(h, "") for h in
                            ("settle_s", "vrel_v", "sn_v", "din_v", "dend_v", "tdec_s")])
-    sum_path.write_text(json.dumps(summ, indent=1) + "\n")
+    write_summary_json(sum_path, summ)
     print(f"wrote {csv_path.name}, {sum_path.name}; all_compliant={summ['aggregate']['all_compliant']}")
     return 0
 

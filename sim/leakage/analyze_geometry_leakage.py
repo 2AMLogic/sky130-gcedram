@@ -21,7 +21,6 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import json
 import math
 import sys
 from pathlib import Path
@@ -32,6 +31,7 @@ import gen_geometry_leakage as G  # noqa: E402
 
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import PDK_OPEN_PDKS_COMMIT, sha256_hex  # noqa: E402
+from _evidence_common import check_new_outputs, load_json, report_run_id, write_dict_csv, write_summary_json  # noqa: E402
 
 LEGACY_CSV = HERE / "results" / "leakage_results.csv"
 BIAS = {"vgs_v": 0.0, "vds_v": G.VDD_V, "vbs_v": 0.0}
@@ -223,13 +223,11 @@ def rel_path(p) -> str:
 def new_outputs(report_path: Path, prefix: str) -> tuple[Path, Path] | None:
     """(points CSV, summary JSON) a reducer writes next to ``report_path`` for its ``<RUN_ID>``, or
     ``None`` (first existing file named on stderr) -- evidence is append-only; the caller exits 2."""
-    run_id = report_path.stem.split("klt_report_", 1)[1]
+    run_id = report_run_id(report_path)
     outs = (report_path.with_name(f"{prefix}_points_{run_id}.csv"),
             report_path.with_name(f"{prefix}_summary_{run_id}.json"))
-    for p in outs:
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return None
+    if not check_new_outputs(*outs):
+        return None
     return outs
 
 
@@ -246,11 +244,8 @@ def provenance_paths(report_path: Path, pts: Path, deck_path: Path, request_path
 
 def write_outputs(pts: Path, summ: Path, rows: list[dict], summary: dict) -> None:
     """Points CSV (one row per PVT point, ``\\n`` line ends) and the indented summary JSON."""
-    with pts.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
-        w.writeheader()
-        w.writerows(rows)
-    summ.write_text(json.dumps(summary, indent=2) + "\n")
+    write_dict_csv(pts, rows, lineterminator="\n")
+    write_summary_json(summ, summary, indent=2)
     print(f"wrote {pts} and {summ}")
 
 
@@ -263,7 +258,7 @@ def main(argv: list[str] | None = None) -> int:
     if outs is None:
         return 2
     pts, summ = outs
-    rep = json.loads(a.report.read_text())
+    rep = load_json(a.report)
     try:
         points = extract_points(rep)
         info = G.load_geometry()
