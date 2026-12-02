@@ -61,12 +61,15 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
-import hashlib
 import json
 import math
 import re
 import sys
+from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sim"))
+from _evidence_common import sha256_hex  # noqa: E402
 
 #: The canonical design source this module derives everything from,
 #: relative to the repository root (never read from a workdir copy).
@@ -832,10 +835,7 @@ def main() -> int:
         json.dump(build_compose_request(reports, parsed), sys.stdout, indent=2)
         sys.stdout.write("\n")
     elif args.emit == "lvs-reference":
-        source_hash = args.source_hash
-        if not source_hash:
-            with open(args.source_spice, "rb") as fh:
-                source_hash = hashlib.sha256(fh.read()).hexdigest()
+        source_hash = args.source_hash or sha256_hex(args.source_spice)
         parsed = parse_sense_latch_spice(args.source_spice)
         sys.stdout.write(build_lvs_reference(args.source_spice, source_hash, parsed))
     else:

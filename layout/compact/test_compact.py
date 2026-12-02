@@ -28,7 +28,6 @@ Run: python3 -I layout/compact/test_compact.py
 """
 from __future__ import annotations
 
-import hashlib
 import io
 import json
 import os
@@ -50,15 +49,13 @@ import check_extra_rules as EXTRA  # noqa: E402  (klayout.db is lazy: imports wi
 import gen_compact as GEN  # noqa: E402
 import klayout_mr_drc as MR  # noqa: E402  (holds the shared DRC helpers)
 import magic_drc as MAGIC  # noqa: E402
+sys.path.insert(0, str(REPO / "sim"))
+from _evidence_common import sha256_hex  # noqa: E402
 
 VARIANTS = ("v1", "v2")
 SRAM_PRIMARY_UM2 = 2.0698  # 1.31 x 1.58, quoted-not-measured (spec/density-vs-sram.md S4)
 PDK_FAIL = "FAIL: PDK_ROOT not set (source design/env.sh)\n"
 LAZY_MODULES = (GEN, MAGIC, EXTRA, MR)   # must import without klayout (issue #491)
-
-
-def sha(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def stem(v: str) -> str:
@@ -82,9 +79,9 @@ class VariantTests(unittest.TestCase):
                 res = json.loads(result_path(v).read_text())
                 s = stem(v)
                 self.assertEqual(res["issue"], 100)
-                self.assertEqual(res["inputs"]["gds_sha256"], sha(HERE / f"{s}.gds"))
-                self.assertEqual(res["inputs"]["layout_json_sha256"], sha(HERE / f"{s}.layout.json"))
-                self.assertEqual(res["inputs"]["mos_json_sha256"], sha(HERE / f"{s}_mos.json"))
+                self.assertEqual(res["inputs"]["gds_sha256"], sha256_hex(HERE / f"{s}.gds"))
+                self.assertEqual(res["inputs"]["layout_json_sha256"], sha256_hex(HERE / f"{s}.layout.json"))
+                self.assertEqual(res["inputs"]["mos_json_sha256"], sha256_hex(HERE / f"{s}_mos.json"))
                 mos = json.loads((HERE / f"{s}_mos.json").read_text())
                 lay = json.loads((HERE / f"{s}.layout.json").read_text())
                 px, py = A.derive_pitch(mos)
@@ -135,7 +132,7 @@ class VariantTests(unittest.TestCase):
         # recorded in the newest committed baseline density result (issue #244
         # regenerated the baseline GDS; density_20261009.json describes the old one)
         base = json.loads((LAYOUT / "results" / "density_20261028_v244.json").read_text())
-        self.assertEqual(base["inputs"]["gds_sha256"], sha(LAYOUT / "gain_cell_2t_array.gds"))
+        self.assertEqual(base["inputs"]["gds_sha256"], sha256_hex(LAYOUT / "gain_cell_2t_array.gds"))
 
     def test_default_area_density_run_unchanged(self):
         out = subprocess.run([sys.executable, "-I", str(LAYOUT / "area_density.py"), "--dry-run", "--issue", "244"],

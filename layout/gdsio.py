@@ -15,6 +15,23 @@ def gds_real(b: bytes) -> float:
     return sign * mant * 16.0 ** ((b[0] & 0x7F) - 64)
 
 
+def gds_dbu_um(units_body: bytes) -> float:
+    """Database unit in user units (um) from a UNITS body: two 8-byte excess-64
+    reals, (db/user, db/m); raise GdsError unless the body is exactly 16 bytes."""
+    if len(units_body) != 16:
+        raise GdsError(f"malformed UNITS record: {len(units_body)} bytes, expected 16")
+    return gds_real(units_body[8:16]) * 1e6
+
+
+def gds_xy(xy_body: bytes) -> list[tuple[int, int]]:
+    """(x, y) vertices from an XY body of 4-byte big-endian signed int pairs;
+    raise GdsError on an empty body or a length that is not a multiple of 8."""
+    if len(xy_body) < 8 or len(xy_body) % 8:
+        raise GdsError(f"malformed XY record: {len(xy_body)} bytes, expected a non-empty multiple of 8")
+    vals = struct.unpack(f">{len(xy_body) // 4}i", xy_body)
+    return list(zip(vals[0::2], vals[1::2]))
+
+
 def gds_records(data: bytes):
     """Yield (record type, data type, body); raise GdsError on a malformed stream."""
     i, n = 0, len(data)
