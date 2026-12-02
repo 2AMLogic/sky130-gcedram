@@ -701,10 +701,10 @@
  },
  "unresolved_tail": {
   "statement": "The criterion is a Gaussian-model statement about a rate no run here observes: the grade compares nominal sense levels with a fitted sigma, and everything beyond the error rates the trials resolve is extrapolation of that model.",
-  "model_one_sided_error_at_threshold": 9.865876450377012e-10,
+  "model_one_sided_error_at_threshold": 9.86588e-10,
   "empirical_resolution": {
    "decisions_per_corner": 10752,
-   "error_rate_upper95": 0.0002785821219726259,
+   "error_rate_upper95": 0.000278582,
    "basis": "rule of three (exact one-sided 95 % bound, zero errors) on the stored-'0' decisions the sigma fit uses: nothing smaller is observed"
   },
   "goodness_of_fit_exceptions": [
@@ -769,7 +769,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -934,7 +934,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1099,7 +1099,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1264,7 +1264,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1429,7 +1429,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1594,7 +1594,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1759,7 +1759,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1924,7 +1924,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2089,7 +2089,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2254,7 +2254,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2419,7 +2419,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2584,7 +2584,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2749,7 +2749,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2914,7 +2914,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -3079,7 +3079,7 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.0002785821219726259,
+   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,

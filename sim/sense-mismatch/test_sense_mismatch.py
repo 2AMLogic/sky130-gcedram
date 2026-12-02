@@ -996,9 +996,9 @@ class Row2eGrade(unittest.TestCase):
             self.assertFalse(cl[k], k)
         # the unresolved tail is stated with the rate the trials can resolve
         t = d["unresolved_tail"]
-        self.assertEqual(t["model_one_sided_error_at_threshold"], 9.865876450377012e-10)
+        self.assertEqual(t["model_one_sided_error_at_threshold"], 9.86588e-10)
         self.assertEqual(t["empirical_resolution"]["decisions_per_corner"], 10752)
-        self.assertAlmostEqual(t["empirical_resolution"]["error_rate_upper95"], 2.7858e-4, places=7)
+        self.assertEqual(t["empirical_resolution"]["error_rate_upper95"], 2.78582e-4)
         self.assertEqual([(e["corner"], e["temp_c"]) for e in t["goodness_of_fit_exceptions"]], [("fs_mm", -40)])
 
 

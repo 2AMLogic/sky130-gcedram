@@ -638,6 +638,11 @@ ROW2E_Q6_RECORD = "spec/macro-pass-conditions-q6-fallback-decision.md"
 ROW2E_CONSISTENCY_V = 1e-9                           # the campaign's margins vs the 2a summary's
 
 
+def _sig6(x: float | None) -> float | None:
+    """Quantize a transcendental result to 6 significant digits for cross-libm reproducibility."""
+    return None if x is None else float(f"{x:.6g}")
+
+
 def grade_row2e_point(stored0_rbl_min_v: float, stored1_rbl_max_v: float, reference_v: float,
                       sigma_mv: float | None, sigma_ci95_mv: list[float | None] | None) -> dict:
     """Per-decision grade of ONE grid point (process x temperature x age) at ``reference_v``.
@@ -750,7 +755,7 @@ def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float) ->
         latch_offset=dict(n_decisions=n_dec, fit=fit.get("fit"), sigma_mv=sigma, sigma_ci95_mv=ci, mu_mv=fit.get("mu_mv"),
                           mu_ci95_mv=fit.get("mu_ci95_mv"), goodness_of_fit=fit.get("goodness_of_fit"),
                           basis=c["latch_offset"].get("basis")),
-        empirical_error_rate_upper95=rule_of_three_upper(n_dec),
+        empirical_error_rate_upper95=_sig6(rule_of_three_upper(n_dec)),
         end_to_end_at_reference=dict(stored0=decisions(cr.get("stored0") or {}),
                                      stored1={lvl: decisions(v) for lvl, v in (cr.get("stored1") or {}).items()}),
         gradeable=gradeable, not_gradeable_reason=reasons[0] if reasons else None,
@@ -894,7 +899,7 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
             statement=("The criterion is a Gaussian-model statement about a rate no run here observes: the "
                        "grade compares nominal sense levels with a fitted sigma, and everything beyond the "
                        "error rates the trials resolve is extrapolation of that model."),
-            model_one_sided_error_at_threshold=_phi(-ROW2E_SIGMA_PER_DECISION),
+            model_one_sided_error_at_threshold=_sig6(_phi(-ROW2E_SIGMA_PER_DECISION)),
             empirical_resolution=dict(
                 decisions_per_corner=(min(c["latch_offset"]["n_decisions"] for c in fitted) if fitted else None),
                 error_rate_upper95=(min(c["empirical_error_rate_upper95"] for c in fitted) if fitted else None),
