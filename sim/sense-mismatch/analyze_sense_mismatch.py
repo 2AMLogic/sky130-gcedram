@@ -10,6 +10,13 @@ the per-sample report is tens of MB) and writes NEW files next to it
 
 * stage: ``mismatch_points_<RUN_ID>.csv`` + ``mismatch_summary_<RUN_ID>.json``
 * cell:  ``mismatch_cell_points_<RUN_ID>.csv`` + ``mismatch_cell_summary_<RUN_ID>.json``
+* centred (``results/klt_report_centred_<RUN_ID>.json[.gz]``, the centred-reference
+  deck ``request_row2e_centred.json``, issue #484): ``centred_points_<RUN_ID>.csv`` +
+  ``centred_summary_<RUN_ID>.json`` -- per Q6 corner: the committed reference placed
+  against the 2a window of that corner (inside / outside, per-state margins), the
+  latch input-referred offset sigma fitted from the stored-'0' probe sweep (probit,
+  profile-likelihood 95 % CIs, decision count), and the end-to-end decisions at the
+  committed reference per stored state. Row 2e is NOT graded here.
 
 Every Monte Carlo sample of every corner is one row group in the CSV,
 including samples klt reports as failed (values empty) -- failed points are
@@ -392,13 +399,222 @@ def summarize_cell(rows: list[dict]) -> dict:
     return res
 
 
+# ------------------------------------------------------ centred reference (issue #484)
+def centred_rows(rep: dict) -> list[dict]:
+    """One row per (Monte Carlo sample, instance) of the centred deck. ``nominal_d_mv``
+    is the precharge-referenced input differential of a stored-'0' instance
+    (VRBL - reference; empty for stored '1', whose differential the column sets)."""
+    vref = M.centred_reference()["reference_v"]
+    rows = []
+    for c in rep["corners"]:
+        mc = c.get("monte_carlo") or {}
+        meas = measurements_of(c)
+        for i in M.centred_instances():
+            n = i["name"]
+            din, dend, tdec = meas.get(f"din_{n}"), meas.get(f"dend_{n}"), meas.get(f"tdec_{n}")
+            dec = decided(dend)
+            expect = "0" if i["kind"] == "cell0" else "1"
+            rows.append(dict(
+                corner=c["process"], temp_c=c["temperature_c"], sample_index=mc.get("sample_index"),
+                mc_seed=mc.get("seed"), klt_status=c["status"], instance=n, kind=i["kind"],
+                ref_offset_v=i["roff"], sn_level_v=i["sn"],
+                nominal_d_mv=round((M.G.VRBL_V - vref - i["roff"]) * 1e3, 6) if i["kind"] == "cell0" else "",
+                sn_at_enable_v=meas.get(f"vsn_{n}"), replica=i["rep"], din_v=din, dend_v=dend, tdec_s=tdec,
+                expected=expect, decided=dec, correct="" if dec not in ("0", "1") else dec == expect,
+                resolves_in_window="" if dec not in ("0", "1") else (dec == expect and tdec_in_window(tdec, T_WINDOW_S))))
+    return rows
+
+
+def _dec_stats(rr: list[dict]) -> dict:
+    n = len(rr)
+    kc = sum(1 for r in rr if r["correct"] is True)
+    kr = sum(1 for r in rr if r["resolves_in_window"] is True)
+    dins = sorted(r["din_v"] * 1e3 for r in rr if r["din_v"] is not None)
+    return dict(trials=n, correct=kc, errors=n - kc, p_correct=round(kc / n, 6) if n else None,
+                p_correct_ci95=wilson(kc, n), p_resolves_in_window=round(kr / n, 6) if n else None,
+                p_resolves_in_window_ci95=wilson(kr, n),
+                error_rate_upper95_zero_errors=round(rule_of_three_upper(n), 6) if n and kc == n else None,
+                din_mean_mv=None if not dins else round(sum(dins) / len(dins), 4),
+                din_std_mv=None if len(dins) < 2 else round(_std(dins), 4),
+                din_min_mv=None if not dins else round(dins[0], 4),
+                din_max_mv=None if not dins else round(dins[-1], 4))
+
+
+def summarize_centred_corner(rows: list[dict]) -> dict:
+    """One Q6 corner: the committed reference against that corner's 2a window, the latch
+    offset fitted from the stored-'0' sweep, and the decisions at the committed reference."""
+    vref = M.centred_reference()["reference_v"]
+    base, temp = rows[0]["corner"], rows[0]["temp_c"]
+    res: dict = dict(corner=base, temp_c=temp)
+    res.update(_sample_counts(rows))
+    res["n_trials"] = len(rows)
+    res["n_no_definite_polarity"] = sum(1 for r in rows if r["decided"] in ("none", "unresolved"))
+    win = {}
+    for age in ("fresh", "refresh_bound"):
+        g = next(g for g in M.column_groups() if g["corner"] == base.removesuffix("_mm")
+                 and g["temp_c"] == temp and g["age"] == age)
+        s1, s0 = g["v_rbl_sense_stored1_v"]["max"], g["v_rbl_sense_stored0_v"]["min"]
+        m1, m0 = vref - s1, s0 - vref
+        win[age] = dict(stored1_rbl_max_v=s1, stored0_rbl_min_v=s0, separation_v=g["worst_case_separation_v"],
+                        passes_2a=g["worst_case_separation_v"] >= M.ROW2A_MIN_SEPARATION_V,
+                        stored1_margin_v=m1, stored0_margin_v=m0, half_window_v=min(m1, m0),
+                        reference_inside_window=bool(m1 > 0 and m0 > 0))
+    res["window_2a_at_reference"] = win
+    c0 = [r for r in rows if r["kind"] == "cell0"]
+    c1 = [r for r in rows if r["kind"] == "cell1"]
+    per_off = []
+    groups_nom = []
+    for off in [0.0] + [o * 1e-3 for o in M.CENTRED_PROBE_OFFSETS_MV]:
+        rr = [r for r in c0 if r["ref_offset_v"] == off]
+        k0 = sum(1 for r in rr if r["decided"] == "0")
+        k1 = sum(1 for r in rr if r["decided"] == "1")
+        per_off.append(dict(ref_offset_mv=round(off * 1000), nominal_d_mv=rr[0]["nominal_d_mv"],
+                            decided_0=k0, decided_1=k1,
+                            no_definite_polarity=sum(1 for r in rr if r["decided"] not in ("0", "1")),
+                            **_dec_stats(rr)))
+        if k0 + k1:
+            groups_nom.append((rr[0]["nominal_d_mv"], k0, k0 + k1))
+    res["per_offset"] = per_off
+    defin = [r for r in c0 if r["decided"] in ("0", "1")]
+    fit_nom = probit_fit([r["nominal_d_mv"] for r in defin], [1 if r["decided"] == "0" else 0 for r in defin])
+    dd = [r for r in defin if r["din_v"] is not None]
+    fit_din = probit_fit([round(r["din_v"] * 1e3, 1) for r in dd], [1 if r["decided"] == "0" else 0 for r in dd])
+    if fit_nom.get("fit") == "ok":
+        fit_nom["goodness_of_fit"] = gof(groups_nom, fit_nom["mu_mv"], fit_nom["sigma_mv"])
+    by_pair: dict = {}
+    for r in c0:
+        if r["decided"] in ("0", "1"):
+            by_pair.setdefault((r["sample_index"], r["ref_offset_v"]), set()).add(r["decided"])
+    disagree = sum(len(decs) > 1 for decs in by_pair.values())
+    res["latch_offset"] = dict(
+        basis=("stored-'0' instances only (committed reference + probe offsets): the read device is off, so "
+               "the delivered differential is the reference position plus the latch's own offset; the "
+               "stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"),
+        n_decisions=len(defin), probit_fit_nominal_d=fit_nom, probit_fit_din=fit_din,
+        replica_disagreements=disagree)
+    stored1 = {}
+    for key, lvl in M.centred_stored1_levels().items():
+        rr = [r for r in c1 if r["sn_level_v"] == lvl]
+        sns = sorted(r["sn_at_enable_v"] for r in rr if r["sn_at_enable_v"] is not None)
+        wrong_sign = sum(1 for r in rr if r["din_v"] is not None and r["din_v"] > 0)
+        stored1[key] = dict(sn_level_v=lvl, **_dec_stats(rr),
+                            sn_at_enable_mean_v=None if not sns else round(sum(sns) / len(sns), 5),
+                            sn_at_enable_min_v=None if not sns else round(sns[0], 5),
+                            sn_at_enable_max_v=None if not sns else round(sns[-1], 5),
+                            wrong_sign_fraction=round(wrong_sign / len(rr), 6) if rr else None)
+    res["committed_reference"] = dict(stored0=_dec_stats([r for r in c0 if r["ref_offset_v"] == 0.0]), stored1=stored1)
+    rbl0 = res["committed_reference"]["stored0"]["din_mean_mv"]
+    res["rbl_level_at_reference_v"] = dict(
+        stored0=None if rbl0 is None else round(vref + rbl0 * 1e-3, 5),
+        stored1={k: (None if v["din_mean_mv"] is None else round(vref + v["din_mean_mv"] * 1e-3, 5))
+                 for k, v in stored1.items()},
+        basis="mean V(rbl) at the enable instant = reference + mean din (latch attached)")
+    return res
+
+
+def _fit_of(c: dict) -> dict:
+    return c["latch_offset"]["probit_fit_nominal_d"]
+
+
+def centred_worst_case(summ: list[dict]) -> dict:
+    """The worst Q6 corner on each axis, with its temperature stated. No pass/fail."""
+    fitted = [c for c in summ if _fit_of(c).get("fit") == "ok"]
+
+    def ci_upper(c: dict) -> float:
+        return _fit_of(c)["sigma_ci95_mv"][1] if _fit_of(c)["sigma_ci95_mv"][1] is not None else -1.0
+    sig = max(fitted, key=lambda c: _fit_of(c)["sigma_mv"]) if fitted else None
+    sig_u = max(fitted, key=ci_upper) if fitted else None
+    ages = [(c, age, w) for c in summ for age, w in c["window_2a_at_reference"].items()]
+    inside = [x for x in ages if x[2]["reference_inside_window"]]
+    half = min(inside, key=lambda x: x[2]["half_window_v"]) if inside else None
+    outside = [dict(corner=c["corner"], temp_c=c["temp_c"], age=age, stored1_margin_v=w["stored1_margin_v"],
+                    stored1_rbl_max_v=w["stored1_rbl_max_v"])
+               for c, age, w in ages if not w["reference_inside_window"]]
+
+    def corner_of(c: dict | None) -> dict | None:
+        if c is None:
+            return None
+        return dict(corner=c["corner"], temp_c=c["temp_c"], sigma_mv=_fit_of(c)["sigma_mv"],
+                    sigma_ci95_mv=_fit_of(c)["sigma_ci95_mv"],
+                    n_decisions=c["latch_offset"]["n_decisions"], n_samples=c["n_samples"])
+    s1 = [(c, k, v) for c in summ for k, v in c["committed_reference"]["stored1"].items()
+          if v["din_mean_mv"] is not None]
+    s1w = max(s1, key=lambda x: x[2]["din_mean_mv"]) if s1 else None
+    return dict(
+        sigma=corner_of(sig), sigma_by_ci_upper=corner_of(sig_u),
+        smallest_2a_half_window_inside_window=None if half is None else dict(
+            corner=half[0]["corner"], temp_c=half[0]["temp_c"], age=half[1],
+            **{k: half[2][k] for k in ("half_window_v", "stored1_margin_v", "stored0_margin_v")}),
+        corners_with_reference_outside_2a_window=outside,
+        least_stored1_margin_end_to_end=None if s1w is None else dict(
+            corner=s1w[0]["corner"], temp_c=s1w[0]["temp_c"], level=s1w[1], din_mean_mv=s1w[2]["din_mean_mv"],
+            p_correct=s1w[2]["p_correct"], wrong_sign_fraction=s1w[2]["wrong_sign_fraction"]),
+        basis=("worst = largest fitted sigma / smallest per-state 2a margin at the committed reference among the "
+               "corners whose window contains it / every corner where it does not / least negative stored-'1' "
+               "differential measured end to end; a report of extremes, not a grade"),
+    )
+
+
+def centred_provenance(rep: dict) -> dict:
+    """Provenance of the sharded centred campaign: the ``klt_provenance`` fields, with
+    the fleet record (one entry per shard job) where a single-job report has one job id."""
+    env = rep.get("environment", {})
+    remote = env.get("remote") or {}
+    fleet = remote.get("fleet") or []
+    stamps = sorted({((f.get("worker_environment") or {}).get("pdk") or {}).get("stamp_text", "unknown") for f in fleet})
+    cmps = sorted({((f.get("worker_environment") or {}).get("pdk_stamp_comparison") or {}).get("status", "unknown")
+                   for f in fleet})
+    return dict(
+        klt_status=rep.get("status"), corner_count=rep.get("corner_count"),
+        klt_errored=rep.get("errored"), monte_carlo=env.get("monte_carlo"),
+        batch_job_ids=[f.get("job_id") for f in fleet] or [remote.get("job_id")],
+        batch_fleet=[{k: f.get(k) for k in ("job_id", "state", "exit_code", "resumed", "instance_type",
+                                            "lifecycle", "elapsed_seconds", "runner_klt_version")}
+                     for f in fleet],
+        batch_max_concurrent_jobs=remote.get("max_concurrent_jobs"),
+        runner_compatibility=remote.get("runner_compatibility"),
+        worker_pdk_stamps=stamps, worker_pdk_stamp_comparisons=cmps,
+        netlist_sha256=env.get("netlist_sha256"), models_lib_sha256=env.get("models_lib_sha256"),
+        engine_version=env.get("engine_version"),
+    )
+
+
+def centred_summary(rep: dict, summ: list[dict], run_id: str) -> dict:
+    return dict(
+        run_id=run_id, study="centred", status=PROPOSED_RANGE_STATUS,
+        scope=("end-to-end 4-row column + latch at ONE committed centred reference over the Q6 15-point grid "
+               "(tt/ss/ff/sf/fs x -40/27/125 C), VDD=1.8 V, sky130 *_mm sections (MC_MM_SWITCH=1); PROPOSED, "
+               "not ratified (spec/macro-pass-conditions-q6-fallback-decision.md)"),
+        **centred_provenance(rep),
+        reference=dict(M.centred_reference(), stored1_pre_read_levels_v=M.centred_stored1_levels()),
+        assumptions=dict(t_window_s=T_WINDOW_S, resolve_v=RESOLVE_V, c_rbl_f=M.G.C_RBL_F, vrbl_v=M.G.VRBL_V,
+                         t_en_after_select_s=M.G.T_EN_S - M.G.T_READ_S, t_stop_s=M.T_STOP_S,
+                         transient_start="operating point (no uic); .ic levels held, then released",
+                         stored0_sn_level_v=M.CENTRED_SN0_LEVEL_V,
+                         probe_offsets_mv=list(M.CENTRED_PROBE_OFFSETS_MV),
+                         n_probe_replicas=M.CENTRED_N_PROBE_REPLICAS,
+                         n_committed_replicas=M.CENTRED_N_COMMITTED_REPLICAS,
+                         latch_input_capacitance_on_top_of_c_rbl=("the latch loads rbl on top of the 10 fF C_RBL "
+                                                                  "ASSUMPTION, which already stands for sense-input load"),
+                         mismatch_on_all_fets=("PDK switch is global per *_mm section: latch, footer/header, "
+                                               "write and read devices all carry Vth mismatch")),
+        claims=dict(offset_yield_validated=False, array_level_yield=False, spec_changed=False, row_2e_graded=False,
+                    reference_validated=False, supply_tolerance_studied=False, extracted_c_rbl=False,
+                    read_device_spread_folded_into_latch_sigma=False),
+        worst_case=centred_worst_case(summ),
+        corners=summ,
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="results/klt_report_[cell_]<RUN_ID>.json[.gz]")
     a = ap.parse_args(argv)
-    kind = "cell" if a.report.name.startswith("klt_report_cell_") else "stage"
-    run_id = report_run_id(a.report, "klt_report_cell_" if kind == "cell" else "klt_report_")
-    prefix = "mismatch_cell" if kind == "cell" else "mismatch"
+    kind = ("centred" if a.report.name.startswith("klt_report_centred_") else
+            "cell" if a.report.name.startswith("klt_report_cell_") else "stage")
+    tag = {"centred": "klt_report_centred_", "cell": "klt_report_cell_", "stage": "klt_report_"}[kind]
+    run_id = report_run_id(a.report, tag)
+    prefix = {"centred": "centred", "cell": "mismatch_cell", "stage": "mismatch"}[kind]
     pts_csv = a.report.with_name(f"{prefix}_points_{run_id}.csv")
     sum_json = a.report.with_name(f"{prefix}_summary_{run_id}.json")
     if not check_new_outputs(pts_csv, sum_json):
@@ -415,14 +631,19 @@ def main(argv: list[str] | None = None) -> int:
     if not all(c.get("monte_carlo") for c in corners):
         print("report is not a Monte Carlo report: results not produced", file=sys.stderr)
         return 1
-    rows = sample_rows(rep, kind)
+    rows = centred_rows(rep) if kind == "centred" else sample_rows(rep, kind)
     write_dict_csv(pts_csv, rows)
     by: dict[tuple[str, int], list[dict]] = {}
     for r in rows:
         by.setdefault(_corner_key(r), []).append(r)
     env = rep.get("environment", {})
-    cs = M.STAGE_CORNERS if kind == "stage" else M.CELL_CORNERS
+    cs = {"centred": M.CENTRED_CORNERS, "stage": M.STAGE_CORNERS, "cell": M.CELL_CORNERS}[kind]
     order = {k: i for i, k in enumerate(cs)}
+    if kind == "centred":
+        summ = [summarize_centred_corner(v) for k, v in sorted(by.items(), key=lambda kv: order.get(kv[0], 99))]
+        write_summary_json(sum_json, centred_summary(rep, summ, run_id))
+        print(f"wrote {pts_csv.name} and {sum_json.name}")
+        return 0
     summ = [summarize_stage_corner(v) if kind == "stage" else summarize_cell(v)
             for k, v in sorted(by.items(), key=lambda kv: order.get(kv[0], 99))]
     summary = dict(
