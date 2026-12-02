@@ -39,6 +39,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import PROPOSED_RANGE_STATUS, c_sn_provenance_json, fmt_g6, sha256_hex as sha  # noqa: E402
+from klt_request import find_at  # noqa: E402
 import gen_refresh_replay as GR  # noqa: E402
 import replay_lib as L  # noqa: E402
 from replay_lib import ic_tokens, inst_lines  # noqa: E402
@@ -173,10 +174,11 @@ def build_deck(c_sn_f: float, insts: list[dict]) -> str:
 # ---- request -----------------------------------------------------------------------------------------------------------------
 def extra_meas(p: dict) -> list[dict]:
     n = p["name"]
-    m = [{"name": f"snpre_{n}", "unit": "V", "spice": f".meas tran snpre_{n} FIND v(sn_{n}_0) AT={p['t_pre_read_ns']:.6g}n"},
-         {"name": f"snini_{n}", "unit": "V", "spice": f".meas tran snini_{n} FIND v(sn_{n}_0) AT={p['t_post_init_ns']:.6g}n"}]
+    sn0 = f"sn_{n}_0"
+    m = [find_at(f"snpre_{n}", sn0, f"{p['t_pre_read_ns']:.6g}n"),
+         find_at(f"snini_{n}", sn0, f"{p['t_post_init_ns']:.6g}n")]
     if p["t_op_start_probe_ns"] is not None:
-        m.append({"name": f"snos_{n}", "unit": "V", "spice": f".meas tran snos_{n} FIND v(sn_{n}_0) AT={p['t_op_start_probe_ns']:.6g}n"})
+        m.append(find_at(f"snos_{n}", sn0, f"{p['t_op_start_probe_ns']:.6g}n"))
     return m
 
 
