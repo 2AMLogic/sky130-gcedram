@@ -29,8 +29,6 @@ Definitions (all ASSUMPTIONS, parameters at the top):
 from __future__ import annotations
 
 import argparse
-import csv
-import json
 import sys
 from pathlib import Path
 
@@ -39,12 +37,15 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import DELTA_V_V  # noqa: E402
+from _evidence_common import check_clean_report, check_new_outputs  # noqa: E402
 from _evidence_common import decided as _decided  # noqa: E402
 from _evidence_common import load_json  # noqa: E402
 from _evidence_common import measurements_of  # noqa: E402
+from _evidence_common import min_passing_tail  # noqa: E402
 from _evidence_common import PROPOSED_RANGE_SCOPE  # noqa: E402
 from _evidence_common import PROPOSED_RANGE_STATUS  # noqa: E402
 from _evidence_common import klt_provenance  # noqa: E402
+from _evidence_common import report_run_id, write_dict_csv, write_summary_json  # noqa: E402
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 import gen_refresh_op as G  # noqa: E402
 import analyze_sense_stage as SS  # noqa: E402
@@ -74,12 +75,8 @@ def restored(kind: str, dec: float | None, snend: float | None, sn_ref: float | 
 
 def min_pass_from_above(widths: list[float], ok: list[bool]) -> tuple[int | None, bool]:
     """Index of lowest width with all wider widths passing; (None, False) if even the widest fails."""
-    k = len(widths)
-    while k > 0 and ok[k - 1]:
-        k -= 1
-    if k == len(widths):
-        return None, False
-    return k, True
+    idx = min_passing_tail(ok)
+    return (None, False) if idx is None else (idx, True)
 
 
 def summarize_corner(corner: dict, writes: dict) -> tuple[list[dict], dict]:
@@ -166,18 +163,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="results/klt_report_<RUN_ID>.json[.gz]")
     a = ap.parse_args(argv)
-    name = a.report.name
-    stem = name[:-len(".json.gz")] if name.endswith(".json.gz") else a.report.stem
-    run_id = stem.split("klt_report_", 1)[1]
-    rep = load_json(a.report)
+    run_id = report_run_id(a.report)
     pts_csv = a.report.with_name(f"refresh_op_points_{run_id}.csv")
     sum_json = a.report.with_name(f"refresh_op_summary_{run_id}.json")
-    for p in (pts_csv, sum_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    if rep.get("status") != "pass" or rep.get("errored"):
-        print(f"report status {rep.get('status')!r}, {rep.get('errored')} errored corners: results not produced", file=sys.stderr)
+    if not check_new_outputs(pts_csv, sum_json):
+        return 2
+    rep = load_json(a.report)
+    if not check_clean_report(rep):
         return 1
     writes = SS.load_phase3_writes()
     rows, corners = [], []
@@ -185,10 +177,7 @@ def main(argv: list[str] | None = None) -> int:
         r, s = summarize_corner(c, writes)
         rows += r
         corners.append(s)
-    with pts_csv.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    write_dict_csv(pts_csv, rows)
     summary = dict(
         run_id=run_id,
         status=PROPOSED_RANGE_STATUS,
@@ -207,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         slowest_corner_t_row_refresh_op_contract_sense_10ns=overhead_vs_3c(corners, f"{CONTRACT_SENSE_S * 1e9:g}ns"),
         corners=corners,
     )
-    sum_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(sum_json, summary)
     print(f"wrote {pts_csv.name} and {sum_json.name}")
     return 0
 
