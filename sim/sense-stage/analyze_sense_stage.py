@@ -69,7 +69,7 @@ def load_phase3_writes() -> dict[tuple[str, int], float]:
     return out
 
 
-def point(kind: str, meas: dict, name: str) -> dict:
+def point(meas: dict, name: str) -> dict:
     din, dend, tdec = meas.get(f"din_{name}"), meas.get(f"dend_{name}"), meas.get(f"tdec_{name}")
     return dict(din=din, dend=dend, tdec=tdec)
 
@@ -87,7 +87,7 @@ def summarize_corner(corner: dict, writes: dict) -> tuple[list[dict], dict]:
     rows, pts = [], {}
     for inst in G.instances():
         n = inst["name"]
-        p = point(inst["kind"], meas, n)
+        p = point(meas, n)
         pts[n] = (inst, p)
         expect = "1" if (inst["kind"] == "cell1" or (inst["kind"] == "stage" and inst["d_mv"] < 0)) else "0"
         rows.append(dict(
@@ -156,8 +156,10 @@ def summarize_corner(corner: dict, writes: dict) -> tuple[list[dict], dict]:
     return rows, res
 
 
-def report_variant(rep: dict) -> str | None:
-    """Issue #88 variant id from the report's netlist path (None = the default deck)."""
+def report_variant(rep: dict, variants: dict | None = None) -> str | None:
+    """Issue #88 variant id from the report's netlist path (None = the default deck).
+    ``variants`` is ``G.variants()``; pass it when the caller already holds the registry."""
+    variants = G.variants() if variants is None else variants
     net = rep.get("netlist") or {}
     name = Path(net.get("path", "") if isinstance(net, dict) else str(net)).name
     if name in ("", G.NETLIST_PATH.name):
@@ -165,7 +167,7 @@ def report_variant(rep: dict) -> str | None:
     if not (name.startswith("sense_stage_") and name.endswith(".spice")):
         raise ValueError(f"unrecognised sense-stage netlist {name!r}")
     vid = name[len("sense_stage_"):-len(".spice")]
-    if vid not in G.variants():
+    if vid not in variants:
         raise ValueError(f"unknown sense-stage variant {vid!r}")
     return vid
 
@@ -189,8 +191,9 @@ def main(argv: list[str] | None = None) -> int:
         rows += r
         corners.append(s)
     write_dict_csv(pts_csv, rows)
-    variant = report_variant(rep)
-    c_rbl_f = G.C_RBL_F if variant is None else G.variants()[variant]["c_rbl_f"]
+    variants = G.variants()
+    variant = report_variant(rep, variants)
+    c_rbl_f = G.C_RBL_F if variant is None else variants[variant]["c_rbl_f"]
     summary = dict(
         run_id=run_id,
         status=PROPOSED_RANGE_STATUS,
@@ -203,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         corners=corners,
     )
     if variant is not None:  # issue #88; the default (issue #60) summary keeps its exact shape
-        v = G.variants()[variant]
+        v = variants[variant]
         summary["variant"] = dict(
             id=variant, c_rbl_label=v["c_rbl_label"], cell_card=v["card"],
             reference_dummy_load="same C_RBL as rbl (ideal matched dummy load)",
