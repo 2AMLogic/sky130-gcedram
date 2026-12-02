@@ -47,7 +47,7 @@ sys.path.insert(0, str(REPO / "sim" / "retention"))
 from derive_retention import load_extracted_c_sn  # noqa: E402
 sys.path.insert(0, str(REPO / "sim"))
 from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 import gen_sense_stage as S  # noqa: E402
 
@@ -345,8 +345,7 @@ def precharge_meas(n: str) -> list[dict]:
     return [
         {"name": f"tpre_{n}", "unit": "s",
          "spice": f".meas tran tpre_{n} WHEN v(rbl_{n})={fmt_g6(VRBL_V - SETTLE_V)} RISE=1"},
-        {"name": f"vrel_{n}", "unit": "V",
-         "spice": f".meas tran vrel_{n} FIND v(rbl_{n}) AT={f(T_READ_S - T_PRE_GAP_S)}n"},
+        find_at(f"vrel_{n}", f"rbl_{n}", f"{f(T_READ_S - T_PRE_GAP_S)}n"),
     ]
 
 
@@ -356,16 +355,13 @@ def sense_meas(n: str, *, include_snmin: bool = False) -> list[dict]:
     ``include_snmin`` adds the #117 study's minimum stored level between the wordline fall and
     ``T_WRCHK_S``, after ``sn``."""
     f = lambda t: fmt_g6(t * 1e9)
-    meas = [{"name": f"sn_{n}", "unit": "V",
-             "spice": f".meas tran sn_{n} FIND v(sn_{n}_0) AT={f(T_WRCHK_S)}n"}]
+    meas = [find_at(f"sn_{n}", f"sn_{n}_0", f"{f(T_WRCHK_S)}n")]
     if include_snmin:
         meas.append({"name": f"snmin_{n}", "unit": "V",
                      "spice": f".meas tran snmin_{n} MIN v(sn_{n}_0) FROM={f(T_WL_OFF_S)}n TO={f(T_WRCHK_S)}n"})
     meas += [
-        {"name": f"din_{n}", "unit": "V",
-         "spice": f".meas tran din_{n} FIND v(d_{n}) AT={f(T_EN_S)}n"},
-        {"name": f"dend_{n}", "unit": "V",
-         "spice": f".meas tran dend_{n} FIND v(d_{n}) AT={f(T_STOP_S)}n"},
+        find_at(f"din_{n}", f"d_{n}", f"{f(T_EN_S)}n"),
+        find_at(f"dend_{n}", f"d_{n}", f"{f(T_STOP_S)}n"),
         {"name": f"tdec_{n}", "unit": "s",
          "spice": f".meas tran tdec_{n} WHEN v(dabs_{n})=0.9 RISE=1 TD={f(T_EN_S)}n"},
     ]

@@ -37,7 +37,7 @@ sys.path.insert(0, str(REPO / "sim" / "retention"))
 from derive_retention import load_extracted_c_sn  # noqa: E402
 sys.path.insert(0, str(REPO / "sim"))
 from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "sense_stage.spice"
 REQUEST_PATH = HERE / "request.json"
@@ -233,10 +233,8 @@ def sense_stage_meas(names: list[str], *, t_en_s: float = T_EN_S, t_stop_s: floa
     meas: list[dict] = []
     for n in names:
         meas += [
-            {"name": f"din_{n}", "unit": "V",
-             "spice": f".meas tran din_{n} FIND v(d_{n}) AT={t_en_ns}n"},
-            {"name": f"dend_{n}", "unit": "V",
-             "spice": f".meas tran dend_{n} FIND v(d_{n}) AT={t_stop_ns}n"},
+            find_at(f"din_{n}", f"d_{n}", f"{t_en_ns}n"),
+            find_at(f"dend_{n}", f"d_{n}", f"{t_stop_ns}n"),
             {"name": f"tdec_{n}", "unit": "s",
              "spice": f".meas tran tdec_{n} TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_{n}) VAL=0.9 RISE=1"},
         ]

@@ -49,7 +49,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 from _evidence_common import DELTA_V_V, VDD_V, fmt_g6  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "write_disturb.spice"
 REQUEST_PATH = HERE / "request.json"
@@ -341,7 +341,8 @@ def build_request() -> dict:
         inst = sc["name"]
         for r in range(N_ROWS):
             for c in range(N_COLS):
-                node = f"v(sn_{r}_{c}_{inst})"
+                sn_node = f"sn_{r}_{c}_{inst}"
+                node = f"v({sn_node})"
                 if sc["family"].startswith("hs_"):
                     c0 = T_START_S
                     t_lo, t_hi = c0 + T_WL_ON_S + 0.5e-9, c0 + T_WL_ON_S + T_WL_W_S
@@ -358,8 +359,7 @@ def build_request() -> dict:
                 else:
                     for n in N_SET:
                         nm = meas_name("sn", inst, r, c, f"n{n}")
-                        meas.append({"name": nm, "unit": "V",
-                                     "spice": f".meas tran {nm} FIND {node} AT={fmt_g6(checkpoint_time_s(n) * 1e9)}n"})
+                        meas.append(find_at(nm, sn_node, f"{fmt_g6(checkpoint_time_s(n) * 1e9)}n"))
     stop = fmt_g6(T_STOP_S * 1e9)
     return klt_request("write_disturb.spice", {"process": PROCESS_CORNERS, "temperature_c": TEMPS_C},
                        f"{fmt_g6(TRAN_STEP_S * 1e12)}p {stop}n 0 {fmt_g6(TRAN_MAX_S * 1e12)}p uic", meas, 3600)

@@ -27,7 +27,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 import gen_sense_stage as S  # noqa: E402
 
 NETLIST_PATH = HERE / "aged_read.spice"
@@ -198,11 +198,11 @@ def build_request() -> dict:
         sn = f"sn_{n}_{r}"
         # lower-case only (klayout-tools#2914)
         meas += [
-            {"name": f"wr_{n}", "unit": "V", "spice": f".meas tran wr_{n} FIND v({sn}) AT={fmt_g6((t_wl_off_s() + 0.5e-9) * 1e9)}n"},
-            {"name": f"pre_{n}", "unit": "V", "spice": f".meas tran pre_{n} FIND v({sn}) AT={fmt_g6((tr - 0.2e-9) * 1e9)}n"},
-            {"name": f"post_{n}", "unit": "V", "spice": f".meas tran post_{n} FIND v({sn}) AT={fmt_g6(te * 1e9)}n"},
-            {"name": f"din_{n}", "unit": "V", "spice": f".meas tran din_{n} FIND v(d_{n}) AT={fmt_g6(te * 1e9)}n"},
-            {"name": f"dend_{n}", "unit": "V", "spice": f".meas tran dend_{n} FIND v(d_{n}) AT={stop}n"},
+            find_at(f"wr_{n}", sn, f"{fmt_g6((t_wl_off_s() + 0.5e-9) * 1e9)}n"),
+            find_at(f"pre_{n}", sn, f"{fmt_g6((tr - 0.2e-9) * 1e9)}n"),
+            find_at(f"post_{n}", sn, f"{fmt_g6(te * 1e9)}n"),
+            find_at(f"din_{n}", f"d_{n}", f"{fmt_g6(te * 1e9)}n"),
+            find_at(f"dend_{n}", f"d_{n}", f"{stop}n"),
             {"name": f"tdec_{n}", "unit": "s",
              "spice": f".meas tran tdec_{n} TRIG v(en{age}) VAL=0.9 RISE=1 TARG v(dabs_{n}) VAL=0.9 RISE=1"},
         ]
