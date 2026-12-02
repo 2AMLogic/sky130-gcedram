@@ -498,11 +498,12 @@ def summarize_centred_corner(rows: list[dict]) -> dict:
     for key, lvl in M.centred_stored1_levels().items():
         rr = [r for r in c1 if r["sn_level_v"] == lvl]
         sns = sorted(r["sn_at_enable_v"] for r in rr if r["sn_at_enable_v"] is not None)
+        wrong_sign = sum(1 for r in rr if r["din_v"] is not None and r["din_v"] > 0)
         stored1[key] = dict(sn_level_v=lvl, **_dec_stats(rr),
                             sn_at_enable_mean_v=None if not sns else round(sum(sns) / len(sns), 5),
                             sn_at_enable_min_v=None if not sns else round(sns[0], 5),
                             sn_at_enable_max_v=None if not sns else round(sns[-1], 5),
-                            wrong_sign_fraction=round(sum(1 for r in rr if r["din_v"] is not None and r["din_v"] > 0) / len(rr), 6) if rr else None)
+                            wrong_sign_fraction=round(wrong_sign / len(rr), 6) if rr else None)
     res["committed_reference"] = dict(stored0=_dec_stats([r for r in c0 if r["ref_offset_v"] == 0.0]), stored1=stored1)
     rbl0 = res["committed_reference"]["stored0"]["din_mean_mv"]
     res["rbl_level_at_reference_v"] = dict(
@@ -513,22 +514,30 @@ def summarize_centred_corner(rows: list[dict]) -> dict:
     return res
 
 
+def _fit_of(c: dict) -> dict:
+    return c["latch_offset"]["probit_fit_nominal_d"]
+
+
 def centred_worst_case(summ: list[dict]) -> dict:
     """The worst Q6 corner on each axis, with its temperature stated. No pass/fail."""
-    fitted = [c for c in summ if c["latch_offset"]["probit_fit_nominal_d"].get("fit") == "ok"]
-    sig = max(fitted, key=lambda c: c["latch_offset"]["probit_fit_nominal_d"]["sigma_mv"]) if fitted else None
-    sig_u = max(fitted, key=lambda c: c["latch_offset"]["probit_fit_nominal_d"]["sigma_ci95_mv"][1]
-                if c["latch_offset"]["probit_fit_nominal_d"]["sigma_ci95_mv"][1] is not None else -1) if fitted else None
+    fitted = [c for c in summ if _fit_of(c).get("fit") == "ok"]
+
+    def ci_upper(c: dict) -> float:
+        return _fit_of(c)["sigma_ci95_mv"][1] if _fit_of(c)["sigma_ci95_mv"][1] is not None else -1.0
+    sig = max(fitted, key=lambda c: _fit_of(c)["sigma_mv"]) if fitted else None
+    sig_u = max(fitted, key=ci_upper) if fitted else None
     ages = [(c, age, w) for c in summ for age, w in c["window_2a_at_reference"].items()]
     half = min(ages, key=lambda x: x[2]["half_window_v"])
     outside = [dict(corner=c["corner"], temp_c=c["temp_c"], age=age, stored1_margin_v=w["stored1_margin_v"],
                     stored1_rbl_max_v=w["stored1_rbl_max_v"])
                for c, age, w in ages if not w["reference_inside_window"]]
 
-    def corner_of(c):
-        return None if c is None else dict(corner=c["corner"], temp_c=c["temp_c"], sigma_mv=c["latch_offset"]["probit_fit_nominal_d"]["sigma_mv"],
-                                           sigma_ci95_mv=c["latch_offset"]["probit_fit_nominal_d"]["sigma_ci95_mv"],
-                                           n_decisions=c["latch_offset"]["n_decisions"], n_samples=c["n_samples"])
+    def corner_of(c: dict | None) -> dict | None:
+        if c is None:
+            return None
+        return dict(corner=c["corner"], temp_c=c["temp_c"], sigma_mv=_fit_of(c)["sigma_mv"],
+                    sigma_ci95_mv=_fit_of(c)["sigma_ci95_mv"],
+                    n_decisions=c["latch_offset"]["n_decisions"], n_samples=c["n_samples"])
     s1 = [(c, k, v) for c in summ for k, v in c["committed_reference"]["stored1"].items()
           if v["din_mean_mv"] is not None]
     s1w = max(s1, key=lambda x: x[2]["din_mean_mv"]) if s1 else None
