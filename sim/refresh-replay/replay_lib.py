@@ -23,8 +23,6 @@ initial PWL value (no ramp).
 from __future__ import annotations
 
 import argparse
-import csv
-import json
 import re
 import sys
 from pathlib import Path
@@ -36,6 +34,8 @@ from pathlib import Path
 # importer did it (test_*.py put only this directory on the path).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _evidence_common import VDD_V, load_json  # noqa: E402
+from _evidence_common import check_new_outputs, write_summary_json  # noqa: E402
+from _evidence_common import write_dict_csv as write_points_csv  # noqa: E402
 
 T_EDGE_NS = 0.1
 SIGNALS = ["pre_en", "rwl_sel", "sense_en", "wwl_en", "bl_drive", "busy", "done"]
@@ -436,22 +436,7 @@ def open_run(argv: list[str] | None = None, description: str = "", *, out_dir_he
         out = a.out_dir or rd
         out.mkdir(parents=True, exist_ok=True)
     pts, summ = out / "points.csv", out / "summary.json"
-    for p in (pts, summ):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return None
+    if not check_new_outputs(pts, summ):
+        return None
     man, check, rep = load_json(rd / "manifest.json"), load_json(rd / "consistency_check.json"), load_json(a.report or rd / "klt_report.json.gz")
     return man, check, rep, pts, summ
-
-
-def write_points_csv(path: Path, rows: list[dict]) -> None:
-    """``points.csv``: one row per record under the first record's keys (csv default dialect, no newline translation)."""
-    with path.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-
-
-def write_summary_json(path: Path, summary: dict) -> None:
-    """``summary.json``: ``json.dumps(indent=1)`` + newline -- the dict insertion order is part of the committed bytes."""
-    path.write_text(json.dumps(summary, indent=1) + "\n")

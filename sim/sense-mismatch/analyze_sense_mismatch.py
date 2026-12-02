@@ -47,9 +47,6 @@ Definitions (ASSUMPTIONS unless stated; parameters at the top):
 from __future__ import annotations
 
 import argparse
-import csv
-import gzip
-import json
 import math
 import sys
 from pathlib import Path
@@ -64,6 +61,7 @@ from _evidence_common import measurements_of  # noqa: E402
 from _evidence_common import tdec_in_window  # noqa: E402
 from _evidence_common import PROPOSED_RANGE_STATUS  # noqa: E402
 from _evidence_common import klt_provenance  # noqa: E402
+from _evidence_common import check_new_outputs, load_json, report_run_id, write_dict_csv, write_summary_json  # noqa: E402
 import gen_sense_mismatch as M  # noqa: E402
 import analyze_sense_stage as SS  # noqa: E402  (sim/sense-stage, on sys.path via gen_sense_mismatch)
 
@@ -73,7 +71,7 @@ SENSE_STAGE_SUMMARY = M.REPO / "sim/sense-stage/results/sense_summary_20261009T1
 def _nominal_min_resolvable(base: str, temp_c: int) -> dict:
     """min resolvable stored-'1' level per reference at the global (no-mismatch) corner, from the
     committed sense-stage summary (issue #60), for comparison only."""
-    d = json.loads(SENSE_STAGE_SUMMARY.read_text())
+    d = load_json(SENSE_STAGE_SUMMARY)
     for c in d["corners"]:
         if c["corner"] == base and c["temp_c"] == temp_c:
             return {k: e["sn1_min_resolvable_upper_bound_v"] for k, e in c["end_to_end"].items()}
@@ -612,21 +610,17 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="results/klt_report_[cell_]<RUN_ID>.json[.gz]")
     a = ap.parse_args(argv)
-    stem = a.report.name.removesuffix(".gz").removesuffix(".json")
-    kind = ("centred" if stem.startswith("klt_report_centred_") else
-            "cell" if stem.startswith("klt_report_cell_") else "stage")
+    kind = ("centred" if a.report.name.startswith("klt_report_centred_") else
+            "cell" if a.report.name.startswith("klt_report_cell_") else "stage")
     tag = {"centred": "klt_report_centred_", "cell": "klt_report_cell_", "stage": "klt_report_"}[kind]
-    run_id = stem.split(tag, 1)[1]
+    run_id = report_run_id(a.report, tag)
     prefix = {"centred": "centred", "cell": "mismatch_cell", "stage": "mismatch"}[kind]
     pts_csv = a.report.with_name(f"{prefix}_points_{run_id}.csv")
     sum_json = a.report.with_name(f"{prefix}_summary_{run_id}.json")
-    for p in (pts_csv, sum_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
+    if not check_new_outputs(pts_csv, sum_json):
+        return 2
     try:
-        raw = a.report.read_bytes()
-        rep = json.loads(gzip.decompress(raw) if a.report.name.endswith(".gz") else raw)
+        rep = load_json(a.report)
     except (OSError, ValueError, EOFError) as e:
         print(f"unreadable report {a.report}: {e}: results not produced", file=sys.stderr)
         return 1
@@ -638,10 +632,7 @@ def main(argv: list[str] | None = None) -> int:
         print("report is not a Monte Carlo report: results not produced", file=sys.stderr)
         return 1
     rows = centred_rows(rep) if kind == "centred" else sample_rows(rep, kind)
-    with pts_csv.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    write_dict_csv(pts_csv, rows)
     by: dict[tuple[str, int], list[dict]] = {}
     for r in rows:
         by.setdefault(_corner_key(r), []).append(r)
@@ -650,7 +641,7 @@ def main(argv: list[str] | None = None) -> int:
     order = {k: i for i, k in enumerate(cs)}
     if kind == "centred":
         summ = [summarize_centred_corner(v) for k, v in sorted(by.items(), key=lambda kv: order.get(kv[0], 99))]
-        sum_json.write_text(json.dumps(centred_summary(rep, summ, run_id), indent=1) + "\n")
+        write_summary_json(sum_json, centred_summary(rep, summ, run_id))
         print(f"wrote {pts_csv.name} and {sum_json.name}")
         return 0
     summ = [summarize_stage_corner(v) if kind == "stage" else summarize_cell(v)
@@ -672,7 +663,7 @@ def main(argv: list[str] | None = None) -> int:
                     read_device_spread_folded_into_latch_sigma=False),
         corners=summ,
     )
-    sum_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(sum_json, summary)
     print(f"wrote {pts_csv.name} and {sum_json.name}")
     return 0
 

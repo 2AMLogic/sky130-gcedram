@@ -6,7 +6,10 @@ Run: python3 -I sim/column-periphery/test_column_periphery.py
 from __future__ import annotations
 
 import ast
+import contextlib
 import csv
+import gzip
+import io
 import json
 import math
 import sys
@@ -416,6 +419,27 @@ class SharedHelpers(unittest.TestCase):
                 with mock.patch.object(mod, loader, wraps=getattr(mod, loader)) as rd:
                     self.assertEqual(mod.main([str(rp)]), 0)
                 self.assertEqual(rd.call_count, 1)
+
+    @unittest.skipUnless(REPORTS, "no committed report")
+    def test_cli_reduces_a_gzipped_report_to_the_plain_outputs(self):
+        """Issue #500: the `.stem` run-id parse left `.json` inside both output names of a `.json.gz` report."""
+        plain = REPORTS[0]
+        run = plain.name.removeprefix("klt_report_").removesuffix(".json")
+
+        def reduce_into(name: str, body: bytes) -> dict[str, bytes]:
+            with tempfile.TemporaryDirectory() as d:
+                rp = Path(d) / name
+                rp.write_bytes(body)
+                with contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(A.main([str(rp)]), 0)
+                return {p.name: p.read_bytes() for p in Path(d).iterdir() if p != rp}
+
+        want = {f"periphery_points_{run}.csv", f"periphery_summary_{run}.json"}
+        from_plain = reduce_into(plain.name, plain.read_bytes())
+        from_gz = reduce_into(f"klt_report_{run}.json.gz", gzip.compress(plain.read_bytes()))
+        self.assertEqual(set(from_plain), want)
+        self.assertEqual(set(from_gz), want)
+        self.assertEqual(from_gz, from_plain)
 
 
 if __name__ == "__main__":
