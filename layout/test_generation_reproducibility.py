@@ -16,6 +16,15 @@ using the sha256 computed from design/gain_cell_2t.spice at test time, and
 byte-compares it against the committed file, so a design-netlist change
 cannot leave a stale provenance pin behind.
 
+Since issue #490 it also pins array_topology.py's shared emitter helpers
+(COMPOSE_ROUTING, lvs_request_dict, render_array_subckt), which
+sense_latch_topology.py and layout/compact/gen_compact.py reuse instead of
+carrying their own copies: the committed array/sense-latch compose and LVS
+request files are byte-identical to what the helpers emit, the routing block
+is handed out as a copy rather than aliased, and array_topology.py itself
+stays stdlib-only with no sibling import (generate_array.sh and
+extract_array_parasitics.sh copy it alone into a scratch directory).
+
 Since issue #489 it also covers the shared GDSII UNITS / XY payload decoders
 in layout/gdsio.py (gds_dbu_um, gds_xy) that area_density.py,
 compact_parasitics.py and compare_array_layout.py use: the decoded values,
@@ -25,6 +34,7 @@ Run: python3 -I layout/test_generation_reproducibility.py
 """
 from __future__ import annotations
 
+import ast
 import io
 import json
 import os
@@ -387,6 +397,153 @@ class LvsReferenceProvenancePin(unittest.TestCase):
             got, want,
             "gain_cell_2t_array.lvs_reference.spice is stale: re-run "
             "layout/generate_array.sh (or its --emit lvs-reference step)")
+
+
+# ----------------------- shared emitter helpers (issue #490)
+class SharedEmitterHelpers(unittest.TestCase):
+    """array_topology.py is the one emitter of the `gen-compose` routing
+    block, the `klt lvs` request dict and the plain-element 2T-array
+    .SUBCKT netlist; sense_latch_topology.py and layout/compact/gen_compact.py
+    import those helpers instead of carrying copies (issue #490). The
+    committed request files are byte-pinned here against the helpers' output
+    through the generate_*.sh recipes, and the module itself is pinned
+    stdlib-only with no sibling import, since generate_array.sh /
+    extract_array_parasitics.sh copy it ALONE into a scratch directory."""
+
+    ARRAY_MOS_REPORT = HERE / "gain_cell_2t_array_mos.json"
+    ARRAY_LVS_REQUEST = HERE / "gain_cell_2t_array.lvs.request.json"
+    LATCH_LVS_REQUEST = HERE / "sense_latch.lvs.request.json"
+
+    @staticmethod
+    def run_isolated(script: Path, *args: str, cwd: Path) -> bytes:
+        r = subprocess.run([sys.executable, "-I", str(script), *args], cwd=cwd, capture_output=True)
+        assert (r.returncode, r.stderr) == (0, b""), r.stderr.decode()
+        return r.stdout
+
+    def test_compose_routing_is_copied_never_aliased(self):
+        want = {"layer_role": "metal", "width_um": 0.17, "cross_block_layer_role": "metal2"}
+        self.assertEqual(A.COMPOSE_ROUTING, want)
+        self.assertEqual(list(A.COMPOSE_ROUTING), list(want))
+        parsed = L.parse_sense_latch_spice(str(REPO / "design" / "sense_latch.spice"))
+        reports = {b: L.load_block_report(str(HERE / L._report_name(b))) for b in L.BLOCKS}
+        requests = {
+            "array": A.build_compose_request(4, 4, str(self.ARRAY_MOS_REPORT)),
+            "sense_latch": L.build_compose_request(reports, parsed),
+        }
+        for consumer, req in requests.items():
+            with self.subTest(consumer=consumer):
+                self.assertEqual(req["routing"], want)
+                self.assertIsNot(req["routing"], A.COMPOSE_ROUTING)
+                req["routing"]["width_um"] = 99.0
+                req["routing"]["layer_role"] = "mutated"
+                req["routing"].clear()
+        self.assertEqual(A.COMPOSE_ROUTING, want)
+
+    def test_lvs_request_dict_is_a_fresh_dict_in_the_committed_key_order(self):
+        first = A.lvs_request_dict("a.gds", "a_layout_0", "a.lvs_reference.spice", "a")
+        second = A.lvs_request_dict("a.gds", "a_layout_0", "a.lvs_reference.spice", "a")
+        self.assertIsNot(first, second)
+        self.assertIsNot(first["layout"], second["layout"])
+        self.assertIsNot(first["reference"], second["reference"])
+        first["layout"]["top"] = "mutated"
+        first["reference"]["netlist"] = "mutated"
+        first["extra"] = True
+        self.assertEqual(json.dumps(second, indent=2) + "\n",
+                         '{\n  "layout": {\n    "file": "a.gds",\n    "deck": "sky130",\n'
+                         '    "top": "a_layout_0"\n  },\n  "reference": {\n'
+                         '    "netlist": "a.lvs_reference.spice",\n    "top": "a"\n  }\n}\n')
+
+    def test_render_array_subckt_renders_the_topology_behind_the_callers_header(self):
+        header = ["* caller header"]
+        want = ("* caller header\n"
+                ".SUBCKT t wl_0 wl_1 rwl_0 rwl_1 bl_0 bl_1 rbl_0 rbl_1\n"
+                "M_WR_0_0 sn_0_0 wl_0 bl_0 GND nfet L=0.15U W=0.42U\n"
+                "M_RD_0_0 rbl_0 sn_0_0 rwl_0 GND nfet L=0.15U W=0.42U\n"
+                "M_WR_0_1 sn_0_1 wl_0 bl_1 GND nfet L=0.15U W=0.42U\n"
+                "M_RD_0_1 rbl_1 sn_0_1 rwl_0 GND nfet L=0.15U W=0.42U\n"
+                "M_WR_1_0 sn_1_0 wl_1 bl_0 GND nfet L=0.15U W=0.42U\n"
+                "M_RD_1_0 rbl_0 sn_1_0 rwl_1 GND nfet L=0.15U W=0.42U\n"
+                "M_WR_1_1 sn_1_1 wl_1 bl_1 GND nfet L=0.15U W=0.42U\n"
+                "M_RD_1_1 rbl_1 sn_1_1 rwl_1 GND nfet L=0.15U W=0.42U\n"
+                ".ENDS t\n")
+        self.assertEqual(A.render_array_subckt(2, 2, "t", header), want)
+        self.assertEqual(header, ["* caller header"])
+        for rows, cols in ((0, 2), (2, 0)):
+            with self.subTest(rows=rows, cols=cols), self.assertRaises(ValueError):
+                A.render_array_subckt(rows, cols, "t", header)
+
+    def test_committed_lvs_requests_are_byte_identical(self):
+        # generate_array.sh's --emit lvs-request arguments (4x4 = N_ROWS/N_COLS defaults)
+        array = json.dumps(A.build_lvs_request(4, 4, "gain_cell_2t_array.gds", TOP,
+                                               "gain_cell_2t_array.lvs_reference.spice"), indent=2) + "\n"
+        self.assertEqual(array.encode(), self.ARRAY_LVS_REQUEST.read_bytes())
+        latch = json.dumps(L.build_lvs_request("sense_latch.lvs_reference.spice"), indent=2) + "\n"
+        self.assertEqual(latch.encode(), self.LATCH_LVS_REQUEST.read_bytes())
+
+    def test_committed_compose_requests_are_byte_identical_to_the_scripts_recipes(self):
+        # layout/generate_array.sh:160-162 runs `python3 array_topology.py --emit compose-request
+        # --mos-report gain_cell_2t_array_mos.json` from the layout directory
+        array = self.run_isolated(HERE / "array_topology.py", "--rows", "4", "--cols", "4",
+                                  "--emit", "compose-request", "--mos-report", "gain_cell_2t_array_mos.json",
+                                  cwd=HERE)
+        self.assertEqual(array, (HERE / "gain_cell_2t_array.layout.request.json").read_bytes())
+        # layout/generate_sense_latch.sh:130-131 runs `python3 -I sense_latch_topology.py --emit
+        # compose-request` from the repo root with --reports-dir ${OUT_DIR}
+        latch = self.run_isolated(HERE / "sense_latch_topology.py", "--emit", "compose-request",
+                                  "--source-spice", "design/sense_latch.spice", "--reports-dir", str(HERE),
+                                  cwd=REPO)
+        self.assertEqual(latch, (HERE / "sense_latch.layout.request.json").read_bytes())
+
+    def test_array_topology_imports_stdlib_only(self):
+        tree = ast.parse((HERE / "array_topology.py").read_text())
+        roots = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                roots.update(alias.name.split(".")[0] for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                roots.add(node.module.split(".")[0])
+        self.assertLessEqual(roots, {"__future__", "argparse", "json", "sys", "typing"})
+
+    def test_array_topology_alone_runs_every_emit_mode_under_isolated_python(self):
+        with tempfile.TemporaryDirectory() as td:
+            scratch = Path(td)
+            shutil.copy2(HERE / "array_topology.py", scratch / "array_topology.py")
+            ports = []
+            for r in range(2):
+                for c in range(2):
+                    ports.append({"name": f"U{A.mos_idx(2, r, c, False)}_D", "x_um": 1.0 * c, "y_um": 0.0})
+                    ports.append({"name": f"U{A.mos_idx(2, r, c, True)}_G", "x_um": 1.0 * c + 0.5, "y_um": 1.0 * r})
+            (scratch / "mos.json").write_text(json.dumps({"ports": ports}))
+            self.assertEqual(sorted(p.name for p in scratch.glob("*.py")), ["array_topology.py"])
+
+            def emit(*args: str) -> bytes:
+                return self.run_isolated(scratch / "array_topology.py", "--rows", "2", "--cols", "2", *args,
+                                         cwd=scratch)
+
+            self.assertEqual(emit("--emit", "gen-params"),
+                             (json.dumps(A.build_gen_request(2, 2), indent=2) + "\n").encode())
+            compose = json.loads(emit("--emit", "compose-request", "--mos-report", "mos.json"))
+            want = A.build_compose_request(2, 2, str(scratch / "mos.json"))
+            want["blocks"][0]["generator_report"] = "mos.json"
+            self.assertEqual(compose, want)
+            self.assertEqual(compose["routing"], A.COMPOSE_ROUTING)
+            self.assertEqual(emit("--emit", "lvs-reference",
+                                  "--source-spice", "../design/gain_cell_2t.spice", "--source-hash", "abc"),
+                             A.build_lvs_reference(2, 2, "../design/gain_cell_2t.spice", "abc").encode())
+            self.assertEqual(emit("--emit", "lvs-request", "--gds-path", "a.gds", "--top-cell", "a_layout_0",
+                                  "--reference-path", "a.spice"),
+                             (json.dumps(A.build_lvs_request(2, 2, "a.gds", "a_layout_0", "a.spice"), indent=2)
+                              + "\n").encode())
+
+    def test_consumers_run_under_isolated_python_from_any_working_directory(self):
+        # layout/generate_sense_latch.sh:163 runs `python3 -I ${LAYOUT_DIR}/sense_latch_topology.py
+        # --emit lvs-request` with no cwd of its own; layout/compact/generate.sh:43 runs
+        # `${PY} -I ${HERE}/gen_compact.py`. Under -I no script directory is on sys.path, so
+        # each must find array_topology.py by itself.
+        with tempfile.TemporaryDirectory() as td:
+            latch = self.run_isolated(HERE / "sense_latch_topology.py", "--emit", "lvs-request", cwd=Path(td))
+            self.assertEqual(latch, self.LATCH_LVS_REQUEST.read_bytes())
+            self.run_isolated(HERE / "compact" / "gen_compact.py", "--help", cwd=Path(td))
 
 
 # --------------------------- latch provenance pin (issue #387)

@@ -15,6 +15,9 @@ from committed bytes:
     not change the default behaviour);
   * variants keep the ratified topology (32 devices, W=0.42, L=0.15 in the
     LVS reference) and never re-use the committed baseline's files;
+  * the v1/v2 LVS reference netlists and `klt lvs` requests are byte-identical
+    to what layout/array_topology.py's shared render_array_subckt /
+    lvs_request_dict emit through gen_compact.py (issue #490);
   * the generator and the three DRC scripts import under this stdlib-only
     interpreter (klayout.db is lazy, issue #491), Builder threads the
     `klayout.db` module it is given, and the shared DRC CLI/report helpers
@@ -45,6 +48,7 @@ REPO = LAYOUT.parent
 sys.path.insert(0, str(LAYOUT))
 sys.path.insert(0, str(HERE))
 import area_density as A  # noqa: E402
+import array_topology as AT  # noqa: E402
 import check_extra_rules as EXTRA  # noqa: E402  (klayout.db is lazy: imports without it)
 import gen_compact as GEN  # noqa: E402
 import klayout_mr_drc as MR  # noqa: E402  (holds the shared DRC helpers)
@@ -150,6 +154,32 @@ class VariantTests(unittest.TestCase):
              "--gds", str(HERE / f"{stem('v2')}.gds"), "--dry-run"],
             capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+
+class LvsEmitterTests(unittest.TestCase):
+    """gen_compact.py writes its LVS reference netlist and `klt lvs` request
+    through layout/array_topology.py's shared render_array_subckt /
+    lvs_request_dict (issue #490); the committed v1/v2 files must stay
+    byte-identical to what those helpers emit, so the compaction variants and
+    the committed 4x4 array can never drift apart in device set or shape."""
+
+    def test_lvs_reference_and_request_match_the_committed_bytes(self):
+        for v in VARIANTS:
+            with self.subTest(v=v):
+                s = stem(v)
+                self.assertEqual(GEN.lvs_reference(4, 4, f"{s}_4x4").encode(),
+                                 (HERE / f"{s}.lvs_reference.spice").read_bytes())
+                self.assertEqual((json.dumps(GEN.lvs_request(s, 4, 4), indent=2) + "\n").encode(),
+                                 (HERE / f"{s}.lvs.request.json").read_bytes())
+
+    def test_lvs_request_follows_stem_rows_and_cols(self):
+        self.assertEqual(GEN.lvs_request("s", 2, 3), {
+            "layout": {"file": "s.gds", "deck": "sky130", "top": "s_2x3_layout_0"},
+            "reference": {"netlist": "s.lvs_reference.spice", "top": "s_2x3"}})
+
+    def test_emitters_are_array_topologys_helpers(self):
+        self.assertIs(GEN.render_array_subckt, AT.render_array_subckt)
+        self.assertIs(GEN.lvs_request_dict, AT.lvs_request_dict)
 
 
 class LazyKlayoutImportTests(unittest.TestCase):
