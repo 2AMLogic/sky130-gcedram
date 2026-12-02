@@ -87,7 +87,7 @@ class Generated(unittest.TestCase):
         # latch device -- the truncated parameter list this issue fixed must
         # not come back. The four committed top-level decks, one per generator.
         decks = [
-            M.STAGE_NETLIST_PATH, M.CELL_NETLIST_PATH,
+            M.STAGE_NETLIST_PATH, M.CELL_NETLIST_PATH, M.CENTRED_NETLIST_PATH,
             M.G.NETLIST_PATH, M.G.REPO / "sim" / "refresh-op" / "refresh_op.spice",
         ]
         for deck in decks:
@@ -301,6 +301,116 @@ class YieldEvidence(unittest.TestCase):
             self.assertEqual(c["fit"]["status"], "ok")
             self.assertLess(c["fit"]["sigma_ci"]["lower"], c["fit"]["sigma"])
             self.assertGreater(c["fit"]["sigma_ci"]["upper"], c["fit"]["sigma"])
+
+
+class CentredReference(unittest.TestCase):
+    """Row 2e per-decision form: ONE committed centred reference, end-to-end deck,
+    Q6 15-corner Monte Carlo campaign (issue #484). No grade is computed here."""
+
+    def test_reference_rule_recomputes_from_the_committed_2a_summary(self):
+        r = M.centred_reference()
+        self.assertEqual(r["n_groups"], 30)
+        self.assertEqual(r["n_groups_passing_2a"], 28)
+        self.assertEqual(r["window_v"], [0.7514844, 0.8987087])
+        self.assertEqual(r["reference_v_unrounded"], 0.82509655)
+        self.assertEqual(r["reference_v"], 0.825097)             # the one committed level
+        self.assertAlmostEqual(r["half_window_v"], 0.07361215, places=9)   # 73.6121 mV
+        self.assertEqual(r["lower_edge_group"], ["ss", -40, "refresh_bound"])
+        self.assertEqual(r["upper_edge_group"], ["ff", -40, "refresh_bound"])
+        self.assertEqual([tuple(g[:3]) for g in r["excluded_groups"]],
+                         [("fs", -40, "fresh"), ("fs", -40, "refresh_bound")])
+        self.assertEqual(r["all_groups_reference_v"], 0.886573)
+        self.assertAlmostEqual(r["all_groups_half_window_v"], 0.01213575, places=9)   # 12.1358 mV
+        # the pre-read stored-'1' levels the deck's stored-'1' instances reproduce
+        lv = M.centred_stored1_levels()
+        self.assertAlmostEqual(lv["window_edge"], 0.8989448, places=7)
+        self.assertAlmostEqual(lv["excluded_worst"], 0.8665059, places=7)
+
+    def test_centred_deck_commits_one_reference_and_is_end_to_end(self):
+        net = M.CENTRED_NETLIST_PATH.read_text()
+        head = net.split(".param VDD")[0]
+        self.assertIn("ASSUMPTION", head)
+        self.assertIn("0.825097", head)                          # value
+        self.assertIn("0.7514844", head)                         # derivation: window edges
+        self.assertIn("0.8987087", head)
+        self.assertIn("fs/-40 C", head)                          # the excluded groups are named
+        self.assertEqual(net.count(".param VREF_C"), 1)
+        self.assertIn(".param VREF_C  = 0.825097", net)
+        refs = [l for l in net.splitlines() if l.startswith("vref_")]
+        self.assertTrue(refs)
+        for l in refs:                                           # every reference derives from the one level
+            self.assertRegex(l, r"^vref_(z000|p\d{3}) pref_\1 0 dc \{VREF_C(\+[0-9.e-]+)?\}")
+        self.assertIn("vref_z000 pref_z000 0 dc {VREF_C}", net)
+        (wm, wp), (rm, rp) = M.G.design_cell_cards()
+        tag = M.G.sn_mv_tag(M.centred_stored1_levels()["window_edge"])
+        # cells on the column (selected row 0, deselected rows 1..3) and the design latch
+        self.assertIn(f"XMRD_c0_z000_0_0 rbl_c0_z000_0 sn_c0_z000_0_0 rwl_sel 0 {rm} {rp}", net)
+        self.assertIn(f"XMRD_c1_z000_{tag}_0_0 rbl_c1_z000_{tag}_0 sn_c1_z000_{tag}_0_0 rwl_sel 0 {rm} {rp}", net)
+        self.assertIn("XMN1_c0_z000_0 rbl_c0_z000_0 ref_c0_z000_0 vn_c0_z000_0 0 ", net)
+        self.assertIn(f"XMN1_c1_z000_{tag}_0 rbl_c1_z000_{tag}_0 ref_c1_z000_{tag}_0 vn_c1_z000_{tag}_0 0 ", net)
+        # committed-reference instances tap the committed reference; probes tap the offsets
+        self.assertIn("spr_c0_z000_0 pref_z000 ref_c0_z000_0 ctl 0 swpre", net)
+        self.assertIn("spr_c1_z000_", net)
+        self.assertNotIn(" pref_z000 ", "\n".join(l for l in net.splitlines() if "_p0" in l and l.startswith("spr_")))
+        # stored levels: stored '0' at the cell-deck convention, stored '1' at the 2a pre-read levels
+        self.assertIn("v(sn_c0_z000_0_0)=0", net)
+        self.assertIn(f"v(sn_c1_z000_{tag}_0_0)={M.fmt_g6(0.8989448)}", net)
+        self.assertIn("v(ref_c0_z000_0)=0.825097", net)
+        self.assertNotIn(".include", net.replace("* ", ""))
+        for line in net.splitlines():
+            self.assertFalse(line.lower().startswith((".control", ".end")), line)
+
+    def test_centred_request_covers_the_q6_grid_with_recorded_monte_carlo(self):
+        r = json.loads(M.CENTRED_REQUEST_PATH.read_text())
+        self.assertEqual(r["netlist"], M.CENTRED_NETLIST_PATH.name)
+        self.assertEqual(r["backend"], "batch")
+        self.assertEqual(r["corners"], {"process": ["tt_mm", "ss_mm", "ff_mm", "sf_mm", "fs_mm"],
+                                        "temperature_c": [-40, 27, 125]})
+        self.assertNotIn("exclude", r)                           # all 15 points, cold corners included
+        mc = r["monte_carlo"]
+        self.assertEqual((mc["n"], mc["seed"], mc["vary"]), (M.CENTRED_MC_N, M.CENTRED_MC_SEED, "mismatch"))
+        self.assertGreater(M.CENTRED_MC_N, M.ROW2E_MC_N)        # n = 64 per corner was called out as insufficient
+        self.assertEqual(r["batch"]["capacity_wait_s"], 600)
+        units = M.CENTRED_MC_N * len(M.CENTRED_CORNERS)
+        shards = -(-units // r["batch"]["max_units_per_job"])
+        self.assertGreater(shards, 1)                           # split: no job may outrun the fleet ceiling
+        self.assertLessEqual(shards, r["batch"]["max_concurrent_jobs"])   # ... in one wave
+        names = [m["name"] for m in r["measurements"]]
+        insts = M.centred_instances()
+        probes = ("din", "dend", "tdec", "vsn")
+        self.assertEqual(names, [f"{q}_{i['name']}" for i in insts
+                                 for q in (probes if i["kind"] == "cell1" else probes[:3])])
+        cell = json.loads(M.CELL_REQUEST_PATH.read_text())
+        # same timing and probe set as the cell deck, but from the operating point (no `uic`):
+        # `uic` cancels the select-edge disturbance of the storage node and overstates the read
+        self.assertEqual(r["analysis"]["kind"], cell["analysis"]["kind"])
+        self.assertEqual(r["analysis"]["args"], cell["analysis"]["args"].removesuffix(" uic"))
+        self.assertNotIn("uic", r["analysis"]["args"])
+        self.assertEqual(r["models"], cell["models"])
+        self.assertEqual(r["options"], cell["options"])
+        self.assertIn("operating point, NOT `uic`", M.CENTRED_NETLIST_PATH.read_text())
+
+    def test_centred_sweep_brackets_the_committed_reference(self):
+        insts = M.centred_instances()
+        names = [i["name"] for i in insts]
+        self.assertEqual(len(names), len(set(names)))
+        self.assertTrue(all(n == n.lower() for n in names))
+        offs = sorted({i["roff"] for i in insts if i["kind"] == "cell0"})
+        self.assertEqual(offs[0], 0.0)
+        self.assertEqual([round(o * 1000) for o in offs[1:]], M.CENTRED_PROBE_OFFSETS_MV)
+        # the probe offsets straddle the expected transition: stored-'0' level minus the reference
+        transition_mv = (M.G.VRBL_V - M.centred_reference()["reference_v"]) * 1e3
+        self.assertLess(M.CENTRED_PROBE_OFFSETS_MV[0], transition_mv)
+        self.assertGreater(M.CENTRED_PROBE_OFFSETS_MV[-1], transition_mv)
+        self.assertEqual(sum(1 for i in insts if i["kind"] == "cell0" and i["roff"] == 0.0),
+                         M.CENTRED_N_COMMITTED_REPLICAS)
+        lv = M.centred_stored1_levels()
+        self.assertEqual(sorted({i["sn"] for i in insts if i["kind"] == "cell1"}), sorted(lv.values()))
+        self.assertEqual(sorted({i["sn"] for i in insts if i["kind"] == "cell0"}), [M.CENTRED_SN0_LEVEL_V])
+        # stored-'1' instances sit at the committed reference only (no second committed level)
+        self.assertTrue(all(i["roff"] == 0.0 for i in insts if i["kind"] == "cell1"))
+        self.assertEqual(sum(1 for i in insts if i["kind"] == "cell1" and i["sn"] == lv["window_edge"]),
+                         M.CENTRED_N_COMMITTED_REPLICAS)
 
 
 if __name__ == "__main__":
