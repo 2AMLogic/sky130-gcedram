@@ -86,6 +86,26 @@ class Generator(unittest.TestCase):
         # the design netlist's own hash is recorded, so a device change is visible
         self.assertIn(G.design_sha256(), deck)
 
+    def test_parse_design_devices_passes_design_netlist_and_returns_dict(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "gain_cell_2t.spice"
+            p.write_text(
+                "XM_WR sn wl bl GND nfet_wr L=0.15\n+ nrs=0.69\n"
+                "XM_RD rbl sn rwl GND nfet_rd L=0.18\n+ nrs=0.35\n"
+            )
+            orig = R.DESIGN_NETLIST
+            try:
+                R.DESIGN_NETLIST = p
+                self.assertEqual(
+                    R.parse_design_devices(),
+                    {"M_WR": ("nfet_wr", "L=0.15  nrs=0.69"), "M_RD": ("nfet_rd", "L=0.18  nrs=0.35")},
+                )
+                p.write_text("XM_WR sn wl bl GND nfet_wr L=0.15\n")
+                with self.assertRaisesRegex(RuntimeError, r"^could not parse M_WR/M_RD from design/gain_cell_2t\.spice$"):
+                    R.parse_design_devices()
+            finally:
+                R.DESIGN_NETLIST = orig
+
     def test_phase2_knobs_match_the_cold_corner_baseline(self):
         self.assertEqual(G.BASELINE_KNOBS, V.BASELINE)
 

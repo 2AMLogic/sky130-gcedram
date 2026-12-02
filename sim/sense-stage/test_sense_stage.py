@@ -45,6 +45,26 @@ class Generated(unittest.TestCase):
         self.assertIn(f"{rm} {rp}", net)
         self.assertNotIn(".include", net.replace("* ", ""))
 
+    def test_design_cell_cards_passes_design_netlist_in_wr_rd_order(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "gain_cell_2t.spice"
+            p.write_text(
+                "XM_RD rbl sn rwl GND nfet_rd L=0.18\n+ nrs=0.35\n"
+                "XM_WR sn wl bl GND nfet_wr L=0.15\n+ nrs=0.69\n"
+            )
+            orig = G.DESIGN_NETLIST
+            try:
+                G.DESIGN_NETLIST = p
+                self.assertEqual(
+                    G.design_cell_cards(),
+                    (("nfet_wr", "L=0.15  nrs=0.69"), ("nfet_rd", "L=0.18  nrs=0.35")),
+                )
+                p.write_text("XM_RD rbl sn rwl GND nfet_rd L=0.18\n")
+                with self.assertRaisesRegex(RuntimeError, r"^could not parse M_WR/M_RD from design/gain_cell_2t\.spice$"):
+                    G.design_cell_cards()
+            finally:
+                G.DESIGN_NETLIST = orig
+
     def test_body_has_no_control_or_end(self):
         for line in G.NETLIST_PATH.read_text().splitlines():
             self.assertFalse(line.lower().startswith((".control", ".end")), line)

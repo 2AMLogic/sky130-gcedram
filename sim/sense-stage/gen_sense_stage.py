@@ -37,7 +37,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "retention"))
 from derive_retention import load_extracted_c_sn  # noqa: E402
 sys.path.insert(0, str(REPO / "sim"))
-from _evidence_common import VDD_V, fmt_g6, load_json, parse_cards  # noqa: E402
+from _evidence_common import VDD_V, fmt_g6, load_json, parse_bitcell_cards, parse_cards  # noqa: E402
 from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "sense_stage.spice"
@@ -153,17 +153,10 @@ def variant_paths(variant: str | None) -> tuple[Path, Path]:
     return HERE / f"sense_stage_{variant}.spice", HERE / f"request_{variant}.json"
 
 
-def design_cell_cards() -> tuple[str, str]:
+def design_cell_cards() -> tuple[tuple[str, str], tuple[str, str]]:
     """(model, trailing params) of M_WR and M_RD from design/gain_cell_2t.spice."""
-    text = re.sub(r"\n\+", " ", DESIGN_NETLIST.read_text())
-    out = {}
-    for line in text.splitlines():
-        m = re.match(r"^X(M_WR|M_RD)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$", line)
-        if m:
-            out[m.group(1)] = (m.group(6), m.group(7).strip())
-    if set(out) != {"M_WR", "M_RD"}:
-        raise RuntimeError("could not parse M_WR/M_RD from design/gain_cell_2t.spice")
-    return out["M_WR"], out["M_RD"]
+    devs = parse_bitcell_cards(DESIGN_NETLIST)
+    return devs["M_WR"], devs["M_RD"]
 
 
 def sn_mv_tag(sn_v: float) -> str:

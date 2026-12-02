@@ -498,5 +498,65 @@ class MinPassingTail(unittest.TestCase):
         self.assertEqual(C.min_passing_tail([]), None)
 
 
+class ParseBitcellCards(unittest.TestCase):
+    """Verbatim M_WR/M_RD bitcell card reader shared by loaded-column and sense-stage (issue #529),
+    distinct from `parse_cards` which normalizes parameter whitespace."""
+
+    def test_committed_bitcell_netlist_preserves_verbatim_param_spacing(self):
+        design = C.REPO_ROOT / "design" / "gain_cell_2t.spice"
+        devs = C.parse_bitcell_cards(design)
+        self.assertEqual(set(devs), {"M_WR", "M_RD"})
+        norm = C.parse_cards(design)
+        for dev in ("M_WR", "M_RD"):
+            model, params = devs[dev]
+            self.assertEqual(model, "sky130_fd_pr__nfet_01v8")
+            self.assertIn("nrd=0.69047619047619  nrs=0.69047619047619", params)
+            self.assertEqual(" ".join(params.split()), norm[dev][2])
+
+    def test_continuation_joining_and_distinct_write_read_cards(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "gain_cell_2t.spice"
+            p.write_text(
+                "* header comment\n"
+                "**.subckt gain_cell_2t wl bl rwl rbl\n"
+                "XM_RD rbl sn rwl GND nfet_rd L=0.18 W=0.84\n"
+                "+  nrs=0.35 m=2   \n"
+                "XM_OTHER a b c d nfet_aux L=0.15 W=1.0\n"
+                "XM_WR sn wl bl GND nfet_wr L=0.15 W=0.42\n"
+                "+ nrs=0.69 m=1\n"
+                ".end\n"
+            )
+            self.assertEqual(
+                C.parse_bitcell_cards(p),
+                {
+                    "M_RD": ("nfet_rd", "L=0.18 W=0.84   nrs=0.35 m=2"),
+                    "M_WR": ("nfet_wr", "L=0.15 W=0.42  nrs=0.69 m=1"),
+                },
+            )
+
+    def test_missing_card_preserves_runtime_error(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name, body in (
+                ("empty.spice", "* no cards\n.end\n"),
+                ("wr_only.spice", "XM_WR sn wl bl GND nfet L=0.15 W=0.42\n"),
+                ("rd_only.spice", "XM_RD rbl sn rwl GND nfet L=0.15 W=0.42\n"),
+            ):
+                with self.subTest(case=name):
+                    p = Path(d) / name
+                    p.write_text(body)
+                    with self.assertRaisesRegex(
+                        RuntimeError,
+                        r"^could not parse M_WR/M_RD from design/gain_cell_2t\.spice$",
+                    ):
+                        C.parse_bitcell_cards(p)
+
+    def test_loaded_column_and_sense_stage_delegate_without_reinlining(self):
+        for rel in ("sim/loaded-column/run_loaded_column.py", "sim/sense-stage/gen_sense_stage.py"):
+            src = (C.REPO_ROOT / rel).read_text()
+            self.assertIn("parse_bitcell_cards(DESIGN_NETLIST)", src, rel)
+            self.assertNotIn("X(M_WR|M_RD)", src, rel)
+            self.assertNotIn("could not parse M_WR/M_RD", src, rel)
+
+
 if __name__ == "__main__":
     unittest.main()
