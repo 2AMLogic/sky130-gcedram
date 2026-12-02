@@ -802,6 +802,31 @@ class Row2eGrade(unittest.TestCase):
         self.assertEqual((g["grade"]["point"], g["grade"]["ci_upper"], g["grade"]["ci_lower"]), ("PASS", "FAIL", "PASS"))
         self.assertEqual(g["grade"]["n_points_fail_ci_upper"], 2)
 
+    def test_grid_uses_largest_sigma_and_each_largest_interval_endpoint(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        fits = [c["latch_offset"]["probit_fit_nominal_d"] for c in summary["corners"]]
+        fits[2].update(sigma_mv=24.0, sigma_ci95_mv=[21.0, 25.0])
+        fits[3].update(sigma_mv=23.0, sigma_ci95_mv=[22.0, 28.0])
+        # This corner passes its local 120 mV requirement. The worst corner requires 144 mV.
+        vref = summary["reference"]["reference_v"]
+        self._set_window(summary, groups, "tt_mm", -40, 0.60, vref + 0.140)
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(d["grade"]["n_points_fail"], 2)
+        for p in d["corners"][0]["points"].values():
+            self.assertEqual(p["threshold_6sigma_mv"], 144.0)
+            self.assertEqual(p["threshold_6sigma_ci95_mv"], [132.0, 168.0])
+            self.assertTrue(p["per_state_margin_pass_ci_lower"])
+            self.assertFalse(p["per_state_margin_pass_ci_upper"])
+
+    def test_legacy_full_separation_uses_only_groups_passing_2a(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        self._set_window(summary, groups, "ss_mm", -40, 0.80, 0.89)  # 90 mV fails 2a
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(d["grade"]["smallest_2a_passing_separation_vs_6sigma"], "PASS")
+        self._set_window(summary, groups, "ss_mm", -40, 0.80, 0.91)  # 110 mV passes 2a, fails 6 sigma
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(d["grade"]["smallest_2a_passing_separation_vs_6sigma"], "FAIL")
+
     def test_unresolvable_corner_prevents_a_pass(self):
         # the grid above passes everywhere; a corner whose sigma cannot be graded turns
         # that PASS into NOT_GRADABLE, never leaves it a pass, whatever the margins say
@@ -820,7 +845,9 @@ class Row2eGrade(unittest.TestCase):
                 c[field] = value
             g = A.grade_row2e_centred(summary, groups, run_id="R")
             self.assertEqual(g["grade"]["point"], "NOT_GRADABLE", field)
-            self.assertEqual(g["grade"]["n_points_not_gradable"], 2, field)
+            self.assertEqual(g["grade"]["n_points_not_gradable"], 30, field)
+            self.assertEqual(len(g["grade"]["not_gradable_points"]), 30)
+            self.assertEqual(g["corners"][0]["not_gradeable_reason"], "worst_corner_unknown")
             bad = g["corners"][3]
             self.assertEqual(bad["corner_grade"], "not_gradable", field)
             self.assertEqual(bad["not_gradeable_reason"], reason, field)
@@ -831,7 +858,7 @@ class Row2eGrade(unittest.TestCase):
         self._set_window(summary, groups, "fs_mm", -40, 0.60, vref + 0.100)
         summary["corners"][3]["n_no_definite_polarity"] = 3
         g = A.grade_row2e_centred(summary, groups, run_id="R")
-        self.assertEqual((g["grade"]["n_points_fail"], g["grade"]["n_points_not_gradable"]), (2, 2))
+        self.assertEqual((g["grade"]["n_points_fail"], g["grade"]["n_points_not_gradable"]), (2, 28))
 
     def test_grade_refuses_a_reference_or_a_grid_that_is_not_the_committed_one(self):
         summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
@@ -948,20 +975,18 @@ class Row2eGrade(unittest.TestCase):
         self.assertEqual((m["corner"], m["temp_c"], m["age"], m["limiting_state"]), ("fs_mm", -40, "refresh_bound", "stored1"))
         self.assertAlmostEqual(m["per_state_margin_mv"], -49.3402, places=4)
         self.assertLess(m["per_state_margin_ratio"], 0)
-        # the best any inside-window point does: sf/-40 C refresh-bound, 73.6610 mV = 0.46 x 6 sigma
-        # (the largest sigma sits where the margin is already at its floor)
+        # A common sigma makes the extrema follow the actual margins.
         r = d["worst_case"]["per_state_margin_ratio_inside_window"]
-        self.assertEqual((r["corner"], r["temp_c"], r["age"]), ("sf_mm", -40, "refresh_bound"))
-        self.assertAlmostEqual(r["per_state_margin_mv"], 73.6610, places=4)
-        self.assertAlmostEqual(r["per_state_margin_ratio"], 0.4559, places=4)
-        self.assertAlmostEqual(r["shortfall_mv"], 87.907, places=3)
-        # the best point on the grid reaches 0.70 x 6 sigma (fs/125 C, the smallest sigma)
+        self.assertEqual((r["corner"], r["temp_c"], r["age"]), ("ff_mm", -40, "refresh_bound"))
+        self.assertAlmostEqual(r["per_state_margin_mv"], 73.6117, places=4)
+        self.assertAlmostEqual(r["per_state_margin_ratio"], 0.4556, places=4)
+        self.assertAlmostEqual(r["shortfall_mv"], 87.9563, places=4)
         b = d["worst_case"]["per_state_margin_ratio_best"]
-        self.assertEqual((b["corner"], b["temp_c"]), ("fs_mm", 125))
-        self.assertAlmostEqual(b["per_state_margin_ratio"], 0.7034, places=4)
-        # ... while the per-group half-window form (separation >= 12 sigma) passes 26 of 30:
-        # the two forms are not the same grade at one committed reference
+        self.assertEqual((b["corner"], b["temp_c"], b["age"]), ("sf_mm", 125, "fresh"))
+        self.assertAlmostEqual(b["per_state_margin_ratio"], 0.4582, places=4)
+        # #466's midpoint upper bound and #391's smallest 2a-passing separation.
         self.assertEqual((d["grade"]["n_points_separation_pass"], d["grade"]["n_points_half_window_pass"]), (26, 26))
+        self.assertEqual(d["grade"]["smallest_2a_passing_separation_vs_6sigma"], "FAIL")
         hw = d["worst_case"]["half_window"]
         self.assertEqual((hw["corner"], hw["temp_c"], hw["age"]), ("fs_mm", -40, "refresh_bound"))
         self.assertAlmostEqual(hw["half_window_mv"], 12.2400, places=4)
@@ -970,11 +995,11 @@ class Row2eGrade(unittest.TestCase):
         self.assertAlmostEqual(hwp["half_window_mv"], 73.7384, places=4)
         ss = next(c for c in d["corners"] if (c["corner"], c["temp_c"]) == ("ss_mm", -40))["points"]["refresh_bound"]
         self.assertAlmostEqual(ss["per_state_margin_mv"], 73.6126, places=4)
-        self.assertAlmostEqual(ss["per_state_margin_ratio"], 0.4967, places=4)
-        self.assertFalse(ss["separation_pass"])                             # 147.5 mV < 12 sigma = 296.4 mV
+        self.assertAlmostEqual(ss["per_state_margin_ratio"], 0.4556, places=4)
+        self.assertFalse(ss["separation_pass"])                             # 147.5 mV < 12 sigma = 323.136 mV
         ff = next(c for c in d["corners"] if (c["corner"], c["temp_c"]) == ("ff_mm", -40))["points"]["refresh_bound"]
-        self.assertTrue(ff["separation_pass"])                              # 648.6 mV >= 313.1 mV ...
-        self.assertFalse(ff["per_state_margin_pass"])                       # ... yet 73.6 mV < 156.5 mV
+        self.assertTrue(ff["separation_pass"])                              # 648.6 mV >= 323.136 mV ...
+        self.assertFalse(ff["per_state_margin_pass"])                       # ... yet 73.6 mV < 161.568 mV
         # every corner carries its PVT point, counts, sigma and mu with intervals, and the fit quality
         for c in d["corners"]:
             self.assertEqual((c["n_samples"], c["n_failed_samples"], c["n_no_definite_polarity"]), (128, 0, 0))
@@ -986,7 +1011,8 @@ class Row2eGrade(unittest.TestCase):
             self.assertGreater(f["mu_ci95_mv"][1], f["mu_mv"])
             self.assertEqual(c["corner_grade"], "fail")
             for p in c["points"].values():
-                self.assertEqual(p["sigma_mv"], f["sigma_mv"])
+                self.assertEqual(p["sigma_mv"], w["sigma_mv"])
+                self.assertEqual(p["sigma_ci95_mv"], w["sigma_ci95_mv"])
         # what the grade does not claim
         cl = d["claims"]
         self.assertTrue(cl["row_2e_graded"])

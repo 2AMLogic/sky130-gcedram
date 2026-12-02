@@ -639,7 +639,8 @@ def _sig6(x: float | None) -> float | None:
 
 
 def grade_row2e_point(stored0_rbl_min_v: float, stored1_rbl_max_v: float, reference_v: float,
-                      sigma_mv: float | None, sigma_ci95_mv: list[float | None] | None) -> dict:
+                      sigma_mv: float | None, sigma_ci95_mv: list[float | None] | None,
+                      *, complete_sigma_grid: bool = True) -> dict:
     """Per-decision grade of ONE grid point (process x temperature x age) at ``reference_v``.
 
     ``s0`` = min V(rbl|0) and ``s1`` = max V(rbl|1) at ``t_sense`` (the row 2a quantities);
@@ -656,7 +657,8 @@ def grade_row2e_point(stored0_rbl_min_v: float, stored1_rbl_max_v: float, refere
     half_mv = sep_mv / 2
     m0, m1 = (s0 - vref) * 1e3, (vref - s1) * 1e3
     m = min(m0, m1)
-    quantities = (("separation", sep_mv, kk), ("half_window", half_mv, k), ("per_state_margin", m, k))
+    quantities = (("separation", sep_mv, kk), ("half_window", half_mv, k),
+                  ("per_state_margin", m, k), ("full_separation_6sigma", sep_mv, k))
     res: dict = dict(
         stored0_rbl_min_v=s0, stored1_rbl_max_v=s1, reference_v=vref,
         separation_mv=sep_mv, half_window_mv=half_mv,
@@ -687,7 +689,9 @@ def grade_row2e_point(stored0_rbl_min_v: float, stored1_rbl_max_v: float, refere
         # requirement, so _ci_upper is the conservative flag
         thresholds = [mult * sigma_mv] + res[f"threshold_{int(mult)}sigma_ci95_mv"]
         for suffix, t in zip(("", "_ci_lower", "_ci_upper"), thresholds):
-            res[f"{q}_pass{suffix}"] = None if t is None else bool(value >= t)
+            # A missing fit can only raise the maximum over known sigmas.
+            if t is not None and (complete_sigma_grid or value < t):
+                res[f"{q}_pass{suffix}"] = value >= t
     return res
 
 
@@ -707,23 +711,27 @@ def row2e_sources(centred_summary: Path, loaded_column_summary: Path) -> dict:
     return dict(centred_summary=one(centred_summary), loaded_column_summary=one(loaded_column_summary))
 
 
-def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float) -> dict:
-    """One Q6 corner: its fitted offset, its two ages graded, and why it cannot be graded if so."""
+def _row2e_fit_problem(c: dict) -> str | None:
+    fit = c["latch_offset"]["probit_fit_nominal_d"]
+    if fit.get("fit") != "ok":
+        return "offset_fit_not_identifiable"
+    sigma, ci = fit.get("sigma_mv"), fit.get("sigma_ci95_mv")
+    if sigma is None or not ci or len(ci) != 2 or any(v is None for v in ci) or not 0 < ci[0] <= sigma <= ci[1]:
+        return "sigma_interval_open"
+    if c.get("missing_values"):
+        return "missing_values"
+    if c.get("n_failed_samples"):
+        return "failed_samples"
+    if c.get("n_no_definite_polarity"):
+        return "unresolved_trials"
+    return None
+
+
+def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float, fit_problem: str | None,
+                  worst_sigma: float | None, worst_bounds: list[float] | None, complete_sigma_grid: bool) -> dict:
+    """Retain this corner's measured fit and grade its two ages on the common sigma basis."""
     base, temp = key[0].removesuffix("_mm"), key[1]
     fit = c["latch_offset"]["probit_fit_nominal_d"]
-    sigma, ci = fit.get("sigma_mv"), fit.get("sigma_ci95_mv")
-    reasons = []
-    if fit.get("fit") != "ok":
-        reasons.append("offset_fit_not_identifiable")
-    if sigma is None or not ci or len(ci) != 2 or any(v is None for v in ci) or not ci[0] <= ci[1]:
-        reasons.append("sigma_interval_open")
-    if c.get("missing_values"):
-        reasons.append("missing_values")
-    if c.get("n_failed_samples"):
-        reasons.append("failed_samples")
-    if c.get("n_no_definite_polarity"):
-        reasons.append("unresolved_trials")
-    gradeable = not reasons
     points = {}
     for age in ROW2E_AGES:
         g = by_group[(base, temp, age)]
@@ -734,7 +742,8 @@ def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float) ->
             if w.get(name) is None or abs(w[name] - value) > ROW2E_CONSISTENCY_V:
                 raise ValueError(f"centred summary and the loaded-column summary disagree at {key[0]}/{temp} C "
                                  f"{age}: {name} {w.get(name)} vs {value}")
-        points[age] = grade_row2e_point(s0, s1, vref, sigma if gradeable else None, ci if gradeable else None)
+        points[age] = grade_row2e_point(s0, s1, vref, None if fit_problem else worst_sigma,
+                                        None if fit_problem else worst_bounds, complete_sigma_grid=complete_sigma_grid)
 
     def decisions(x: dict) -> dict:
         return {k: x[k] for k in ("trials", "correct", "errors", "p_correct", "p_correct_ci95", "wrong_sign_fraction",
@@ -747,15 +756,17 @@ def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float) ->
         n_samples=c["n_samples"], n_failed_samples=c["n_failed_samples"],
         failed_sample_indices=list(c.get("failed_sample_indices") or []), distinct_seeds=c["distinct_seeds"],
         missing_values=c.get("missing_values"), n_no_definite_polarity=c.get("n_no_definite_polarity"),
-        latch_offset=dict(n_decisions=n_dec, fit=fit.get("fit"), sigma_mv=sigma, sigma_ci95_mv=ci, mu_mv=fit.get("mu_mv"),
+        latch_offset=dict(n_decisions=n_dec, fit=fit.get("fit"), sigma_mv=fit.get("sigma_mv"),
+                          sigma_ci95_mv=fit.get("sigma_ci95_mv"), mu_mv=fit.get("mu_mv"),
                           mu_ci95_mv=fit.get("mu_ci95_mv"), goodness_of_fit=fit.get("goodness_of_fit"),
                           basis=c["latch_offset"].get("basis")),
         empirical_error_rate_upper95=_sig6(rule_of_three_upper(n_dec)),
         end_to_end_at_reference=dict(stored0=decisions(cr.get("stored0") or {}),
                                      stored1={lvl: decisions(v) for lvl, v in (cr.get("stored1") or {}).items()}),
-        gradeable=gradeable, not_gradeable_reason=reasons[0] if reasons else None,
+        fit_gradeable=fit_problem is None, gradeable=None not in flags,
+        not_gradeable_reason=fit_problem or ("worst_corner_unknown" if None in flags else None),
         points=points,
-        corner_grade=("not_gradable" if not gradeable else "fail" if False in flags else "pass"),
+        corner_grade=("fail" if False in flags else "not_gradable" if None in flags else "pass"),
     )
 
 
@@ -778,14 +789,23 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
         raise ValueError(f"summary covers {len(corners)} corner(s), not the Q6 15-point grid "
                          f"({len(M.CENTRED_CORNERS)} corners): row 2e is graded on the full grid")
     by_group = {(g["corner"], g["temp_c"], g["age"]): g for g in groups}
-    out = [_row2e_corner(key, corners[key], by_group, vref) for key in M.CENTRED_CORNERS]
+    problems = {key: _row2e_fit_problem(c) for key, c in corners.items()}
+    fits = [c["latch_offset"]["probit_fit_nominal_d"] for key, c in corners.items() if problems[key] is None]
+    worst_sigma = max((f["sigma_mv"] for f in fits), default=None)
+    # Maximize each endpoint separately: the widest upper bound can be at a different corner.
+    worst_bounds = [max(f["sigma_ci95_mv"][i] for f in fits) for i in (0, 1)] if fits else None
+    complete = len(fits) == len(corners)
+    out = [_row2e_corner(key, corners[key], by_group, vref, problems[key], worst_sigma, worst_bounds, complete)
+           for key in M.CENTRED_CORNERS]
     pts = [(c, age, p) for c in out for age, p in c["points"].items()]
-    fitted = [c for c in out if c["gradeable"]]
+    fitted = [c for c in out if c["fit_gradeable"]]
     fpts = [(c, age, p) for c in fitted for age, p in c["points"].items()]
 
-    def verdict(flag: str) -> str:
-        counts = {v: sum(1 for *_x, p in pts if p[flag] is v) for v in (True, False, None)}
-        return "FAIL" if counts[False] else "NOT_GRADABLE" if counts[None] else "PASS"
+    def verdict(flag: str, points: list) -> str:
+        flags = {p[flag] for _, _, p in points}
+        if False in flags:
+            return "FAIL"
+        return "PASS" if flags == {True} else "NOT_GRADABLE"
 
     def short(c: dict, age: str, p: dict) -> dict:
         return dict(corner=c["corner"], temp_c=c["temp_c"], age=age, limiting_state=p["limiting_state"],
@@ -805,8 +825,8 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
         return short(*min(items, key=lambda x: key(x[2]))) if items else None
 
     grade = dict(
-        point=verdict("per_state_margin_pass"), ci_upper=verdict("per_state_margin_pass_ci_upper"),
-        ci_lower=verdict("per_state_margin_pass_ci_lower"),
+        point=verdict("per_state_margin_pass", pts), ci_upper=verdict("per_state_margin_pass_ci_upper", pts),
+        ci_lower=verdict("per_state_margin_pass_ci_lower", pts),
         n_points_pass=sum(1 for *_x, p in pts if p["per_state_margin_pass"] is True),
         n_points_fail=sum(1 for *_x, p in pts if p["per_state_margin_pass"] is False),
         n_points_not_gradable=sum(1 for *_x, p in pts if p["per_state_margin_pass"] is None),
@@ -816,12 +836,15 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
         n_points_fail_ci_lower=sum(1 for *_x, p in pts if p["per_state_margin_pass_ci_lower"] is False),
         n_points_separation_pass=sum(1 for *_x, p in pts if p["separation_pass"] is True),
         n_points_half_window_pass=sum(1 for *_x, p in pts if p["half_window_pass"] is True),
+        smallest_2a_passing_separation_vs_6sigma=verdict("full_separation_6sigma_pass",
+                                                         [x for x in pts if x[2]["passes_2a"]]),
         failing_points=[short(*x) for x in pts if x[2]["per_state_margin_pass"] is False],
-        not_gradable_points=[dict(corner=c["corner"], temp_c=c["temp_c"], age=age, reason=c["not_gradeable_reason"])
-                             for c, age, _p in pts if not c["gradeable"]],
+        not_gradable_points=[dict(corner=c["corner"], temp_c=c["temp_c"], age=age,
+                                  reason=c["not_gradeable_reason"])
+                             for c, age, p in pts if p["per_state_margin_pass"] is None],
         basis=("the grade is the point estimate over all 30 grid points, a fail at any one of them failing the "
-               "row; ci_upper re-grades every point with sigma at its 95 % upper bound (conservative), ci_lower "
-               "with the lower bound (optimistic); a corner that cannot be graded leaves the row NOT_GRADABLE "
+               "row; ci_upper uses the largest of the individual 95 % upper bounds over the grid, ci_lower "
+               "the largest lower bound. An incomplete set of usable fits leaves the row NOT_GRADABLE "
                "unless some other point already fails it"),
     )
     sig = max(fitted, key=lambda c: c["latch_offset"]["sigma_mv"]) if fitted else None
@@ -849,7 +872,7 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
         criterion=dict(
             form="m_i = min(V(rbl|0)_min - V_REF, V_REF - V(rbl|1)_max) >= 6 sigma at every grid point i "
                  "(process x temperature x age); m_i is the row 2a sense level of that state against the ONE "
-                 "committed reference, sigma that corner's input-referred latch offset",
+                 "committed reference, sigma the largest fitted input-referred latch offset sigma over all 15 corners",
             sigma_per_decision=ROW2E_SIGMA_PER_DECISION, separation_sigma=ROW2E_SEPARATION_SIGMA,
             decision_record=ROW2E_DECISION_RECORD, grid_record=ROW2E_Q6_RECORD,
             half_window_vs_per_state_margin=("half_window = separation / 2 >= 6 sigma, equivalently separation >= "
