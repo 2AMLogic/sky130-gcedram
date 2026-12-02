@@ -159,6 +159,18 @@ class Analysis(unittest.TestCase):
             self.assertEqual(A.main([str(p)]), 1)
             self.assertEqual(list(Path(td).glob("sense_*")), [])
 
+    def test_gzipped_report_reproduces_the_committed_summary(self):
+        import gzip
+        done = [p for p in sorted(RESULTS.glob("klt_report_*.json"))
+                if (RESULTS / f"sense_summary_{p.stem.split('klt_report_')[1]}.json").exists()]
+        rid = done[0].stem.split("klt_report_")[1]
+        with tempfile.TemporaryDirectory() as td:
+            gz = Path(td) / (done[0].name + ".gz")
+            gz.write_bytes(gzip.compress(done[0].read_bytes()))
+            self.assertEqual(A.main([str(gz)]), 0)
+            for name in (f"sense_summary_{rid}.json", f"sense_points_{rid}.csv"):
+                self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
+
     def test_summary_scope_and_claims(self):
         for s in RESULTS.glob("sense_summary_*.json"):
             d = json.loads(s.read_text())

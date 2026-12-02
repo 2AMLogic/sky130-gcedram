@@ -28,8 +28,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import gzip
-import json
 import sys
 from pathlib import Path
 
@@ -37,7 +35,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import DELTA_V_V, PROPOSED_RANGE_SCOPE, PROPOSED_RANGE_STATUS  # noqa: E402
-from _evidence_common import decided, klt_provenance, measurements_of  # noqa: E402
+from _evidence_common import batch_fleet_jobs, check_clean_report, check_new_outputs, decided, klt_provenance  # noqa: E402
+from _evidence_common import load_json, measurements_of, report_run_id, write_dict_csv, write_summary_json  # noqa: E402
 import gen_closed_loop as G  # noqa: E402
 
 RESOLVE_V = DELTA_V_V                  # VDD/2, as sim/sense-stage / sim/aged-read
@@ -290,22 +289,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("report", type=Path)
     a = ap.parse_args(argv)
     v = G.variant(a.variant)
-    name = a.report.name[:-3] if a.report.name.endswith(".gz") else a.report.name   # reports are committed gzipped
-    stem = name[:-len(".json")] if name.endswith(".json") else name
     prefix = f"klt_report_{a.variant}_"
-    if not stem.startswith(prefix):
+    try:
+        run_id = report_run_id(a.report, prefix)
+    except ValueError:
         print(f"report name must be {prefix}<RUN_ID>.json", file=sys.stderr)
         return 2
-    run_id = stem[len(prefix):]
     pts_csv = a.report.with_name(f"closed_loop_points_{a.variant}_{run_id}.csv")
     sum_json = a.report.with_name(f"closed_loop_summary_{a.variant}_{run_id}.json")
-    for p in (pts_csv, sum_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    rep = json.loads(gzip.open(a.report, "rt").read() if a.report.suffix == ".gz" else a.report.read_text())
-    if rep.get("status") != "pass" or rep.get("errored"):
-        print(f"report status {rep.get('status')!r}, {rep.get('errored')} errored corners: results not produced", file=sys.stderr)
+    if not check_new_outputs(pts_csv, sum_json):
+        return 2
+    rep = load_json(a.report)
+    if not check_clean_report(rep):
         return 1
     rows, corners = [], []
     for c in rep["corners"]:
@@ -314,15 +309,12 @@ def main(argv: list[str] | None = None) -> int:
             s["paired"] = paired_block(c, v)
         rows += r
         corners.append(s)
-    with pts_csv.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    write_dict_csv(pts_csv, rows)
     paired = next((c["paired"] for c in corners if "paired" in c), None)
     summary = dict(
         run_id=run_id, variant=v["name"], dwell_ns=v["dwell_ns"], cycles=v["cycles"], role=v["role"],
         status=PROPOSED_RANGE_STATUS, scope=PROPOSED_RANGE_SCOPE, **klt_provenance(rep),
-        batch_fleet_jobs=sorted({f.get("job_id") for f in rep.get("environment", {}).get("remote", {}).get("fleet", []) if f.get("job_id")}),
+        batch_fleet_jobs=batch_fleet_jobs(rep),
         sources=dict(deck=G.paths(v)[0].name, latch="design/sense_latch.spice (corrected, issue #293 provenance)",
                      cell="design/gain_cell_2t.spice with layout-drawn AD/AS/PD/PS",
                      rtl_trace=str(G.TRACE_PATH.relative_to(G.REPO)), waveforms={k: w[0] for k, w in G.WAVEFORMS.items()}),
@@ -341,7 +333,7 @@ def main(argv: list[str] | None = None) -> int:
         verdicts=verdicts(corners, v),
         **({"paired": paired} if paired else {}),
         corners=corners)
-    sum_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(sum_json, summary)
     print(f"wrote {pts_csv.name} and {sum_json.name}")
     return 0
 

@@ -550,6 +550,102 @@ def c_sn_provenance_json(prov: dict) -> dict:
 
 
 # --------------------------------------------------------------------------
+# Analyzer I/O helpers (issue #487) -- the report-id parse, append-only
+# output guard, clean-report gate, CSV/summary writers, fleet-job list and
+# monotone-from-above search that aged-read, closed-loop-refresh,
+# refresh-op, sense-stage, write-disturb and refresh-energy each retyped
+# inline (three spellings of the run-id parse, one of them leaking a gzip
+# handle and three unable to read the committed `.json.gz` spelling). Each
+# helper reproduces the inline copy's bytes and stderr message exactly: the
+# emitted files are pinned by the committed evidence (sim/check_append_only.py)
+# and the messages and exit codes 0/1/2 are every bench's CLI contract.
+# --------------------------------------------------------------------------
+
+def report_run_id(path: Path, prefix: str = "klt_report_") -> str:
+    """`<RUN_ID>` of a klt report file name `{prefix}<RUN_ID>.json` or
+    `.json.gz` (klt reports are committed under both spellings): the gzip
+    suffix, then the `.json` suffix, then `prefix` are stripped in that
+    order. `prefix` is the family's stem -- `klt_report_{variant}_` for
+    closed-loop-refresh -- and a name that does not carry it raises
+    ValueError, so a caller can refuse it with its own exit 2 instead of
+    writing a mis-named output."""
+    name = Path(path).name
+    if name.endswith(".gz"):
+        name = name[:-len(".gz")]
+    if name.endswith(".json"):
+        name = name[:-len(".json")]
+    if not name.startswith(prefix):
+        raise ValueError(f"report name {Path(path).name!r} does not start with {prefix!r}")
+    return name[len(prefix):]
+
+
+def check_new_outputs(*paths: Path) -> bool:
+    """Append-only guard of every analyzer (CLAUDE.md: sim/ results are
+    append-only evidence): False after naming the first existing path on
+    stderr (the caller's exit 2) if any output already exists, else True.
+    Call it BEFORE loading the report, so a refusal never parses a
+    (possibly large, gzipped) report first."""
+    for p in paths:
+        if p.exists():
+            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
+            return False
+    return True
+
+
+def check_clean_report(rep: dict) -> bool:
+    """Clean-report gate of every analyzer: True only for a `pass` report
+    with no errored corner; otherwise names the status and the errored
+    count on stderr (the caller's exit 1) and returns False."""
+    if rep.get("status") != "pass" or rep.get("errored"):
+        print(f"report status {rep.get('status')!r}, {rep.get('errored')} errored corners: results not produced",
+              file=sys.stderr)
+        return False
+    return True
+
+
+def write_dict_csv(path: Path, rows: list[dict], *, lineterminator: str | None = None) -> None:
+    """Write `rows` as a CSV whose header is the first row's keys, in
+    order. `lineterminator=None` keeps the csv module's default dialect
+    (`\\r\\n`, the bytes the committed points CSVs carry);
+    `lineterminator="\\n"` is write-disturb's spelling."""
+    kw = {} if lineterminator is None else {"lineterminator": lineterminator}
+    with path.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), **kw)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def write_summary_json(path: Path, summary: dict, *, indent: int = 1, default=None) -> None:
+    """Write `json.dumps(summary, indent=indent, default=default)` plus one
+    trailing newline -- the exact bytes of every committed
+    `*_summary_*.json`. `default=str` is refresh-energy's spelling; the
+    default (`None`) raises on a non-serialisable value before the file is
+    opened, exactly like the inline `write_text(json.dumps(...) + "\\n")`
+    did."""
+    path.write_text(json.dumps(summary, indent=indent, default=default) + "\n")
+
+
+def batch_fleet_jobs(rep: dict) -> list[str]:
+    """Sorted unique non-empty `job_id`s of the batch fleet jobs in a klt
+    report's `environment.remote.fleet` ([] when absent) -- the
+    `batch_fleet_jobs` key of the aged-read and closed-loop summaries."""
+    remote = (rep.get("environment") or {}).get("remote") or {}
+    return sorted({f.get("job_id") for f in (remote.get("fleet") or []) if f.get("job_id")})
+
+
+def min_passing_tail(ok: list[bool]) -> int | None:
+    """Lowest index `k` such that every entry from `k` on passes -- the
+    monotone-from-above threshold of refresh-op's minimal passing pulse
+    and sense-stage's minimum resolvable level -- or None when `ok` is
+    empty or its last entry fails (nothing at or above the top of the grid
+    passes)."""
+    k = len(ok)
+    while k > 0 and ok[k - 1]:
+        k -= 1
+    return None if k == len(ok) else k
+
+
+# --------------------------------------------------------------------------
 # SPICE number / waveform helpers (issue #58) -- shared by
 # sim/bitcell-transient/run_bitcell_transient.py and
 # sim/loaded-column/run_loaded_column.py (and, via the latter, the
