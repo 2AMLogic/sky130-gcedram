@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import csv
 import gzip
+import hashlib
 import json
 import random
 import sys
@@ -484,7 +485,8 @@ class CentredReference(unittest.TestCase):
                          [("fs_mm", -40, "fresh"), ("fs_mm", -40, "refresh_bound")])
         self.assertTrue(all(o["stored1_margin_v"] < 0 for o in outside))
         rep = self._synthetic_centred_report("ss_mm", -40, 4, sigma_mv=20.0, seed=1)
-        res = A.summarize_centred_corner(A.centred_rows(rep))
+        ss_res = A.summarize_centred_corner(A.centred_rows(rep))
+        res = ss_res
         for age in ("fresh", "refresh_bound"):
             self.assertTrue(res["window_2a_at_reference"][age]["reference_inside_window"])
         # the window-edge group: the committed (rounded) level minus its stored-'1' sense level
@@ -492,6 +494,14 @@ class CentredReference(unittest.TestCase):
         self.assertAlmostEqual(w["half_window_v"], 0.825097 - 0.7514844, places=9)
         self.assertAlmostEqual(w["stored0_margin_v"], 0.8989613 - 0.825097, places=9)
         self.assertLess(w["half_window_v"], w["stored0_margin_v"])
+        # the smallest half-window is taken among the corners whose window contains the reference;
+        # fs/-40 C is listed separately as outside, never as "the smallest margin"
+        wc = A.centred_worst_case([res, A.summarize_centred_corner(A.centred_rows(
+            self._synthetic_centred_report("fs_mm", -40, 4, sigma_mv=20.0, seed=1)))])
+        self.assertEqual((wc["smallest_2a_half_window_inside_window"]["corner"], wc["smallest_2a_half_window_inside_window"]["age"]),
+                         ("ss_mm", "refresh_bound"))
+        self.assertAlmostEqual(wc["smallest_2a_half_window_inside_window"]["half_window_v"], 0.825097 - 0.7514844, places=9)
+        self.assertEqual([o["corner"] for o in wc["corners_with_reference_outside_2a_window"]], ["fs_mm", "fs_mm"])
 
     def test_centred_main_writes_new_files_only_and_needs_monte_carlo(self):
         rep = self._synthetic_centred_report("tt_mm", 27, 4, sigma_mv=20.0, seed=3)
@@ -517,6 +527,92 @@ class CentredReference(unittest.TestCase):
             (Path(td) / "klt_report_centred_Y.json").write_text(json.dumps(bad))
             self.assertEqual(A.main([str(Path(td) / "klt_report_centred_Y.json")]), 1)
             self.assertFalse((Path(td) / "centred_summary_Y.json").exists())
+
+    @staticmethod
+    def _centred_reports() -> list[tuple[Path, str]]:
+        """(report, run id) for every committed centred campaign that has a summary."""
+        out = []
+        for rep in sorted(RESULTS.glob("klt_report_centred_[0-9]*.json*")):
+            rid = rep.name.removesuffix(".gz").removesuffix(".json").split("klt_report_centred_", 1)[1]
+            if (RESULTS / f"centred_summary_{rid}.json").exists():
+                out.append((rep, rid))
+        return out
+
+    def test_committed_centred_summary_reproduces_from_its_report(self):
+        for rep, rid in self._centred_reports():
+            with tempfile.TemporaryDirectory() as td:
+                (Path(td) / rep.name).write_bytes(rep.read_bytes())
+                self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
+                for name in (f"centred_summary_{rid}.json", f"centred_points_{rid}.csv"):
+                    self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
+
+    def test_centred_main_refuses_to_overwrite(self):
+        for rep, _rid in self._centred_reports():
+            self.assertEqual(A.main([str(rep)]), 2)
+
+    def test_committed_centred_results_cover_the_q6_grid(self):
+        docs = self._centred_reports()
+        self.assertTrue(docs, "no committed centred campaign")
+        n_fit = M.CENTRED_MC_N * (M.CENTRED_N_COMMITTED_REPLICAS + len(M.CENTRED_PROBE_OFFSETS_MV) * M.CENTRED_N_PROBE_REPLICAS)
+        for rep, rid in docs:
+            d = json.loads((RESULTS / f"centred_summary_{rid}.json").read_text())
+            self.assertEqual([(c["corner"], c["temp_c"]) for c in d["corners"]], M.CENTRED_CORNERS)
+            self.assertEqual((d["klt_status"], d["corner_count"], d["klt_errored"]),
+                             ("pass", M.CENTRED_MC_N * len(M.CENTRED_CORNERS), 0))
+            self.assertEqual((d["monte_carlo"]["n"], d["monte_carlo"]["seed"]), (M.CENTRED_MC_N, M.CENTRED_MC_SEED))
+            self.assertEqual(d["reference"]["reference_v"], 0.825097)
+            self.assertEqual(d["worker_pdk_stamp_comparisons"], ["match"])     # comparable, unlike the older runs
+            self.assertEqual(d["batch_job_ids"], [f["job_id"] for f in d["batch_fleet"]])
+            self.assertTrue(all(f["state"] == "done" and f["exit_code"] == "0" for f in d["batch_fleet"]))
+            for c in d["corners"]:
+                self.assertEqual((c["n_samples"], c["n_failed_samples"], c["missing_values"], c["n_no_definite_polarity"]),
+                                 (M.CENTRED_MC_N, 0, 0, 0))
+                self.assertEqual(c["distinct_seeds"], M.CENTRED_MC_N)           # samples really differ
+                f = c["latch_offset"]["probit_fit_nominal_d"]
+                self.assertEqual(f["fit"], "ok")
+                self.assertLess(f["sigma_ci95_mv"][0], f["sigma_mv"])           # sigma with its interval, per corner
+                self.assertGreater(f["sigma_ci95_mv"][1], f["sigma_mv"])
+                self.assertEqual(c["latch_offset"]["n_decisions"], n_fit)
+                self.assertGreater(c["latch_offset"]["replica_disagreements"], 0)  # mismatch really acts
+                self.assertEqual(c["committed_reference"]["stored0"]["trials"], M.CENTRED_MC_N * M.CENTRED_N_COMMITTED_REPLICAS)
+                for st in c["committed_reference"]["stored1"].values():
+                    self.assertEqual(st["trials"], M.CENTRED_MC_N * M.CENTRED_N_COMMITTED_REPLICAS)
+                    # the select edge disturbs the storage node below its pre-read level
+                    self.assertLess(st["sn_at_enable_mean_v"], st["sn_level_v"] - 0.1)
+                if (c["corner"], c["temp_c"]) == ("fs_mm", -40):
+                    for w in c["window_2a_at_reference"].values():
+                        self.assertFalse(w["reference_inside_window"])
+                    for st in c["committed_reference"]["stored1"].values():   # reported, not hidden; latch agrees
+                        self.assertGreater(st["wrong_sign_fraction"], 0.5)
+                        self.assertLess(st["p_correct"], 0.5)
+                else:
+                    self.assertTrue(all(w["reference_inside_window"] for w in c["window_2a_at_reference"].values()))
+            out = d["worst_case"]["corners_with_reference_outside_2a_window"]
+            self.assertEqual([(o["corner"], o["temp_c"]) for o in out], [("fs_mm", -40), ("fs_mm", -40)])
+            wc = d["worst_case"]["sigma"]                                         # worst-case temperature stated
+            self.assertEqual(wc["temp_c"], -40)
+            self.assertEqual(wc["sigma_mv"], max(c["latch_offset"]["probit_fit_nominal_d"]["sigma_mv"] for c in d["corners"]))
+            self.assertFalse(d["claims"]["row_2e_graded"])
+            self.assertFalse(d["claims"]["reference_validated"])
+            self.assertFalse(d["claims"]["offset_yield_validated"])
+            rows = list(csv.DictReader((RESULTS / f"centred_points_{rid}.csv").open()))
+            self.assertEqual(len(rows), len(M.CENTRED_CORNERS) * M.CENTRED_MC_N * len(M.centred_instances()))
+            self.assertTrue(all(r["klt_status"] == "pass" for r in rows))
+
+    def test_committed_centred_report_is_the_sharded_fleet_run_of_the_committed_deck(self):
+        for rep, _rid in self._centred_reports():
+            raw = rep.read_bytes()
+            report = json.loads(gzip.decompress(raw) if rep.name.endswith(".gz") else raw)
+            self.assertEqual((report["status"], report["corner_count"], report["passed"], report["errored"]),
+                             ("pass", M.CENTRED_MC_N * len(M.CENTRED_CORNERS), M.CENTRED_MC_N * len(M.CENTRED_CORNERS), 0))
+            env = report["environment"]
+            self.assertEqual(env["netlist_sha256"], hashlib.sha256(M.CENTRED_NETLIST_PATH.read_bytes()).hexdigest())
+            self.assertEqual(env["models_lib_sha256"], "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84")
+            self.assertEqual(len(env["remote"]["fleet"]), -(-M.CENTRED_MC_N * len(M.CENTRED_CORNERS) // M.CENTRED_BATCH["max_units_per_job"]))
+            self.assertEqual(len({c["monte_carlo"]["seed"] for c in report["corners"]}), M.CENTRED_MC_N * len(M.CENTRED_CORNERS))
+            req = json.loads(M.CENTRED_REQUEST_PATH.read_text())
+            self.assertEqual([m["name"] for m in report["corners"][0]["measurements"]],
+                             [m["name"] for m in req["measurements"]])
 
 
 if __name__ == "__main__":

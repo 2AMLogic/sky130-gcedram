@@ -527,7 +527,8 @@ def centred_worst_case(summ: list[dict]) -> dict:
     sig = max(fitted, key=lambda c: _fit_of(c)["sigma_mv"]) if fitted else None
     sig_u = max(fitted, key=ci_upper) if fitted else None
     ages = [(c, age, w) for c in summ for age, w in c["window_2a_at_reference"].items()]
-    half = min(ages, key=lambda x: x[2]["half_window_v"])
+    inside = [x for x in ages if x[2]["reference_inside_window"]]
+    half = min(inside, key=lambda x: x[2]["half_window_v"]) if inside else None
     outside = [dict(corner=c["corner"], temp_c=c["temp_c"], age=age, stored1_margin_v=w["stored1_margin_v"],
                     stored1_rbl_max_v=w["stored1_rbl_max_v"])
                for c, age, w in ages if not w["reference_inside_window"]]
@@ -543,14 +544,40 @@ def centred_worst_case(summ: list[dict]) -> dict:
     s1w = max(s1, key=lambda x: x[2]["din_mean_mv"]) if s1 else None
     return dict(
         sigma=corner_of(sig), sigma_by_ci_upper=corner_of(sig_u),
-        smallest_2a_half_window=dict(corner=half[0]["corner"], temp_c=half[0]["temp_c"], age=half[1],
-                                     **{k: half[2][k] for k in ("half_window_v", "stored1_margin_v", "stored0_margin_v")}),
+        smallest_2a_half_window_inside_window=None if half is None else dict(
+            corner=half[0]["corner"], temp_c=half[0]["temp_c"], age=half[1],
+            **{k: half[2][k] for k in ("half_window_v", "stored1_margin_v", "stored0_margin_v")}),
         corners_with_reference_outside_2a_window=outside,
         least_stored1_margin_end_to_end=None if s1w is None else dict(
             corner=s1w[0]["corner"], temp_c=s1w[0]["temp_c"], level=s1w[1], din_mean_mv=s1w[2]["din_mean_mv"],
             p_correct=s1w[2]["p_correct"], wrong_sign_fraction=s1w[2]["wrong_sign_fraction"]),
-        basis=("worst = largest fitted sigma / smallest per-state 2a margin at the committed reference / least "
-               "negative stored-'1' differential measured end to end; a report of extremes, not a grade"),
+        basis=("worst = largest fitted sigma / smallest per-state 2a margin at the committed reference among the "
+               "corners whose window contains it / every corner where it does not / least negative stored-'1' "
+               "differential measured end to end; a report of extremes, not a grade"),
+    )
+
+
+def centred_provenance(rep: dict) -> dict:
+    """Provenance of the sharded centred campaign: the ``klt_provenance`` fields, with
+    the fleet record (one entry per shard job) where a single-job report has one job id."""
+    env = rep.get("environment", {})
+    remote = env.get("remote") or {}
+    fleet = remote.get("fleet") or []
+    stamps = sorted({((f.get("worker_environment") or {}).get("pdk") or {}).get("stamp_text", "unknown") for f in fleet})
+    cmps = sorted({((f.get("worker_environment") or {}).get("pdk_stamp_comparison") or {}).get("status", "unknown")
+                   for f in fleet})
+    return dict(
+        klt_status=rep.get("status"), corner_count=rep.get("corner_count"),
+        klt_errored=rep.get("errored"), monte_carlo=env.get("monte_carlo"),
+        batch_job_ids=[f.get("job_id") for f in fleet] or [remote.get("job_id")],
+        batch_fleet=[{k: f.get(k) for k in ("job_id", "state", "exit_code", "resumed", "instance_type",
+                                            "lifecycle", "elapsed_seconds", "runner_klt_version")}
+                     for f in fleet],
+        batch_max_concurrent_jobs=remote.get("max_concurrent_jobs"),
+        runner_compatibility=remote.get("runner_compatibility"),
+        worker_pdk_stamps=stamps, worker_pdk_stamp_comparisons=cmps,
+        netlist_sha256=env.get("netlist_sha256"), models_lib_sha256=env.get("models_lib_sha256"),
+        engine_version=env.get("engine_version"),
     )
 
 
@@ -561,7 +588,7 @@ def centred_summary(rep: dict, summ: list[dict], run_id: str) -> dict:
         scope=("end-to-end 4-row column + latch at ONE committed centred reference over the Q6 15-point grid "
                "(tt/ss/ff/sf/fs x -40/27/125 C), VDD=1.8 V, sky130 *_mm sections (MC_MM_SWITCH=1); PROPOSED, "
                "not ratified (spec/macro-pass-conditions-q6-fallback-decision.md)"),
-        **klt_provenance(rep, pre_batch=dict(klt_errored=rep.get("errored"), monte_carlo=env.get("monte_carlo"))),
+        **centred_provenance(rep),
         reference=dict(M.centred_reference(), stored1_pre_read_levels_v=M.centred_stored1_levels()),
         assumptions=dict(t_window_s=T_WINDOW_S, resolve_v=RESOLVE_V, c_rbl_f=M.G.C_RBL_F, vrbl_v=M.G.VRBL_V,
                          t_en_after_select_s=M.G.T_EN_S - M.G.T_READ_S, t_stop_s=M.T_STOP_S,

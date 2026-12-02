@@ -892,7 +892,7 @@
         "role": "testbench",
         "path": "sim/sense-mismatch/request_row2e_centred.json",
         "passed": true,
-        "content_hash": "sha256:e1ea6fae9fe325cd785984c14abb989b11f79d6663344ac73726f1ec042e431f"
+        "content_hash": "sha256:858b3254eda8477d3e2c5a3ffe9477786a59544d7450137f82a54f6923bfd6fc"
       },
       {
         "check": "present",
