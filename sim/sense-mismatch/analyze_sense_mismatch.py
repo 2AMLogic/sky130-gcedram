@@ -22,8 +22,9 @@ the per-sample report is tens of MB) and writes NEW files next to it
   (issue #485): writes ``row2e_grade_<RUN_ID>.json`` -- row 2e in its per-decision form
   (issue #466, PROPOSED): at the ONE committed reference, every point of the Q6
   15-point grid x fresh/refresh-bound is graded on ``min(V(rbl|0)_min - V_ref,
-  V_ref - V(rbl|1)_max) >= 6 sigma`` with that corner's fitted latch offset sigma (point
-  estimate; the 95 % CI bounds beside it), joined from the centred summary and the
+  V_ref - V(rbl|1)_max) >= 6 sigma`` with the largest fitted latch offset sigma across all
+  15 corners. The sensitivity checks use the largest lower and upper 95 % endpoints
+  separately. The grade joins the centred summary with the
   committed 2a summary. The per-group half-window (``separation / 2 >= 6 sigma``, i.e.
   ``separation >= 12 sigma``) is reported next to it as the upper bound it is. Pure
   reduction of committed JSON: no report is re-read and nothing above changes.
@@ -746,21 +747,27 @@ def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float, fi
                                         None if fit_problem else worst_bounds, complete_sigma_grid=complete_sigma_grid)
 
     def decisions(x: dict) -> dict:
-        return {k: x[k] for k in ("trials", "correct", "errors", "p_correct", "p_correct_ci95", "wrong_sign_fraction",
-                                  "din_mean_mv", "din_min_mv", "din_max_mv") if x.get(k) is not None}
+        result = {k: x[k] for k in ("trials", "correct", "errors", "p_correct", "p_correct_ci95",
+                                    "wrong_sign_fraction", "din_mean_mv", "din_min_mv", "din_max_mv")
+                  if x.get(k) is not None}
+        trials, errors = x.get("trials"), x.get("errors")
+        if trials and errors is not None:
+            result["error_rate_ci95"] = wilson(errors, trials)
+            if errors == 0:
+                result["error_rate_upper95_zero_errors"] = _sig6(rule_of_three_upper(trials))
+        return result
+
     cr = c.get("committed_reference") or {}
-    n_dec = c["latch_offset"]["n_decisions"]
     flags = [p["per_state_margin_pass"] for p in points.values()]
     return dict(
         corner=key[0], temp_c=temp, supply_v=M.VDD_V, base_corner=base,
         n_samples=c["n_samples"], n_failed_samples=c["n_failed_samples"],
         failed_sample_indices=list(c.get("failed_sample_indices") or []), distinct_seeds=c["distinct_seeds"],
         missing_values=c.get("missing_values"), n_no_definite_polarity=c.get("n_no_definite_polarity"),
-        latch_offset=dict(n_decisions=n_dec, fit=fit.get("fit"), sigma_mv=fit.get("sigma_mv"),
+        latch_offset=dict(n_decisions=c["latch_offset"]["n_decisions"], fit=fit.get("fit"), sigma_mv=fit.get("sigma_mv"),
                           sigma_ci95_mv=fit.get("sigma_ci95_mv"), mu_mv=fit.get("mu_mv"),
                           mu_ci95_mv=fit.get("mu_ci95_mv"), goodness_of_fit=fit.get("goodness_of_fit"),
                           basis=c["latch_offset"].get("basis")),
-        empirical_error_rate_upper95=_sig6(rule_of_three_upper(n_dec)),
         end_to_end_at_reference=dict(stored0=decisions(cr.get("stored0") or {}),
                                      stored1={lvl: decisions(v) for lvl, v in (cr.get("stored1") or {}).items()}),
         fit_gradeable=fit_problem is None, gradeable=None not in flags,
@@ -914,15 +921,15 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
                    "at the committed reference per stored state"),
         ),
         unresolved_tail=dict(
-            statement=("The criterion is a Gaussian-model statement about a rate no run here observes: the "
-                       "grade compares nominal sense levels with a fitted sigma, and everything beyond the "
-                       "error rates the trials resolve is extrapolation of that model."),
+            statement=("At a margin of six sigma, Phi(-6) is the one-sided error probability for a zero-mean "
+                       "Gaussian offset. This extrapolation omits the fitted systematic offset mu."),
             model_one_sided_error_at_threshold=_sig6(_phi(-ROW2E_SIGMA_PER_DECISION)),
             empirical_resolution=dict(
-                decisions_per_corner=(min(c["latch_offset"]["n_decisions"] for c in fitted) if fitted else None),
-                error_rate_upper95=(min(c["empirical_error_rate_upper95"] for c in fitted) if fitted else None),
-                basis="rule of three (exact one-sided 95 % bound, zero errors) on the stored-'0' decisions the "
-                      "sigma fit uses: nothing smaller is observed"),
+                source="corners[].end_to_end_at_reference",
+                basis="Each corner, stored state and pre-read level has its own error count, trial count and "
+                      "two-sided 95 % Wilson error-rate interval. Only zero observed errors in a nonempty "
+                      "condition give the exact one-sided 95 % upper bound 1 - 0.05^(1/trials). "
+                      "The stored-'0' probe sweep supplies the latch fit."),
             goodness_of_fit_exceptions=[
                 dict(corner=c["corner"], temp_c=c["temp_c"], pearson_chi2=g["pearson_chi2"], dof=g["dof"],
                      chi2_per_dof=round(g["pearson_chi2"] / g["dof"], 4) if g["dof"] else None,

@@ -638,6 +638,7 @@ class Row2eGrade(unittest.TestCase):
     are untouched; the grade is a new append-only JSON derived from them."""
 
     AGES = ("fresh", "refresh_bound")
+    BASELINE_GRADE = RESULTS / "row2e_grade_20261202T063939Z.json"
 
     @staticmethod
     def _window(s1_v: float, s0_v: float, vref: float) -> dict:
@@ -818,6 +819,25 @@ class Row2eGrade(unittest.TestCase):
             self.assertTrue(p["per_state_margin_pass_ci_lower"])
             self.assertFalse(p["per_state_margin_pass_ci_upper"])
 
+    def test_error_bounds_use_only_trials_at_each_reference_condition(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        cr = summary["corners"][0]["committed_reference"]
+        cr["stored1"]["window_edge"] = dict(trials=100, errors=1, correct=99, p_correct=0.99)
+        cr["stored1"]["excluded_worst"] = dict(trials=0, errors=0, correct=0)
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        corner = d["corners"][0]
+        self.assertEqual(corner["latch_offset"]["n_decisions"], 10752)
+        self.assertNotIn("empirical_error_rate_upper95", corner)
+        self.assertNotIn("error_rate_upper95", d["unresolved_tail"]["empirical_resolution"])
+        ref = corner["end_to_end_at_reference"]
+        self.assertEqual(ref["stored0"]["error_rate_upper95_zero_errors"], 0.00194845)  # 0 / 1536
+        error = ref["stored1"]["window_edge"]
+        self.assertEqual(error["error_rate_ci95"], [0.001767, 0.054486])  # Wilson interval for 1 / 100
+        self.assertNotIn("error_rate_upper95_zero_errors", error)
+        empty = ref["stored1"]["excluded_worst"]
+        self.assertNotIn("error_rate_upper95_zero_errors", empty)
+        self.assertIsNone(empty.get("error_rate_ci95"))
+
     def test_legacy_full_separation_uses_only_groups_passing_2a(self):
         summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
         self._set_window(summary, groups, "ss_mm", -40, 0.80, 0.89)  # 90 mV fails 2a
@@ -923,19 +943,21 @@ class Row2eGrade(unittest.TestCase):
         self.assertEqual(cm.exception.code, 0)
         self.assertIn("klt_report_[cell_]<RUN_ID>.json[.gz]", buf.getvalue())
 
-    def _committed(self) -> tuple[Path, dict]:
-        docs = sorted(RESULTS.glob("row2e_grade_[0-9]*.json"))
-        self.assertTrue(docs, "no committed row 2e grade")
-        doc = docs[-1]
-        return doc, json.loads(doc.read_text())
-
     def test_committed_grade_reproduces_from_the_committed_inputs(self):
-        doc, d = self._committed()
-        src = RESULTS / f"centred_summary_{d['sources']['centred_summary']['run_id']}.json"
-        self.assertTrue(src.exists(), src)
-        got = A.grade_row2e_centred(json.loads(src.read_text()), M.column_groups(), run_id=d["run_id"],
-                                    sources=A.row2e_sources(src, M.LOADED_COLUMN_SUMMARY))
-        self.assertEqual(got, d)
+        docs = sorted(RESULTS.glob("row2e_grade_[0-9]*.json"))
+        self.assertIn(self.BASELINE_GRADE, docs)
+        for doc in docs:
+            with self.subTest(grade=doc.name):
+                d = json.loads(doc.read_text())
+                centred = M.REPO / d["sources"]["centred_summary"]["path"]
+                loaded = M.REPO / d["sources"]["loaded_column_summary"]["path"]
+                groups = [g for g in json.loads(loaded.read_text())["groups"] if g["scope"] == "column_all_rows"]
+                got = A.grade_row2e_centred(json.loads(centred.read_text()), groups,
+                                            run_id=d["run_id"], sources=A.row2e_sources(centred, loaded))
+                self.assertEqual(got, d)
+
+    def test_committed_margins_match_column_levels(self):
+        d = json.loads(self.BASELINE_GRADE.read_text())
         # independent recompute of the graded quantity from the two committed inputs only
         vref = d["reference"]["reference_v"]
         self.assertEqual(vref, 0.825097)
@@ -949,7 +971,7 @@ class Row2eGrade(unittest.TestCase):
             self.assertEqual(p["separation_pass"], g["worst_case_separation_v"] * 1e3 >= p["threshold_12sigma_mv"])
 
     def test_committed_grade_records_the_measured_failure(self):
-        _doc, d = self._committed()
+        d = json.loads(self.BASELINE_GRADE.read_text())
         self.assertEqual(d["status"], A.PROPOSED_RANGE_STATUS)
         self.assertEqual(d["criterion"]["sigma_per_decision"], 6.0)
         self.assertEqual(d["criterion"]["separation_sigma"], 12.0)
@@ -1023,8 +1045,16 @@ class Row2eGrade(unittest.TestCase):
         # the unresolved tail is stated with the rate the trials can resolve
         t = d["unresolved_tail"]
         self.assertEqual(t["model_one_sided_error_at_threshold"], 9.86588e-10)
-        self.assertEqual(t["empirical_resolution"]["decisions_per_corner"], 10752)
-        self.assertEqual(t["empirical_resolution"]["error_rate_upper95"], 2.78582e-4)
+        observed = {(c["corner"], c["temp_c"]): c["end_to_end_at_reference"]["stored0"] for c in d["corners"]}
+        self.assertEqual({key: v["errors"] for key, v in observed.items() if v["errors"]},
+                         {("tt_mm", -40): 2, ("ff_mm", -40): 1, ("sf_mm", -40): 2})
+        for v in observed.values():
+            self.assertEqual(v["trials"], 1536)
+            if v["errors"]:
+                self.assertNotIn("error_rate_upper95_zero_errors", v)
+                self.assertEqual(v["error_rate_ci95"], [round(1 - p, 6) for p in reversed(v["p_correct_ci95"])])
+            else:
+                self.assertEqual(v["error_rate_upper95_zero_errors"], 0.00194845)
         self.assertEqual([(e["corner"], e["temp_c"]) for e in t["goodness_of_fit_exceptions"]], [("fs_mm", -40)])
 
 

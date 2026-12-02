@@ -678,7 +678,11 @@
     ],
     "din_mean_mv": 74.2811,
     "din_min_mv": 74.1294,
-    "din_max_mv": 74.5748
+    "din_max_mv": 74.5748,
+    "error_rate_ci95": [
+     0.000357,
+     0.004735
+    ]
    },
    "stored1": {
     "corner": "fs_mm",
@@ -695,18 +699,21 @@
     "wrong_sign_fraction": 0.855469,
     "din_mean_mv": 38.0364,
     "din_min_mv": -587.405,
-    "din_max_mv": 75.3529
+    "din_max_mv": 75.3529,
+    "error_rate_ci95": [
+     0.815905,
+     0.852995
+    ]
    }
   },
   "basis": "worst = largest fitted sigma (its temperature stated) / smallest per-state margin at the committed reference over the grid / smallest margin-to-6-sigma ratio among the points whose window contains the reference / largest ratio any point reaches / smallest per-group half-window, over the grid and over the groups that pass row 2a / lowest end-to-end P(correct) at the committed reference per stored state"
  },
  "unresolved_tail": {
-  "statement": "The criterion is a Gaussian-model statement about a rate no run here observes: the grade compares nominal sense levels with a fitted sigma, and everything beyond the error rates the trials resolve is extrapolation of that model.",
+  "statement": "At a margin of six sigma, Phi(-6) is the one-sided error probability for a zero-mean Gaussian offset. This extrapolation omits the fitted systematic offset mu.",
   "model_one_sided_error_at_threshold": 9.86588e-10,
   "empirical_resolution": {
-   "decisions_per_corner": 10752,
-   "error_rate_upper95": 0.000278582,
-   "basis": "rule of three (exact one-sided 95 % bound, zero errors) on the stored-'0' decisions the sigma fit uses: nothing smaller is observed"
+   "source": "corners[].end_to_end_at_reference",
+   "basis": "Each corner, stored state and pre-read level has its own error count, trial count and two-sided 95 % Wilson error-rate interval. Only zero observed errors in a nonempty condition give the exact one-sided 95 % upper bound 1 - 0.05^(1/trials). The stored-'0' probe sweep supplies the latch fit."
   },
   "goodness_of_fit_exceptions": [
    {
@@ -770,7 +777,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -783,7 +789,11 @@
      ],
      "din_mean_mv": 74.2811,
      "din_min_mv": 74.1294,
-     "din_max_mv": 74.5748
+     "din_max_mv": 74.5748,
+     "error_rate_ci95": [
+      0.000357,
+      0.004735
+     ]
     },
     "stored1": {
      "window_edge": {
@@ -798,7 +808,11 @@
       "wrong_sign_fraction": 0.05599,
       "din_mean_mv": -289.3122,
       "din_min_mv": -784.909,
-      "din_max_mv": 69.6816
+      "din_max_mv": 69.6816,
+      "error_rate_ci95": [
+       0.042631,
+       0.065069
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -812,7 +826,11 @@
       "wrong_sign_fraction": 0.191406,
       "din_mean_mv": -174.2715,
       "din_min_mv": -795.354,
-      "din_max_mv": 72.7584
+      "din_max_mv": 72.7584,
+      "error_rate_ci95": [
+       0.164407,
+       0.20306
+      ]
      }
     }
    },
@@ -942,7 +960,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -955,7 +972,12 @@
      ],
      "din_mean_mv": 78.384,
      "din_min_mv": 74.8187,
-     "din_max_mv": 81.8208
+     "din_max_mv": 81.8208,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -970,7 +992,11 @@
       "wrong_sign_fraction": 0.005859,
       "din_mean_mv": -486.1658,
       "din_min_mv": -765.525,
-      "din_max_mv": 45.7029
+      "din_max_mv": 45.7029,
+      "error_rate_ci95": [
+       0.002209,
+       0.009377
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -984,7 +1010,11 @@
       "wrong_sign_fraction": 0.02474,
       "din_mean_mv": -386.5562,
       "din_min_mv": -787.686,
-      "din_max_mv": 55.2965
+      "din_max_mv": 55.2965,
+      "error_rate_ci95": [
+       0.019737,
+       0.03601
+      ]
      }
     }
    },
@@ -1114,7 +1144,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1127,7 +1156,12 @@
      ],
      "din_mean_mv": 85.7974,
      "din_min_mv": 76.9137,
-     "din_max_mv": 92.4968
+     "din_max_mv": 92.4968,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -1142,7 +1176,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -570.7771,
       "din_min_mv": -704.02,
-      "din_max_mv": -39.2342
+      "din_max_mv": -39.2342,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      },
      "excluded_worst": {
       "trials": 1536,
@@ -1156,7 +1195,11 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -534.0496,
       "din_min_mv": -712.629,
-      "din_max_mv": -11.0074
+      "din_max_mv": -11.0074,
+      "error_rate_ci95": [
+       0.000115,
+       0.003679
+      ]
      }
     }
    },
@@ -1286,7 +1329,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1299,7 +1341,12 @@
      ],
      "din_mean_mv": 74.2044,
      "din_min_mv": 74.1451,
-     "din_max_mv": 74.2676
+     "din_max_mv": 74.2676,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -1314,7 +1361,11 @@
       "wrong_sign_fraction": 0.354167,
       "din_mean_mv": -75.6365,
       "din_min_mv": -742.608,
-      "din_max_mv": 73.9192
+      "din_max_mv": 73.9192,
+      "error_rate_ci95": [
+       0.314667,
+       0.361923
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -1328,7 +1379,11 @@
       "wrong_sign_fraction": 0.579427,
       "din_mean_mv": -15.649,
       "din_min_mv": -679.953,
-      "din_max_mv": 74.1095
+      "din_max_mv": 74.1095,
+      "error_rate_ci95": [
+       0.527115,
+       0.576791
+      ]
      }
     }
    },
@@ -1458,7 +1513,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1471,7 +1525,12 @@
      ],
      "din_mean_mv": 76.603,
      "din_min_mv": 74.8573,
-     "din_max_mv": 78.3468
+     "din_max_mv": 78.3468,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -1486,7 +1545,11 @@
       "wrong_sign_fraction": 0.070964,
       "din_mean_mv": -265.0156,
       "din_min_mv": -817.165,
-      "din_max_mv": 70.2792
+      "din_max_mv": 70.2792,
+      "error_rate_ci95": [
+       0.052043,
+       0.076438
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -1500,7 +1563,11 @@
       "wrong_sign_fraction": 0.184245,
       "din_mean_mv": -154.5716,
       "din_min_mv": -814.209,
-      "din_max_mv": 74.5579
+      "din_max_mv": 74.5579,
+      "error_rate_ci95": [
+       0.159427,
+       0.197649
+      ]
      }
     }
    },
@@ -1630,7 +1697,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1643,7 +1709,12 @@
      ],
      "din_mean_mv": 83.7579,
      "din_min_mv": 75.6983,
-     "din_max_mv": 89.7642
+     "din_max_mv": 89.7642,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -1658,7 +1729,11 @@
       "wrong_sign_fraction": 0.001953,
       "din_mean_mv": -491.4876,
       "din_min_mv": -734.745,
-      "din_max_mv": 49.117
+      "din_max_mv": 49.117,
+      "error_rate_ci95": [
+       0.001013,
+       0.006677
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -1672,7 +1747,11 @@
       "wrong_sign_fraction": 0.009115,
       "din_mean_mv": -391.4077,
       "din_min_mv": -738.242,
-      "din_max_mv": 47.8106
+      "din_max_mv": 47.8106,
+      "error_rate_ci95": [
+       0.004004,
+       0.012778
+      ]
      }
     }
    },
@@ -1802,7 +1881,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1815,7 +1893,11 @@
      ],
      "din_mean_mv": 74.8423,
      "din_min_mv": 74.2396,
-     "din_max_mv": 75.9529
+     "din_max_mv": 75.9529,
+     "error_rate_ci95": [
+      0.000115,
+      0.003679
+     ]
     },
     "stored1": {
      "window_edge": {
@@ -1830,7 +1912,11 @@
       "wrong_sign_fraction": 0.003906,
       "din_mean_mv": -483.9301,
       "din_min_mv": -780.74,
-      "din_max_mv": 69.9851
+      "din_max_mv": 69.9851,
+      "error_rate_ci95": [
+       0.002641,
+       0.010244
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -1844,7 +1930,11 @@
       "wrong_sign_fraction": 0.031901,
       "din_mean_mv": -367.3931,
       "din_min_mv": -757.704,
-      "din_max_mv": 67.6046
+      "din_max_mv": 67.6046,
+      "error_rate_ci95": [
+       0.024214,
+       0.041924
+      ]
      }
     }
    },
@@ -1974,7 +2064,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -1987,7 +2076,12 @@
      ],
      "din_mean_mv": 80.2367,
      "din_min_mv": 76.046,
-     "din_max_mv": 84.7156
+     "din_max_mv": 84.7156,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -2002,7 +2096,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -577.2549,
       "din_min_mv": -722.192,
-      "din_max_mv": -16.4354
+      "din_max_mv": -16.4354,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      },
      "excluded_worst": {
       "trials": 1536,
@@ -2016,7 +2115,11 @@
       "wrong_sign_fraction": 0.002604,
       "din_mean_mv": -534.2768,
       "din_min_mv": -748.816,
-      "din_max_mv": 26.0213
+      "din_max_mv": 26.0213,
+      "error_rate_ci95": [
+       0.000664,
+       0.005727
+      ]
      }
     }
    },
@@ -2146,7 +2249,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2159,7 +2261,12 @@
      ],
      "din_mean_mv": 93.5466,
      "din_min_mv": 79.9625,
-     "din_max_mv": 105.266
+     "din_max_mv": 105.266,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -2174,7 +2281,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -584.2111,
       "din_min_mv": -709.45,
-      "din_max_mv": -208.551
+      "din_max_mv": -208.551,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      },
      "excluded_worst": {
       "trials": 1536,
@@ -2188,7 +2300,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -581.0576,
       "din_min_mv": -717.789,
-      "din_max_mv": -225.323
+      "din_max_mv": -225.323,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      }
     }
    },
@@ -2318,7 +2435,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2331,7 +2447,11 @@
      ],
      "din_mean_mv": 74.2107,
      "din_min_mv": 73.9349,
-     "din_max_mv": 75.6061
+     "din_max_mv": 75.6061,
+     "error_rate_ci95": [
+      0.000357,
+      0.004735
+     ]
     },
     "stored1": {
      "window_edge": {
@@ -2346,7 +2466,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -556.425,
       "din_min_mv": -731.039,
-      "din_max_mv": -24.6454
+      "din_max_mv": -24.6454,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      },
      "excluded_worst": {
       "trials": 1536,
@@ -2360,7 +2485,11 @@
       "wrong_sign_fraction": 0.002604,
       "din_mean_mv": -509.7012,
       "din_min_mv": -749.179,
-      "din_max_mv": 33.4953
+      "din_max_mv": 33.4953,
+      "error_rate_ci95": [
+       0.001791,
+       0.008496
+      ]
      }
     }
    },
@@ -2490,7 +2619,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2503,7 +2631,12 @@
      ],
      "din_mean_mv": 77.6164,
      "din_min_mv": 75.2135,
-     "din_max_mv": 80.8328
+     "din_max_mv": 80.8328,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -2518,7 +2651,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -617.1596,
       "din_min_mv": -750.829,
-      "din_max_mv": -93.9076
+      "din_max_mv": -93.9076,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      },
      "excluded_worst": {
       "trials": 1536,
@@ -2532,7 +2670,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -607.4407,
       "din_min_mv": -768.372,
-      "din_max_mv": -30.5124
+      "din_max_mv": -30.5124,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      }
     }
    },
@@ -2662,7 +2805,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2675,7 +2817,12 @@
      ],
      "din_mean_mv": 85.797,
      "din_min_mv": 78.6066,
-     "din_max_mv": 92.2082
+     "din_max_mv": 92.2082,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -2690,7 +2837,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -586.3771,
       "din_min_mv": -696.451,
-      "din_max_mv": -348.391
+      "din_max_mv": -348.391,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      },
      "excluded_worst": {
       "trials": 1536,
@@ -2704,7 +2856,12 @@
       "wrong_sign_fraction": 0.0,
       "din_mean_mv": -593.601,
       "din_min_mv": -711.561,
-      "din_max_mv": -359.611
+      "din_max_mv": -359.611,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
      }
     }
    },
@@ -2834,7 +2991,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -2847,7 +3003,12 @@
      ],
      "din_mean_mv": 75.0243,
      "din_min_mv": 74.3091,
-     "din_max_mv": 76.0749
+     "din_max_mv": 76.0749,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -2862,7 +3023,11 @@
       "wrong_sign_fraction": 0.640625,
       "din_mean_mv": -3.8249,
       "din_min_mv": -675.501,
-      "din_max_mv": 74.8838
+      "din_max_mv": 74.8838,
+      "error_rate_ci95": [
+       0.589987,
+       0.638608
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -2876,7 +3041,11 @@
       "wrong_sign_fraction": 0.855469,
       "din_mean_mv": 38.0364,
       "din_min_mv": -587.405,
-      "din_max_mv": 75.3529
+      "din_max_mv": 75.3529,
+      "error_rate_ci95": [
+       0.815905,
+       0.852995
+      ]
      }
     }
    },
@@ -3006,7 +3175,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -3019,7 +3187,12 @@
      ],
      "din_mean_mv": 79.2591,
      "din_min_mv": 75.3017,
-     "din_max_mv": 82.3134
+     "din_max_mv": 82.3134,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -3034,7 +3207,11 @@
       "wrong_sign_fraction": 0.270833,
       "din_mean_mv": -120.0853,
       "din_min_mv": -760.055,
-      "din_max_mv": 77.7004
+      "din_max_mv": 77.7004,
+      "error_rate_ci95": [
+       0.223313,
+       0.266245
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -3048,7 +3225,11 @@
       "wrong_sign_fraction": 0.455078,
       "din_mean_mv": -49.5119,
       "din_min_mv": -714.424,
-      "din_max_mv": 77.9266
+      "din_max_mv": 77.9266,
+      "error_rate_ci95": [
+       0.393537,
+       0.442809
+      ]
      }
     }
    },
@@ -3178,7 +3359,6 @@
     },
     "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
    },
-   "empirical_error_rate_upper95": 0.000278582,
    "end_to_end_at_reference": {
     "stored0": {
      "trials": 1536,
@@ -3191,7 +3371,12 @@
      ],
      "din_mean_mv": 87.6691,
      "din_min_mv": 78.5061,
-     "din_max_mv": 95.9611
+     "din_max_mv": 95.9611,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
     },
     "stored1": {
      "window_edge": {
@@ -3206,7 +3391,11 @@
       "wrong_sign_fraction": 0.018229,
       "din_mean_mv": -345.8581,
       "din_min_mv": -729.813,
-      "din_max_mv": 58.6087
+      "din_max_mv": 58.6087,
+      "error_rate_ci95": [
+       0.012642,
+       0.02622
+      ]
      },
      "excluded_worst": {
       "trials": 1536,
@@ -3220,7 +3409,11 @@
       "wrong_sign_fraction": 0.061849,
       "din_mean_mv": -246.8649,
       "din_min_mv": -728.535,
-      "din_max_mv": 74.0451
+      "din_max_mv": 74.0451,
+      "error_rate_ci95": [
+       0.041463,
+       0.06364
+      ]
      }
     }
    },

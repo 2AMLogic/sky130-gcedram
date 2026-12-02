@@ -776,9 +776,10 @@ sigma nominal-fit vs din-fit (mV): tt/-40 25.10/25.11; tt/27 22.98/23.30; tt/125
    charge injection raises the stored-'0' level from the latch-free 0.899 V
    to as much as 0.9186 V at 125 C); correct in 1534-1536 of 1536 at every
    corner. The five errors are all at -40 C (tt 2, ff 1, sf 2), where +74 mV
-   is 2.7-3.0 sigma of the fitted offset. 1536 near-zero-error trials bound a
-   per-decision error rate only to about 0.2 % (one-sided 95 %); nothing
-   smaller is observed.
+   is 2.7-3.0 sigma of the fitted offset. At each of the 12 corners with
+   zero errors in 1536 trials, the exact one-sided 95 % upper bound is
+   0.195 %. The three corners with observed errors have wider upper bounds
+   in their two-sided Wilson intervals.
 
 6. **The storage level actually read is not the pre-read level.** The select
    edge disturbs the selected row's storage node down by 0.15-0.24 V before
@@ -903,7 +904,8 @@ shows the local fits alongside the margins graded on the common basis.
 * **Wrong-sign reads at fs/-40 C** give margins of -47.1181 mV fresh and
   -49.3402 mV refresh-bound. The aged stored-'1' sense level is 0.8744372 V,
   above the 0.825097 V reference. Rows 2a and 2c cover input separation and
-  correct-sign latch operation, respectively.
+  correct-sign latch operation. Both fixed pre-read storage levels also
+  fall below row 2d's 0.9 V bound for stored '1'.
 * **Midpoint upper bound (#466).** Full separation `S >= 12 sigma` would
   leave 6 sigma per state at each group's own midpoint. It passes 26/30 at
   the worst-corner sigma. Both ages at ss/-40 C and fs/-40 C fail it.
@@ -917,22 +919,28 @@ shows the local fits alongside the margins graded on the common basis.
 
 ### What the grade does not establish (the unresolved tail)
 
-* **The 6-sigma rate is a model statement, not an observation.** At the
-  threshold the fitted normal model gives `Phi(-6)` = 9.87e-10 one-sided per
-  decision. The trials resolve a per-decision error rate only down to
-  2.79e-4 (exact one-sided 95 % bound, zero errors, 10752 decisions per
-  corner); at the committed reference, 1536 near-zero-error trials per state
-  bound it to 1.9e-3. Nothing smaller is observed.
+* **Six-sigma extrapolation.** At a margin of six sigma, a zero-mean Gaussian
+  offset gives `Phi(-6)` = 9.87e-10 one-sided per decision. The fit uses
+  10,752 stored-'0' decisions per corner across 13 probe offsets. At the
+  committed reference, 12 of 15 corners recorded zero stored-'0' errors in
+  1,536 trials each, giving an exact one-sided 95 % upper error bound of
+  `1 - 0.05^(1/1536)` = 1.95e-3 (rounded). At -40 C, tt and sf each recorded
+  2/1,536 errors (two-sided 95 % Wilson error-rate interval 0.000357 to
+  0.004735), and ff recorded 1/1,536 (0.000115 to 0.003679). The grade
+  reports counts and intervals separately for stored '0' and each stored-'1'
+  pre-read level at every corner.
 * **The normal offset model is questioned at one corner.** Pearson
   chi-square per dof exceeds 2 only at fs/-40 C (29.2857 on 11 dof, 2.66);
   everywhere else it is 0.24-1.47.
 * **The stored-'1' read is not in sigma.** The grade compares the nominal
   row 2a sense levels with the latch's own offset. Read-device mismatch and
   the post-enable droop are reported end to end in the centred summary and
-  are not folded in: at the committed reference a stored '1' at the
-  window-edge pre-read level is decided correctly in **1017/1536 at ss/-40 C**
+  are not folded in: at the committed reference, each corner uses the same two
+  pre-read storage levels, 0.8989448 V (window edge) and 0.8665059 V
+  (fs/-40 C level). At the window edge a stored '1' is decided correctly in **1017/1536 at ss/-40 C**
   (P(correct) 0.662), and at fs/-40 C in 592/1536 (0.385) at the window-edge
-  level and 253/1536 (0.165) at the fs/-40 C level. A latch-offset
+  level and 253/1536 (0.165) at the fs/-40 C level. At fs/27 C the
+  window-edge count is 1161/1536 (0.756). A latch-offset
   improvement alone would not make the stored-'1' decision at the cold
   weak-read corners.
 * Not in any number: the reference generator's offset (ideal source),
@@ -963,7 +971,6 @@ sense-input capacitance, so these design targets depend on the assumed load.
 
 | File | Content |
 |---|---|
-| `results/row2e_grade_20261202T054201Z.json` | Earlier per-corner diagnostic, using a different sigma at each point (0/30 per-decision passes). |
 | `results/row2e_grade_20261202T063939Z.json` | Worst-corner grade: criterion, reference, both input files (path, sha256, run id), the campaign's provenance, all 15 corners x 2 ages with every field of the rule above, `worst_case`, `unresolved_tail`, `claims`, the 30 `failing_points` |
 
 ```
@@ -977,6 +984,7 @@ reference over the full 15-point grid). The legacy modes are untouched:
 `test_committed_summaries_reproduce_from_committed_reports` and
 `test_committed_centred_summary_reproduces_from_its_report` still byte-check
 every pre-existing summary, and
-`test_committed_grade_reproduces_from_the_committed_inputs` re-derives the
-committed grade from its two inputs and recomputes `separation / 2` and
+`test_committed_grade_reproduces_from_the_committed_inputs` re-derives every
+committed grade from its cited inputs.
+`test_committed_margins_match_column_levels` recomputes `separation / 2` and
 `min(s0 - V_ref, V_ref - s1)` for all 30 groups independently.
