@@ -44,7 +44,7 @@ sys.path.insert(0, str(LC_DIR))
 sys.path.insert(0, str(LC_DIR / "cold-corner"))
 sys.path.insert(0, str(LC_DIR.parent))
 import analyze_variants as AV  # noqa: E402  (cold-corner criteria + evaluate_point)
-from _evidence_common import load_json, sha256_hex  # noqa: E402
+from _evidence_common import check_new_outputs, load_json, sha256_hex, write_summary_json  # noqa: E402
 import gen_column_klt as G  # noqa: E402
 import run_loaded_column as R  # noqa: E402
 import variants as VV  # noqa: E402
@@ -312,10 +312,8 @@ def comparison(ev: dict) -> dict:
 def analyze(run_dir: Path) -> int:
     run_id = run_dir.name
     out_csv, out_json = run_dir / "cases.csv.gz", run_dir / "summary.json"
-    for p in (out_csv, out_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
+    if not check_new_outputs(out_csv, out_json):
+        return 2
     reports = sorted(run_dir.glob("klt_report_*.json.gz"))
     era = detect_era([load_json(p) for p in reports])
     rows, jobs, errors = [], {}, []
@@ -381,7 +379,7 @@ def analyze(run_dir: Path) -> int:
         summary["c_sn_note"] = ("extracted C_SN changed with the regenerated layout (0.605354 -> 0.672741 fF); every "
                                 "deck uses the current value except ref_crbl_10f, which keeps the Phase 2 "
                                 "0.605354 fF so the reproduction gate against the committed Phase 2 rows is unchanged.")
-    out_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(out_json, summary)
     print(f"wrote {out_csv.name} ({len(rows)} rows) and {out_json.name}")
     for vid, e in ev.items():
         print(f"  {vid:28s} {e['n_points_pass']:2d}/{e['n_points']:2d} PASS, min sep {e['min_point_separation_v']}")

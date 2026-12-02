@@ -39,7 +39,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import math
 import re
 import sys
@@ -51,6 +50,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import load_clean_corners, measurements_of, tdec_in_window  # noqa: E402
 from _evidence_common import load_json as read_json  # noqa: E402
+from _evidence_common import write_summary_json  # noqa: E402
 # The #114 contract gate and its thresholds come from _periphery_contract, so the
 # `all_compliant` aggregate below is gated by the same unit-tested function the
 # #114 analyser reports, not by a second copy of it (issue #283). T_PRE_MID_S /
@@ -289,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
                     x = inst_metrics(m, p["name"])
                     w.writerow([proc, temp, p["name"]] + [x[h] for h in (
                         "settle_s", "vrel_v", "dpost_v", "dpre_v", "din_v", "dend_v", "tdec_s", "sn_v", "snmin_v")])
-    sum_path.write_text(json.dumps(summ, indent=1) + "\n")
+    write_summary_json(sum_path, summ)
     print(f"wrote {csv_path.name}, {sum_path.name}")
     return 0
 

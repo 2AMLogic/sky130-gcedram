@@ -5,13 +5,17 @@ Run: python3 -I sim/leakage/test_geometry_leakage.py
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import csv
+import gzip
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -232,6 +236,34 @@ class Analysis(unittest.TestCase):
             (Path(d) / "geom_leakage_points_X.csv").write_text("keep")
             self.assertEqual(A.main([str(rp)]), 2)
             self.assertEqual((Path(d) / "geom_leakage_points_X.csv").read_text(), "keep")
+
+
+class GzipReport(unittest.TestCase):
+    """Issue #500: a ``.json.gz`` report reduces like the plain ``.json`` one. The ``.stem`` run-id parse used to
+    leave ``.json`` inside every output name and the plain-text read could not decompress the report."""
+
+    def test_new_outputs_name_the_run_without_the_json_suffix(self):
+        with tempfile.TemporaryDirectory() as d:
+            outs = A.new_outputs(Path(d) / "klt_report_X.json.gz", "geom_leakage")
+            self.assertEqual([p.name for p in outs], ["geom_leakage_points_X.csv", "geom_leakage_summary_X.json"])
+
+    def test_main_reduces_a_gzipped_report_to_the_committed_points(self):
+        report = sorted(p for p in RES.glob("klt_report_*.json")
+                        if (lambda r: r.get("status") == "pass" and current_pin_report(r))(json.loads(p.read_text())))[-1]
+        run = report.stem.split("klt_report_", 1)[1]
+        points = RES / f"geom_leakage_points_{run}.csv"
+        timestamps = {r["historical_timestamp_utc"] for r in csv.DictReader(points.open(newline=""))}
+        self.assertEqual(len(timestamps), 1)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(A, "rel_path", str):   # outside the repo
+            gz = Path(d) / f"klt_report_{run}.json.gz"
+            gz.write_bytes(gzip.compress(report.read_bytes()))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(A.main([str(gz), "--baseline-timestamp", timestamps.pop()]), 0)
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()),
+                             sorted([gz.name, points.name, f"geom_leakage_summary_{run}.json"]))
+            self.assertEqual((Path(d) / points.name).read_bytes(), points.read_bytes())
+            summary = json.loads((Path(d) / f"geom_leakage_summary_{run}.json").read_text())
+            self.assertEqual(summary["files"]["report"], str(gz))
 
 
 if __name__ == "__main__":

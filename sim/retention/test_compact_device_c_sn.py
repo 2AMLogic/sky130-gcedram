@@ -9,6 +9,8 @@ Run: python3 -I sim/retention/test_compact_device_c_sn.py
 from __future__ import annotations
 
 import copy
+import gzip
+import hashlib
 import io
 import json
 import re
@@ -122,6 +124,34 @@ class CheckCli(unittest.TestCase):
             with redirect_stderr(io.StringIO()) as err:
                 self.assertEqual(M.cmd_check(p), 1)
         self.assertIn(f"DRIFT: {p} does not match a recomputation from the committed inputs", err.getvalue())
+
+
+class ReduceCli(unittest.TestCase):
+    """issue #500: `reduce` reads a `.json.gz` report -- the `.stem` run-id parse left `.json` in the output name and
+    the plain-text read could not decompress it."""
+
+    def test_gzipped_report_reduces_to_the_committed_result(self):
+        committed = json.loads(sorted((HERE / "results").glob(f"{M.RESULT_PREFIX}*.json"))[-1].read_text())
+        report = REPO / committed["inputs"]["report"]
+        run = report.stem.split("klt_report_", 1)[1]
+        with tempfile.TemporaryDirectory() as d:
+            gz = Path(d) / f"klt_report_{run}.json.gz"
+            gz.write_bytes(gzip.compress(report.read_bytes()))
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(M.cmd_reduce(gz), 0)
+            out = Path(d) / f"{M.RESULT_PREFIX}{run}.json"
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), [out.name, gz.name])
+            doc = json.loads(out.read_text())
+            volatile = ("report", "report_sha256")   # the gz copy: a different path, different bytes
+
+            def stable(inputs: dict) -> dict:
+                return {k: v for k, v in inputs.items() if k not in volatile}
+
+            self.assertEqual({k: v for k, v in doc.items() if k != "inputs"},
+                             {k: v for k, v in committed.items() if k != "inputs"})
+            self.assertEqual(stable(doc["inputs"]), stable(committed["inputs"]))
+            self.assertEqual((doc["inputs"]["report"], doc["inputs"]["report_sha256"]),
+                             (str(gz), "sha256:" + hashlib.sha256(gz.read_bytes()).hexdigest()))
 
 
 class Generated(unittest.TestCase):

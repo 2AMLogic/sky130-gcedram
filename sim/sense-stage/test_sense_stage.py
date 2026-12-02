@@ -193,7 +193,7 @@ class SharedDeckEmitters(unittest.TestCase):
         "sense-mismatch/gen_sense_mismatch.py", "column-periphery/gen_column_periphery.py",
         "column-periphery/gen_isolation_study.py", "refresh-op/gen_refresh_op.py",
         "refresh-replay/gen_refresh_replay.py", "aged-read/gen_aged_read.py",
-        "closed-loop-refresh/gen_closed_loop.py",
+        "closed-loop-refresh/gen_closed_loop.py", "sense-opstart/gen_sense_opstart.py",
     )
     SIGNATURES = ("XMWR_", "lmap = {", "vn})=0.45", "bdabs_", '"n%03d"', '".ic " +', "TRIG v(en) VAL=0.9")
 

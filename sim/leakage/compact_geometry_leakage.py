@@ -46,6 +46,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 import gen_geometry_leakage as G  # noqa: E402
 import analyze_geometry_leakage as AN  # noqa: E402
+from _evidence_common import load_json  # noqa: E402
 
 OUT = HERE / "compact-geometry"
 DECK_PATH = OUT / "access_leakage_compact.spice"
@@ -205,7 +206,7 @@ def cmd_reduce(report_path: Path) -> int:
     if outs is None:
         return 2
     pts, summ = outs
-    rep = json.loads(report_path.read_text())
+    rep = load_json(report_path)
     try:
         info = load_all()
         if DECK_PATH.read_text() != render_deck(info):
