@@ -2,6 +2,9 @@
 """Unit tests for the shared SPICE/waveform helpers in _evidence_common.py
 (issue #58). Run: python3 sim/test_evidence_common.py"""
 
+import contextlib
+import io
+import json
 import os
 import sys
 import tempfile
@@ -372,6 +375,127 @@ class CsnProvenanceJson(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm:
             C.c_sn_provenance_json({"extract_json_path": "/etc/passwd"})
         self.assertIn("outside the repo root", str(cm.exception.code))
+
+
+class ReportRunId(unittest.TestCase):
+    """The run-id parse the six analyzers retyped inline in three spellings (issue #487); the
+    `.json.gz` spelling is the one aged-read / sense-stage / write-disturb could not read."""
+
+    def test_plain_and_gzip_names(self):
+        self.assertEqual(C.report_run_id(Path("results/klt_report_20261118T201556Z.json")), "20261118T201556Z")
+        self.assertEqual(C.report_run_id(Path("results/klt_report_20261010T005003Z.json.gz")), "20261010T005003Z")
+        self.assertEqual(C.report_run_id("klt_report_X"), "X")            # no suffix: the stem is the run id
+
+    def test_family_prefix_and_absent_prefix(self):
+        self.assertEqual(C.report_run_id(Path("klt_report_d5030_RUN.json.gz"), "klt_report_d5030_"), "RUN")
+        self.assertEqual(C.report_run_id(Path("klt_report_fine_F.json")), "fine_F")   # refresh-energy's fine run
+        with self.assertRaises(ValueError):
+            C.report_run_id(Path("klt_report_d5030_RUN.json"), "klt_report_d60000_")
+        with self.assertRaises(ValueError):
+            C.report_run_id(Path("sense_summary_RUN.json"))
+
+
+class CheckNewOutputs(unittest.TestCase):
+    """The append-only guard (CLAUDE.md: sim/ results are append-only evidence), one definition
+    for every analyzer; the message and the caller's exit 2 are the committed CLI contract."""
+
+    def test_all_new_is_silent_and_true(self):
+        with tempfile.TemporaryDirectory() as d:
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertTrue(C.check_new_outputs(Path(d) / "a.csv", Path(d) / "b.json"))
+                self.assertTrue(C.check_new_outputs())
+            self.assertEqual(err.getvalue(), "")
+
+    def test_first_existing_path_is_named_once_and_left_alone(self):
+        with tempfile.TemporaryDirectory() as d:
+            new, first, second = Path(d) / "new.csv", Path(d) / "first.json", Path(d) / "second.csv"
+            second.write_text("committed")
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertFalse(C.check_new_outputs(new, second))
+            self.assertEqual(err.getvalue(), f"refusing to overwrite existing evidence file {second}\n")
+            first.write_text("committed")
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertFalse(C.check_new_outputs(new, first, second))
+            self.assertEqual(err.getvalue(), f"refusing to overwrite existing evidence file {first}\n")
+            self.assertEqual((first.read_text(), second.read_text()), ("committed", "committed"))
+            self.assertFalse(new.exists())
+
+
+class CheckCleanReport(unittest.TestCase):
+    def test_clean_pass_is_silent_and_true(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            self.assertTrue(C.check_clean_report({"status": "pass", "errored": 0, "corners": []}))
+        self.assertEqual(err.getvalue(), "")
+
+    def test_failed_or_errored_report_names_status_and_count(self):
+        for rep in ({"status": "fail", "errored": 3}, {"status": "pass", "errored": 1}, {"status": "error", "errored": 10}):
+            with self.subTest(rep=rep), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertFalse(C.check_clean_report(rep))
+                self.assertEqual(err.getvalue(), f"report status {rep['status']!r}, {rep['errored']} errored corners: "
+                                                 "results not produced\n")
+
+
+class WriteDictCsv(unittest.TestCase):
+    ROWS = [dict(corner="tt", temp_c=27, v=1.5, ok=True), dict(corner="sf", temp_c=125, v=None, ok=False)]
+
+    def test_default_dialect_keeps_crlf_and_the_first_rows_column_order(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "points.csv"
+            C.write_dict_csv(p, self.ROWS)
+            self.assertEqual(p.read_bytes(),
+                             b"corner,temp_c,v,ok\r\ntt,27,1.5,True\r\nsf,125,,False\r\n")
+
+    def test_explicit_line_terminator_is_honoured(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "points.csv"
+            C.write_dict_csv(p, self.ROWS, lineterminator="\n")
+            self.assertEqual(p.read_bytes(), b"corner,temp_c,v,ok\ntt,27,1.5,True\nsf,125,,False\n")
+
+
+class WriteSummaryJson(unittest.TestCase):
+    def test_indent_one_and_one_trailing_newline(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "summary.json"
+            C.write_summary_json(p, {"run_id": "X", "klt": {"klt_status": "pass", "corner_count": 10}})
+            self.assertEqual(p.read_text(),
+                             '{\n "run_id": "X",\n "klt": {\n  "klt_status": "pass",\n  "corner_count": 10\n }\n}\n')
+
+    def test_default_hook_passes_through_like_refresh_energy(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "summary.json"
+            C.write_summary_json(p, {"path": Path("/tmp/x")}, default=str)
+            self.assertEqual(json.loads(p.read_text()), {"path": "/tmp/x"})
+            with self.assertRaises(TypeError):           # without the hook a Path is still not serialisable
+                C.write_summary_json(p, {"path": Path("/tmp/x")})
+
+
+class BatchFleetJobs(unittest.TestCase):
+    def test_sorted_unique_non_empty_job_ids(self):
+        rep = {"environment": {"remote": {"fleet": [{"job_id": "j-2"}, {"job_id": "j-1"},
+                                                    {"job_id": "j-2"}, {"job_id": None}, {}]}}}
+        self.assertEqual(C.batch_fleet_jobs(rep), ["j-1", "j-2"])
+
+    def test_absent_fleet_is_empty_not_a_crash(self):
+        for rep in ({}, {"environment": {}}, {"environment": None}, {"environment": {"remote": None}},
+                    {"environment": {"remote": {"fleet": None}}}):
+            with self.subTest(rep=rep):
+                self.assertEqual(C.batch_fleet_jobs(rep), [])
+
+
+class MinPassingTail(unittest.TestCase):
+    """The monotone-from-above search refresh-op (minimal passing pulse) and sense-stage (minimum
+    resolvable level) each carried inline; the same cases test_refresh_op.py pins on
+    `min_pass_from_above`, which now wraps this."""
+
+    def test_lowest_index_whose_whole_tail_passes(self):
+        self.assertEqual(C.min_passing_tail([False, True, False, True, True]), 3)
+        self.assertEqual(C.min_passing_tail([True] * 5), 0)
+        self.assertEqual(C.min_passing_tail([False, True, True]), 1)
+
+    def test_unfound_when_the_top_of_the_grid_fails_or_nothing_is_swept(self):
+        self.assertEqual(C.min_passing_tail([True, True, True, True, False]), None)
+        self.assertEqual(C.min_passing_tail([False]), None)
+        self.assertEqual(C.min_passing_tail([]), None)
 
 
 if __name__ == "__main__":

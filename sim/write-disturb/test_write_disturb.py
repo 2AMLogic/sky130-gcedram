@@ -258,6 +258,16 @@ class Analysis(unittest.TestCase):
             self.assertEqual(A.main([str(p)]), 1)
             self.assertEqual(list(Path(td).glob("disturb_*")), [])
 
+    def test_gzipped_report_reduces_like_the_plain_one(self):
+        import gzip
+        d, _s = self.run_synth(synthetic_report())
+        with tempfile.TemporaryDirectory() as td:
+            gz = Path(td) / "klt_report_SYN.json.gz"
+            gz.write_bytes(gzip.compress((d / "klt_report_SYN.json").read_bytes()))
+            self.assertEqual(A.main([str(gz)]), 0)
+            for name in ("disturb_summary_SYN.json", "disturb_points_SYN.csv", "disturb_halfselect_SYN.csv"):
+                self.assertEqual((Path(td) / name).read_text(), (d / name).read_text(), name)
+
     def test_missing_values_are_counted_not_hidden(self):
         rep = synthetic_report()
         rep["corners"][0]["measurements"].pop(0)
