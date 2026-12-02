@@ -47,7 +47,7 @@ import gen_refresh_op as G  # noqa: E402  (#110 operation reference)
 import gen_write_disturb as WD  # noqa: E402  (extracted-array parser)
 sys.path.insert(0, str(REPO / "sim"))
 from _evidence_common import VDD_V, fmt_g6  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "refresh_energy.spice"
 REQUEST_PATH = HERE / "request.json"
@@ -364,23 +364,20 @@ def build_measurements() -> list[dict]:
                 ]
             for r in range(N_ROWS):
                 for c in range(N_COLS):
-                    sn = f"v(sn_{r}_{c}_{n})"
+                    sn = f"sn_{r}_{c}_{n}"
                     meas += [
-                        {"name": f"sna_{n}_{r}{c}", "unit": "V", "spice": f".meas tran sna_{n}_{r}{c} FIND {sn} AT={_ns(T_START_S)}"},
-                        {"name": f"snb_{n}_{r}{c}", "unit": "V", "spice": f".meas tran snb_{n}_{r}{c} FIND {sn} AT={_ns(T_END_S)}"},
+                        find_at(f"sna_{n}_{r}{c}", sn, _ns(T_START_S)),
+                        find_at(f"snb_{n}_{r}{c}", sn, _ns(T_END_S)),
                     ]
             if inst["mode"] in ("active", "nop"):
                 for c in range(N_COLS):
                     meas += [
-                        {"name": f"rbs_{n}_{c}", "unit": "V",
-                         "spice": f".meas tran rbs_{n}_{c} FIND v(rbl_{c}_{n}) AT={_ns(T['t_en'])}"},
-                        {"name": f"snr_{n}_{c}", "unit": "V",
-                         "spice": f".meas tran snr_{n}_{c} FIND v(sn_{SEL_ROW}_{c}_{n}) AT={_ns(T['t_on'] - 0.1e-9)}"},
+                        find_at(f"rbs_{n}_{c}", f"rbl_{c}_{n}", _ns(T['t_en'])),
+                        find_at(f"snr_{n}_{c}", f"sn_{SEL_ROW}_{c}_{n}", _ns(T['t_on'] - 0.1e-9)),
                     ]
         else:  # reference write
             for c in range(N_COLS):
-                meas.append({"name": f"snref_{c}", "unit": "V",
-                             "spice": f".meas tran snref_{c} FIND v(sn_{SEL_ROW}_{c}_{n}) AT={_ns(T_REF['t_end'])}"})
+                meas.append(find_at(f"snref_{c}", f"sn_{SEL_ROW}_{c}_{n}", _ns(T_REF['t_end'])))
     return meas
 
 

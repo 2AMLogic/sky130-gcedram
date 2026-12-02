@@ -32,6 +32,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import PROPOSED_RANGE_STATUS, c_sn_provenance_json, fmt_g6, sha256_hex as sha  # noqa: E402
+from klt_request import find_at  # noqa: E402
 import gen_refresh_replay as GR  # noqa: E402
 import replay_lib as L  # noqa: E402
 from replay_lib import ic_tokens, inst_lines  # noqa: E402
@@ -187,17 +188,17 @@ def extra_meas(p: dict) -> list[dict]:
     n = p["name"]
     m = []
     for k, t in enumerate(traj_times(p)):
-        m.append({"name": f"snt{k}_{n}", "unit": "V", "spice": f".meas tran snt{k}_{n} FIND v(sn_{n}_0) AT={t:.6g}n"})
-    m.append({"name": f"snpre_{n}", "unit": "V", "spice": f".meas tran snpre_{n} FIND v(sn_{n}_0) AT=1.9n"})   # effective stored level before RWL assert
+        m.append(find_at(f"snt{k}_{n}", f"sn_{n}_0", f"{t:.6g}n"))
+    m.append(find_at(f"snpre_{n}", f"sn_{n}_0", "1.9n"))   # effective stored level before RWL assert
     # cell-pin (read-device source) voltages and threshold crossings; the source is never probed
-    m.append({"name": f"pinm_{n}", "unit": "V", "spice": f".meas tran pinm_{n} FIND v(rwls_{n}) AT={p['t_meas_ns']:.6g}n"})
-    m.append({"name": f"pina_{n}", "unit": "V", "spice": f".meas tran pina_{n} FIND v(rwls_{n}) AT={p['t_after_rwl_rel_ns']:.6g}n"})
+    m.append(find_at(f"pinm_{n}", f"rwls_{n}", f"{p['t_meas_ns']:.6g}n"))
+    m.append(find_at(f"pina_{n}", f"rwls_{n}", f"{p['t_after_rwl_rel_ns']:.6g}n"))
     # Pin release trajectory: cell-pin voltage sampled after the programmed release start. For a series-R pin the 50/90 % crossing time is
     # interpolated from these samples in the analysis (a `.meas WHEN` that never fires would grade the whole corner "error"; the pin tail
     # can be slow). For R = 0 (pin = source) the exact `.meas WHEN` crossings are added too.
     rel0 = p["t_rwl_release_ns"]
     for k, off in enumerate(PIN_OFFSETS_NS):
-        m.append({"name": f"pins{k}_{n}", "unit": "V", "spice": f".meas tran pins{k}_{n} FIND v(rwls_{n}) AT={rel0 + off:.6g}n"})
+        m.append(find_at(f"pins{k}_{n}", f"rwls_{n}", f"{rel0 + off:.6g}n"))
     if ideal_pin(p):
         for tag in ("50", "90"):
             m.append({"name": f"tp{tag}r_{n}", "unit": "s",

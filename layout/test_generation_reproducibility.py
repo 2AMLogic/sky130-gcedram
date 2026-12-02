@@ -25,12 +25,16 @@ is handed out as a copy rather than aliased, and array_topology.py itself
 stays stdlib-only with no sibling import (generate_array.sh and
 extract_array_parasitics.sh copy it alone into a scratch directory).
 
+Since issue #489 it also covers the shared GDSII UNITS / XY payload decoders
+in layout/gdsio.py (gds_dbu_um, gds_xy) that area_density.py,
+compact_parasitics.py and compare_array_layout.py use: the decoded values,
+and the GdsError a malformed-length body raises at each call site.
+
 Run: python3 -I layout/test_generation_reproducibility.py
 """
 from __future__ import annotations
 
 import ast
-import hashlib
 import io
 import json
 import os
@@ -51,9 +55,14 @@ import compare_array_layout as C  # noqa: E402
 import generation_toolchain as T  # noqa: E402
 import xor_layout_geometry as X  # noqa: E402
 import array_topology as A  # noqa: E402
+import compact_parasitics as CP  # noqa: E402
 import sense_latch_topology as L  # noqa: E402
+from gdsio import GdsError, gds_dbu_um, gds_records, gds_xy  # noqa: E402
+sys.path.insert(0, str(REPO / "sim"))
+from _evidence_common import sha256_hex, sha256_prefixed  # noqa: E402
 
 COMMITTED_GDS = HERE / "gain_cell_2t_array.gds"
+FLAT_COMPACT_GDS = HERE / "compact" / "gain_cell_2t_v2_array.gds"  # flat: no SREF/AREF
 TOP = "gain_cell_2t_array_4x4_layout_0"
 
 
@@ -233,6 +242,71 @@ class GdsComparison(Tmp):
         self.assertTrue(r["differences"][0].startswith("could not parse"))
 
 
+# --------------------------------------------- shared UNITS / XY decoders
+class GdsRecordDecoders(Tmp):
+    """gdsio.gds_dbu_um / gdsio.gds_xy are the one UNITS / XY payload decoding
+    area_density.py, compact_parasitics.py and compare_array_layout.py share
+    (issue #489). A body of the wrong length raises GdsError -- the exception
+    gds_records() already uses -- instead of a silent mis-pairing (an odd int
+    count), an IndexError out of a partial decode, or a bare 'XY='."""
+
+    def test_units_decodes_database_unit_in_um(self):
+        for rtype, _, body in gds_records(self.base):
+            if rtype == 0x03:
+                self.assertEqual(len(body), 16)
+                self.assertEqual(gds_dbu_um(body), 0.001)  # sky130: 1000 dbu per um
+                return
+        self.fail("no UNITS record in the committed array GDS")
+
+    def test_units_malformed_length_raises_gds_error(self):
+        body = next(b for t, _, b in gds_records(self.base) if t == 0x03)
+        for n in (0, 1, 8, 15, 17, 32):
+            with self.subTest(n=n), self.assertRaises(GdsError):
+                gds_dbu_um(body[:n] if n <= 16 else body + b"\x00" * (n - 16))
+
+    def test_xy_decodes_signed_coordinate_pairs(self):
+        body = struct.pack(">6i", -5, 7, 0, -2147483648, 2147483647, 1)
+        self.assertEqual(gds_xy(body), [(-5, 7), (0, -2147483648), (2147483647, 1)])
+
+    def test_xy_malformed_length_raises_gds_error(self):
+        for n in (0, 2, 4, 7, 12, 20):
+            with self.subTest(n=n), self.assertRaises(GdsError):
+                gds_xy(b"\x00" * n)
+
+    def test_describe_element_xy_format_unchanged(self):
+        def xy(*v):
+            return "XY:0:" + struct.pack(f">{len(v)}i", *v).hex()
+
+        self.assertEqual(
+            C.describe_element("BOUNDARY:0:|LAYER:0:" + struct.pack(">h", 68).hex()
+                               + "|DATATYPE:0:" + struct.pack(">h", 20).hex()
+                               + "|" + xy(1, 2, 3, 4)),
+            "BOUNDARY LAYER=68 DATATYPE=20 XY=(1,2)(3,4)")
+        eight = "".join(f"({2 * k},{2 * k + 1})" for k in range(8))
+        self.assertEqual(C.describe_element(xy(*range(16))), "XY=" + eight)
+        self.assertEqual(C.describe_element(xy(*range(18))), "XY=" + eight + "...")
+
+    def test_describe_element_truncated_xy_raises_gds_error(self):
+        for body in (b"", struct.pack(">3i", 1, 2, 3)):
+            with self.subTest(n=len(body)), self.assertRaises(GdsError):
+                C.describe_element("XY:0:" + body.hex())
+
+    def test_read_flat_gds_fails_safe_on_truncated_units_or_xy(self):
+        """compact_parasitics.read_flat_gds catches GdsError and returns None (no
+        hand number is claimed from a stream it cannot parse): a truncated UNITS or
+        XY body must take that path."""
+        self.assertEqual(CP.read_flat_gds(FLAT_COMPACT_GDS)["dbu_um"], 0.001)
+        base = records(FLAT_COMPACT_GDS.read_bytes())
+        for rtype in (0x03, 0x10):
+            with self.subTest(record=f"0x{rtype:02X}"):
+                recs = [list(r) for r in base]
+                rec = next(r for r in recs if r[0] == rtype)
+                rec[2] = rec[2][:4]
+                path = self.dir / "truncated.gds"
+                path.write_bytes(serialize(recs))
+                self.assertIsNone(CP.read_flat_gds(path))
+
+
 # ------------------------------------------- comparison: reports and texts
 class ReportComparison(Tmp):
     def setUp(self):
@@ -316,7 +390,7 @@ class LvsReferenceProvenancePin(unittest.TestCase):
         # of the committed array (TOP names it) and the dimensions its
         # LVS-reference emit passes (generate_array.sh:175-178).
         src = REPO / "design" / "gain_cell_2t.spice"
-        live_hash = hashlib.sha256(src.read_bytes()).hexdigest()
+        live_hash = sha256_hex(src)
         want = A.build_lvs_reference(4, 4, "../design/gain_cell_2t.spice", live_hash)
         got = (HERE / "gain_cell_2t_array.lvs_reference.spice").read_text()
         self.assertEqual(
@@ -490,7 +564,7 @@ class SenseLatchReferenceProvenancePin(unittest.TestCase):
         src = self.dir / "sense_latch.spice"
         src.write_text(text)
         parsed = L.parse_sense_latch_spice(str(src))
-        live_hash = hashlib.sha256(src.read_bytes()).hexdigest()
+        live_hash = sha256_hex(src)
         return L.build_lvs_reference(path, live_hash, parsed), parsed
 
     def setUp(self):
@@ -504,7 +578,7 @@ class SenseLatchReferenceProvenancePin(unittest.TestCase):
     def test_committed_lvs_reference_pins_the_live_design_hash(self):
         src = REPO / "design" / "sense_latch.spice"
         parsed = L.parse_sense_latch_spice(str(src))
-        live_hash = hashlib.sha256(src.read_bytes()).hexdigest()
+        live_hash = sha256_hex(src)
         want = L.build_lvs_reference("design/sense_latch.spice", live_hash, parsed)
         got = (HERE / "sense_latch.lvs_reference.spice").read_text()
         self.assertEqual(
@@ -831,7 +905,7 @@ class ToolchainGuard(Tmp):
         # stale.
         committed = rec["streams"]["committed"]
         self.assertEqual(committed["path"], "layout/gain_cell_2t_array.gds", rel)
-        digest = "sha256:" + hashlib.sha256((REPO / committed["path"]).read_bytes()).hexdigest()
+        digest = sha256_prefixed(REPO / committed["path"])
         self.assertEqual(committed["sha256"], digest,
                          f"{rel} measured a different {committed['path']} than the committed one")
         self.assertEqual(rec["toolchains"]["committed"]["klayout_tools_version"],
@@ -1133,7 +1207,7 @@ class XorEnumerationVerdict(Tmp):
 
 # --------------------------------------- scripts fail before writing
 def tree_digest(root: Path) -> dict[str, str]:
-    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+    return {str(p.relative_to(root)): sha256_hex(p)
             for p in sorted(root.rglob("*")) if p.is_file() and "__pycache__" not in p.parts}
 
 

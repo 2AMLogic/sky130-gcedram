@@ -45,7 +45,7 @@ import gen_column_periphery as G  # noqa: E402
 import gen_sense_stage as S  # noqa: E402
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import fmt_g6  # noqa: E402
-from klt_request import build_request as klt_request, mc_block  # noqa: E402
+from klt_request import build_request as klt_request, find_at, mc_block  # noqa: E402
 
 STUDY_NETLIST = HERE / "isolation_study.spice"
 STUDY_REQUEST = HERE / "request_isolation.json"
@@ -320,21 +320,16 @@ def build_request(points: list[dict], netlist: str, mc: bool) -> dict:
         n = p["name"]
         if p["kind"] == "cprobe":
             for k, t in (("1", T_PROBE_1), ("2", T_PROBE_2)):
-                meas.append({"name": f"vcp{k}_{n}", "unit": "V",
-                             "spice": f".meas tran vcp{k}_{n} FIND v(rbl_{n}) AT={f(t)}n"})
+                meas.append(find_at(f"vcp{k}_{n}", f"rbl_{n}", f"{f(t)}n"))
             continue
         meas += G.sense_meas(n, include_snmin=True)
         meas += G.precharge_meas(n)
-        meas.append({"name": f"dpost_{n}", "unit": "V",
-                     "spice": f".meas tran dpost_{n} FIND v(rbl_{n}) AT={f(G.T_READ_S - 0.1e-9)}n"})
-        meas.append({"name": f"rpre_{n}", "unit": "V",
-                     "spice": f".meas tran rpre_{n} FIND v(rbl_{n}) AT={f(G.T_READ_S - G.T_PRE_GAP_S)}n"})
+        meas.append(find_at(f"dpost_{n}", f"rbl_{n}", f"{f(G.T_READ_S - 0.1e-9)}n"))
+        meas.append(find_at(f"rpre_{n}", f"rbl_{n}", f"{f(G.T_READ_S - G.T_PRE_GAP_S)}n"))
         if p["kind"] == "real":
-            meas.append({"name": f"dpre_{n}", "unit": "V",
-                         "spice": f".meas tran dpre_{n} FIND v(d_{n}) AT={f(t_iso(p))}n"})
+            meas.append(find_at(f"dpre_{n}", f"d_{n}", f"{f(t_iso(p))}n"))
         else:
-            meas.append({"name": f"dpre_{n}", "unit": "V",
-                         "spice": f".meas tran dpre_{n} FIND v(d_{n}) AT={f(G.T_EN_S - WN_LEAD_IDEAL)}n"})
+            meas.append(find_at(f"dpre_{n}", f"d_{n}", f"{f(G.T_EN_S - WN_LEAD_IDEAL)}n"))
     return klt_request(
         netlist, {"process": MC_CORNERS if mc else G.PROCESS_CORNERS, "temperature_c": G.TEMPS_C},
         f"10p {f(G.T_STOP_S)}n 0 50p uic", meas, 900 if not mc else 3000,

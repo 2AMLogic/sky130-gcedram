@@ -302,9 +302,11 @@ class SharedEmitters(unittest.TestCase):
     asserted against the source, as test_sense_stage's SharedDeckEmitters does, so it cannot
     come back untested. ``*_SIGNATURES`` is source text only the shared host contains."""
 
-    DECK_SIGNATURES = ("pwl(", "vsel", "crbl_{n}", "cwbl_", "cref_", "spr_", "sn_ic", "X{dev}_{n}", "W=",
-                       ".meas tran tpre_", ".meas tran vrel_", ".meas tran sn_{n}", ".meas tran din_",
-                       ".meas tran dend_", ".meas tran tdec_")  # host: gen_column_periphery
+    DECK_SIGNATURES = (  # host: gen_column_periphery
+        "pwl(", "vsel", "crbl_{n}", "cwbl_", "cref_", "spr_", "sn_ic", "X{dev}_{n}", "W=",
+        ".meas tran tpre_", ".meas tran tdec_",  # the WHEN forms stay hand-written
+        # the FIND v() AT= forms are spelled through klt_request.find_at (issue #493)
+        'find_at(f"vrel_', 'find_at(f"sn_{n}', 'find_at(f"din_', 'find_at(f"dend_')
     CONTRACT_SIGNATURES = ("netlist_sha256", "results are append-only", "- T_PRE_MID_S", "- T_EN_MID_S")
     VARIANT_SIGNATURES = ("S.ISO_VARIANTS +", "[S.FINAL]")  # the inline concatenations, host: ALL_VARIANTS
     ANALYZER_SIGNATURES = CONTRACT_SIGNATURES + VARIANT_SIGNATURES

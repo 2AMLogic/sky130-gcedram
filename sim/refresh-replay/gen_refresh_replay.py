@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO / "sim" / "refresh-op"))
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 sys.path.insert(0, str(REPO / "sim"))
 from _evidence_common import PROPOSED_RANGE_STATUS, c_sn_provenance_json, fmt_g6, parse_cards, sha256_hex as sha256  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 import replay_lib as L  # noqa: E402
 import gen_refresh_op as G  # noqa: E402
 import gen_sense_stage as S  # noqa: E402
@@ -244,20 +244,21 @@ def build_request(insts: list[dict]) -> dict:
     meas = []
     for p in insts:
         n = p["name"]
+        sn0 = f"sn_{n}_0"
         meas += [
-            {"name": f"snend_{n}", "unit": "V", "spice": f".meas tran snend_{n} FIND v(sn_{n}_0) AT={p['t_meas_ns']:.6g}n"},
-            {"name": f"snrd_{n}", "unit": "V", "spice": f".meas tran snrd_{n} FIND v(sn_{n}_0) AT={p['t_dec_ns']:.6g}n"},
-            {"name": f"dec_{n}", "unit": "V", "spice": f".meas tran dec_{n} FIND v(d_{n}) AT={p['t_dec_ns']:.6g}n"},
-            {"name": f"wblp_{n}", "unit": "V", "spice": f".meas tran wblp_{n} FIND v(wbl_{n}) AT={p['t_wbl_probe_ns']:.6g}n"},
-            {"name": f"snwf_{n}", "unit": "V", "spice": f".meas tran snwf_{n} FIND v(sn_{n}_0) AT={p['t_wbl_probe_ns']:.6g}n"},
+            find_at(f"snend_{n}", sn0, f"{p['t_meas_ns']:.6g}n"),
+            find_at(f"snrd_{n}", sn0, f"{p['t_dec_ns']:.6g}n"),
+            find_at(f"dec_{n}", f"d_{n}", f"{p['t_dec_ns']:.6g}n"),
+            find_at(f"wblp_{n}", f"wbl_{n}", f"{p['t_wbl_probe_ns']:.6g}n"),
+            find_at(f"snwf_{n}", sn0, f"{p['t_wbl_probe_ns']:.6g}n"),
             # issue #131: SN just after WWL falls, around the RWL release, WBL / latch state after WWL falls, late settle
-            {"name": f"snwa_{n}", "unit": "V", "spice": f".meas tran snwa_{n} FIND v(sn_{n}_0) AT={p['t_after_wwl_fall_ns']:.6g}n"},
-            {"name": f"wbla_{n}", "unit": "V", "spice": f".meas tran wbla_{n} FIND v(wbl_{n}) AT={p['t_after_wwl_fall_ns']:.6g}n"},
-            {"name": f"dla_{n}", "unit": "V", "spice": f".meas tran dla_{n} FIND v(d_{n}) AT={p['t_after_wwl_fall_ns']:.6g}n"},
-            {"name": f"snrb_{n}", "unit": "V", "spice": f".meas tran snrb_{n} FIND v(sn_{n}_0) AT={p['t_before_rwl_rel_ns']:.6g}n"},
-            {"name": f"snra_{n}", "unit": "V", "spice": f".meas tran snra_{n} FIND v(sn_{n}_0) AT={p['t_after_rwl_rel_ns']:.6g}n"},
-            {"name": f"snset_{n}", "unit": "V", "spice": f".meas tran snset_{n} FIND v(sn_{n}_0) AT={p['t_settle_ns']:.6g}n"},
-            {"name": f"dend_{n}", "unit": "V", "spice": f".meas tran dend_{n} FIND v(d_{n}) AT={p['t_meas_ns']:.6g}n"},
+            find_at(f"snwa_{n}", sn0, f"{p['t_after_wwl_fall_ns']:.6g}n"),
+            find_at(f"wbla_{n}", f"wbl_{n}", f"{p['t_after_wwl_fall_ns']:.6g}n"),
+            find_at(f"dla_{n}", f"d_{n}", f"{p['t_after_wwl_fall_ns']:.6g}n"),
+            find_at(f"snrb_{n}", sn0, f"{p['t_before_rwl_rel_ns']:.6g}n"),
+            find_at(f"snra_{n}", sn0, f"{p['t_after_rwl_rel_ns']:.6g}n"),
+            find_at(f"snset_{n}", sn0, f"{p['t_settle_ns']:.6g}n"),
+            find_at(f"dend_{n}", f"d_{n}", f"{p['t_meas_ns']:.6g}n"),
         ]
     return klt_request("refresh_replay.spice", {"process": G.PROCESS_CORNERS, "temperature_c": G.TEMPS_C},
                        f"10p {t_stop_ns(insts):.6g}n 0 50p uic", meas, 1800)

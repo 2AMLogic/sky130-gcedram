@@ -31,7 +31,7 @@ sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 import gen_sense_stage as S  # noqa: E402
 sys.path.insert(0, str(REPO / "sim"))
 from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "refresh_op.spice"
 REQUEST_PATH = HERE / "request.json"
@@ -200,13 +200,11 @@ def build_request() -> dict:
     for p in instances():
         n = p["name"]
         sn0 = f"sn_{n}_0"
+        t_rd = (p['t_on'] - 0.1e-9) * 1e9
         meas += [
-            {"name": f"snend_{n}", "unit": "V",
-             "spice": f".meas tran snend_{n} FIND v({sn0}) AT={p['t_meas'] * 1e9:.6g}n"},
-            {"name": f"snrd_{n}", "unit": "V",
-             "spice": f".meas tran snrd_{n} FIND v({sn0}) AT={(p['t_on'] - 0.1e-9) * 1e9:.6g}n"},
-            {"name": f"dec_{n}", "unit": "V",
-             "spice": f".meas tran dec_{n} FIND v(d_{n}) AT={(p['t_on'] - 0.1e-9) * 1e9:.6g}n"},
+            find_at(f"snend_{n}", sn0, f"{p['t_meas'] * 1e9:.6g}n"),
+            find_at(f"snrd_{n}", sn0, f"{t_rd:.6g}n"),
+            find_at(f"dec_{n}", f"d_{n}", f"{t_rd:.6g}n"),
         ]
     return klt_request("refresh_op.spice", {"process": PROCESS_CORNERS, "temperature_c": TEMPS_C},
                        f"10p {t_stop_s() * 1e9:.6g}n 0 50p uic", meas, 1800)
