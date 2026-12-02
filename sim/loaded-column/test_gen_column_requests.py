@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -93,18 +94,20 @@ class Generator(unittest.TestCase):
                 "XM_WR sn wl bl GND nfet_wr L=0.15\n+ nrs=0.69\n"
                 "XM_RD rbl sn rwl GND nfet_rd L=0.18\n+ nrs=0.35\n"
             )
-            orig = R.DESIGN_NETLIST
-            try:
-                R.DESIGN_NETLIST = p
+            with (
+                mock.patch.object(R, "DESIGN_NETLIST", p),
+                mock.patch.object(R, "parse_bitcell_cards", wraps=R.parse_bitcell_cards) as spy,
+            ):
                 self.assertEqual(
                     R.parse_design_devices(),
                     {"M_WR": ("nfet_wr", "L=0.15  nrs=0.69"), "M_RD": ("nfet_rd", "L=0.18  nrs=0.35")},
                 )
+                spy.assert_called_once_with(p)
+                spy.reset_mock()
                 p.write_text("XM_WR sn wl bl GND nfet_wr L=0.15\n")
                 with self.assertRaisesRegex(RuntimeError, r"^could not parse M_WR/M_RD from design/gain_cell_2t\.spice$"):
                     R.parse_design_devices()
-            finally:
-                R.DESIGN_NETLIST = orig
+                spy.assert_called_once_with(p)
 
     def test_phase2_knobs_match_the_cold_corner_baseline(self):
         self.assertEqual(G.BASELINE_KNOBS, V.BASELINE)

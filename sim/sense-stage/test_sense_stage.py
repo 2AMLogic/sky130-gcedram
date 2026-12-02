@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -52,18 +53,20 @@ class Generated(unittest.TestCase):
                 "XM_RD rbl sn rwl GND nfet_rd L=0.18\n+ nrs=0.35\n"
                 "XM_WR sn wl bl GND nfet_wr L=0.15\n+ nrs=0.69\n"
             )
-            orig = G.DESIGN_NETLIST
-            try:
-                G.DESIGN_NETLIST = p
+            with (
+                mock.patch.object(G, "DESIGN_NETLIST", p),
+                mock.patch.object(G, "parse_bitcell_cards", wraps=G.parse_bitcell_cards) as spy,
+            ):
                 self.assertEqual(
                     G.design_cell_cards(),
                     (("nfet_wr", "L=0.15  nrs=0.69"), ("nfet_rd", "L=0.18  nrs=0.35")),
                 )
+                spy.assert_called_once_with(p)
+                spy.reset_mock()
                 p.write_text("XM_RD rbl sn rwl GND nfet_rd L=0.18\n")
                 with self.assertRaisesRegex(RuntimeError, r"^could not parse M_WR/M_RD from design/gain_cell_2t\.spice$"):
                     G.design_cell_cards()
-            finally:
-                G.DESIGN_NETLIST = orig
+                spy.assert_called_once_with(p)
 
     def test_body_has_no_control_or_end(self):
         for line in G.NETLIST_PATH.read_text().splitlines():
