@@ -310,6 +310,15 @@ uses [`request.json`](sense-mismatch/request.json) and
 [`request_cell.json`](sense-mismatch/request_cell.json) then reduces with
 [`analyze_sense_mismatch.py`](sense-mismatch/analyze_sense_mismatch.py).
 
+Update (2026-12-02, issue #484): the centred-reference deck
+[`request_row2e_centred.json`](sense-mismatch/request_row2e_centred.json)
+(`sense_mismatch_centred_ref.spice`) commits ONE sense reference, 0.825097 V,
+recomputed from the 2a evidence and labelled ASSUMPTION, and is the one run
+here over the full Q6 15-point grid, -40 C included (n = 128 per corner). Its
+transient starts from the operating point, not `uic`, which the other decks
+use; why, and what that means for their stored-level axis, is in the
+`sense-mismatch` README (issue #501). It grades nothing.
+
 ```bash
 python3 -I sim/sense-mismatch/gen_sense_mismatch.py
 python3 -I sim/sense-mismatch/test_sense_mismatch.py
