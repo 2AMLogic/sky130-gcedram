@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""Boosted write-wordline rail cost: device figures from the shipped models and a reproducible
+first-order area / power estimate (issue #534).
+
+Part 1 -- a small `klt sim` deck (``klt/rail_cost_probe.spice``, three corners) measures, from
+the pinned sky130 models and nothing else, the few figures the estimate needs:
+
+* the gate charge of the bitcell write device ``M_WR`` (0.42/0.15 um, the committed
+  ``design/gain_cell_2t.spice`` card) over the baseline 0 -> 1.8 V swing and the boosted
+  0 -> 2.0 V swing, in the worst-case '0'-over-'0' write bias (drain = source = bulk = 0: the
+  channel forms, the gate charge is maximal) and in a mid-'1'-write bias (source 1.8 V, drain
+  1.0 V). Measured as a current-ramp charge, ``Q = I * dt`` (``.meas WHEN`` on the gate ramp), so
+  it is the charge a driver must deliver, not a linearised capacitance;
+* the same for a 1 um wide NMOS gate (the driver's own input load);
+* the drain current per um of width of 1 um / 0.15 um NMOS and PMOS devices at the baseline
+  bias (1.8 V) and at the boosted bias (2.0 V; OUTSIDE the documented 0 .. 1.95 V model-validity
+  range, recorded with that flag), and their off-state leakage at 2.0 V (125 C matters).
+
+Part 2 -- ``estimate()`` turns those figures plus STATED assumptions into the incremental area
+and power of the boosted write-wordline supply, level shifter and driver relative to the 1.8 V
+baseline driver. Every assumption is a module constant with its source; nothing is simulated
+beyond Part 1. The estimate is an order-of-magnitude engineering figure for the operator
+finding, not a design.
+
+    rail_cost.py gen
+    klt sim --backend batch --wait-for-capacity 600 --pdk-root ~/.ciel klt/request_rail_cost.json --report-out OUT
+    rail_cost.py reduce --run-id RUN REPORT
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+COLD_READ = HERE.parent
+LOADED_COLUMN = COLD_READ.parent
+SIM = LOADED_COLUMN.parent
+REPO = SIM.parent
+sys.path.insert(0, str(LOADED_COLUMN / "cold-corner"))
+sys.path.insert(0, str(SIM / "sense-stage"))
+sys.path.insert(0, str(SIM))
+import gen_sense_stage as G  # noqa: E402
+import run_variants as V2  # noqa: E402
+from _evidence_common import (NGSPICE_VERSION_PIN, PDK_OPEN_PDKS_COMMIT, fmt_g6, load_json,  # noqa: E402
+                              measurements_of, sha256_prefixed, worker_pdk_stamp_problems)
+from _evidence_common import parse_cards  # noqa: E402
+from klt_request import build_request as klt_request  # noqa: E402
+
+NETLIST = HERE / "klt" / "rail_cost_probe.spice"
+REQUEST = HERE / "klt" / "request_rail_cost.json"
+RESULTS = HERE / "results"
+CORNERS = [("ss", -40), ("tt", 27), ("ss", 125)]   # weakest NMOS pull (slow N, cold), nominal, hot leakage
+V_BASELINE_V = G.VDD_V            # 1.8 V
+V_BOOST_V = 2.0                   # the cold-read vwl_2p0 variant's write wordline
+V_MODEL_VALID_MAX_V = 1.95        # documented model-validity bound (STRESS_LIMIT_INVENTORY.md section 1)
+T_RAMP_S = 10e-9                  # gate-ramp length; the per-instance current is I_GATE_A below
+T_EDGE_S = 100e-12
+T_SETTLE_S = 10e-9                # the biased devices are read here (fF loads on ideal sources: settled)
+T_STOP_S = T_RAMP_S + T_SETTLE_S
+V_LO, V_HI_BASE, V_HI_BOOST = 0.05, 1.75, 1.95   # charge-integration bounds (50 mV inside each rail)
+TIMEOUT_S = 300
+
+# ---- stated assumptions of the estimate (none is a spec value) ----
+N_COLS_EXAMPLE = 1024                     # columns per wordline (NOT ratified; the committed decks are 4-row columns)
+EXAMPLE_ROWS = (4, 1024)                  # example wordline counts per macro: the committed deck's, and 1 kbit-wide rows x 1 k
+CELL_PITCH_UM = 2.98                      # drawn x pitch of the committed 4x4 array (spec/density-vs-sram.md (a))
+WL_WIRE_SOURCE = REPO / "layout" / "gain_cell_2t_array.parasitics.summary.json"
+T_RISE_S = 1e-9                           # driver output rise-time target (5 % of the 20 ns write pulse; ASSUMPTION)
+SHIFTER_MIN_W_PER_DEVICE_UM = 2.0         # ASSUMPTION: functionality floor per device of a cross-coupled shifter
+RIPPLE_V = (0.05, 0.1, 0.2)               # ASSUMPTION: allowed droop of the 2.0 V rail during one write pulse
+PUMP_CLOCK_HZ = 50e6                      # ASSUMPTION: charge-pump clock (no operating clock is declared)
+PUMP_DROP_V = 0.2                         # ASSUMPTION: flying-capacitor voltage swing per pump cycle
+PUMP_ETA = (0.5, 0.8)                     # charge-pump / boost efficiency bounds (ASSUMPTION; no circuit simulated)
+TOXE_M = 4.148e-9                         # sky130_fd_pr__nfet_01v8 model card `toxe` (pinned PDK, open_pdks f6eeac7)
+REFRESH_INTERVAL_S = 5.029945e-6          # ratified refresh bound: one write-back per row per interval
+AREA_UM2_PER_UM_W = {"compact_2t_cell": 1.399 / 0.84, "sense_latch_generator": 146.0262 / 12.0}
+DIFFUSION_UM = 0.29                       # design card convention: ad = as = 0.29 um * W
+
+# ---- the estimate's device figures, keyed by the measurement names ----
+BIASES = {"n18": ("nfet", V_BASELINE_V), "n20": ("nfet", V_BOOST_V),
+          "p18": ("pfet", V_BASELINE_V), "p20": ("pfet", V_BOOST_V)}
+
+
+class GateError(RuntimeError):
+    pass
+
+
+def wl_wire_ff_per_cell() -> tuple[float, str]:
+    d = load_json(WL_WIRE_SOURCE)
+    v = d["per_row"]["wl"]["wl_0"]
+    return v["total_ff"] / 4, (f"{WL_WIRE_SOURCE.relative_to(REPO).as_posix()} per_row.wl.wl_0 "
+                               f"(total {v['total_ff']} fF over 4 cells: ground {v['ground_ff']} + coupling "
+                               f"{v['coupling_ff']}; wiring only, device gates excluded)")
+
+
+# --------------------------------------------------------------------------- #
+# deck
+# --------------------------------------------------------------------------- #
+def device_cards() -> dict[str, str]:
+    """Committed cards: ``wr`` is the design write device verbatim; ``n1`` / ``p1`` are the
+    design's own NMOS / PMOS cards re-sized to W = 1 um by the cold-corner runner's rule."""
+    (wr_m, wr_p), _ = G.design_cell_cards()
+    latch = parse_cards(G.LATCH_SPICE)
+    pf_m, pf_p = latch["MP1"][1], latch["MP1"][2]
+    return {"wr": f"{wr_m} {wr_p}", "n1": V2.device_card(wr_p, wr_m, 1.0), "p1": V2.device_card(pf_p, pf_m, 1.0)}
+
+
+def _ramp(name: str, i_gate_a: float) -> list[str]:
+    return [f"ig_{name} 0 g_{name} pwl(0 {fmt_g6(i_gate_a)} {fmt_g6(T_RAMP_S)} {fmt_g6(i_gate_a)} "
+            f"{fmt_g6(T_RAMP_S + T_EDGE_S)} 0)"]
+
+
+#: gate-ramp current per instance: 10 ns of it delivers about 2.4 x the charge a 2.0 V swing
+#: needs (M_WR 0.42 um: ~0.5 fF; the 1 um gate: ~1.25 fF), so every crossing is inside the ramp
+I_GATE_A = {"gwr0": 120e-9, "gwr1": 120e-9, "gn1": 300e-9}
+RAMPED = tuple(I_GATE_A)
+
+
+def build_netlist() -> str:
+    c = device_cards()
+    L = [
+        "* rail_cost_probe.spice -- device figures for the boosted write-wordline rail cost (issue #534).",
+        "* GENERATED by sim/loaded-column/cold-read/rail-cost/rail_cost.py; do not edit by hand.",
+        "* CIRCUIT BODY for `klt sim`: no .control/.end; klt appends the PDK .lib/.temp cards.",
+        "*",
+        "* Every device is a committed card: the bitcell write device (design/gain_cell_2t.spice, 0.42/0.15 um)",
+        "* and the design NMOS / PMOS re-sized to W = 1 um by run_variants.device_card (the cold-corner",
+        "* runner's rule, which reproduces the committed card at 0.42 um). Seven independent instances:",
+        "*   gwr0  M_WR, drain = source = bulk = 0 ('0' over '0' write: channel forms, gate charge maximal)",
+        "*   gwr1  M_WR, source 1.8 V, drain 1.0 V (mid '1'-write bias)",
+        "*   gn1   NMOS 1 um, drain = source = bulk = 0 (a driver input gate)",
+        "*   n18 / n20   NMOS 1 um on: VGS = VDS = 1.8 V / 2.0 V (2.0 V is OUTSIDE the model-validity range)",
+        "*   p18 / p20   PMOS 1 um on: VSG = VSD = 1.8 V / 2.0 V (same flag)",
+        "*   kn20 / kp20  NMOS / PMOS 1 um OFF at 2.0 V (drain-source leakage; 125 C is the point)",
+        "* Gate charge: a current ramp charges the gate (no DC path) and .meas WHEN locates 0.05 / 1.75 /",
+        "* 1.95 V; Q = I * dt. NO uic (operating point with the gate held at 0 V). ASSUMPTION: none of the",
+        "* bias values here is a spec value; the 2.0 V bias is the vwl_2p0 variant's write wordline.",
+        "",
+    ]
+    ics: list[str] = []
+    for name in RAMPED:
+        card = c["wr"] if name != "gn1" else c["n1"]
+        if name == "gwr0":
+            L += [f"* ---- {name} ----", f"XM_{name} 0 g_{name} 0 0 {card}"]
+        elif name == "gwr1":
+            L += [f"* ---- {name} ----", "vd_gwr1 d_gwr1 0 dc 1", "vs_gwr1 s_gwr1 0 dc 1.8",
+                  f"XM_{name} d_gwr1 g_{name} s_gwr1 0 {card}"]
+        else:
+            L += [f"* ---- {name} ----", f"XM_{name} 0 g_{name} 0 0 {card}"]
+        L += _ramp(name, I_GATE_A[name])
+        ics.append(f"v(g_{name})=0")
+        L.append("")
+    for name, (kind, v) in BIASES.items():
+        card = c["n1"] if kind == "nfet" else c["p1"]
+        L += [f"* ---- {name}: {kind} 1 um on at {v} V (gate and drain at the rail for the NMOS; source at the rail,",
+              f"*      gate and drain at 0 for the PMOS: |VGS| = |VDS| = {v} V) ----"]
+        if kind == "nfet":
+            L += [f"vd_{name} d_{name} 0 dc {fmt_g6(v)}", f"vg_{name} g_{name} 0 dc {fmt_g6(v)}",
+                  f"XM_{name} d_{name} g_{name} s_{name} 0 {card}", f"vs_{name} s_{name} 0 dc 0"]
+        else:
+            L += [f"vs_{name} s_{name} 0 dc {fmt_g6(v)}", f"XM_{name} 0 0 s_{name} s_{name} {card}"]
+        L.append("")
+    for name, kind in (("kn20", "nfet"), ("kp20", "pfet")):
+        card = c["n1"] if kind == "nfet" else c["p1"]
+        L += [f"* ---- {name}: {kind} 1 um off with 2.0 V across drain-source ----"]
+        if kind == "nfet":
+            L += [f"vd_{name} d_{name} 0 dc {fmt_g6(V_BOOST_V)}", f"XM_{name} d_{name} 0 s_{name} 0 {card}",
+                  f"vs_{name} s_{name} 0 dc 0"]
+        else:
+            L += [f"vs_{name} s_{name} 0 dc {fmt_g6(V_BOOST_V)}", f"vg_{name} g_{name} 0 dc {fmt_g6(V_BOOST_V)}",
+                  f"XM_{name} 0 g_{name} s_{name} s_{name} {card}"]
+        L.append("")
+    L += ["* initial conditions (operating point, no uic): the three ramped gates start at 0 V"]
+    L += G.ic_lines(ics)
+    L.append("")
+    return "\n".join(L)
+
+
+def measurements() -> list[dict]:
+    out: list[dict] = []
+    for name in RAMPED:
+        for tag, lvl in (("t005", V_LO), ("t175", V_HI_BASE), ("t195", V_HI_BOOST)):
+            out.append({"name": f"{name}_{tag}", "unit": "s", "on_unreached": "null",
+                        "spice": f".meas tran {name}_{tag} WHEN v(g_{name})={fmt_g6(lvl)} RISE=1"})
+        out.append({"name": f"{name}_vgmax", "unit": "V",
+                    "spice": f".meas tran {name}_vgmax MAX v(g_{name}) FROM=0 TO={fmt_g6(T_STOP_S)}"})
+    for name in ("n18", "n20", "p18", "p20", "kn20", "kp20"):
+        # a current, so not `find_at` (which wraps its node in v()): the loaded-column decks' spelling
+        out.append({"name": f"{name}_is", "unit": "A",
+                    "spice": f".meas tran {name}_is FIND i(vs_{name}) AT={fmt_g6(T_SETTLE_S)}"})
+    return out
+
+
+def build_request() -> dict:
+    procs = sorted({c for c, _ in CORNERS})
+    temps = sorted({t for _, t in CORNERS})
+    excl = [{"process": c, "temperature_c": t} for c in procs for t in temps if (c, t) not in CORNERS]
+    return klt_request(NETLIST.name, {"process": procs, "temperature_c": temps},
+                       f"10p {fmt_g6(T_STOP_S * 1e9)}n 0 50p", measurements(), TIMEOUT_S, exclude=excl)
+
+
+def cmd_gen(a):
+    NETLIST.parent.mkdir(parents=True, exist_ok=True)
+    NETLIST.write_text(build_netlist())
+    REQUEST.write_text(json.dumps(build_request(), indent=1) + "\n")
+    print(f"wrote {NETLIST.relative_to(HERE)} and {REQUEST.name}")
+
+
+# --------------------------------------------------------------------------- #
+# reduction: the device figures per corner
+# --------------------------------------------------------------------------- #
+def validate_report(report: dict) -> None:
+    expected = NETLIST.relative_to(REPO).as_posix()
+    net = report.get("netlist") or {}
+    if net.get("scope") != "repo" or net.get("path") != expected:
+        raise GateError(f"expects netlist {expected}, got {net}")
+    digest = sha256_prefixed(NETLIST)
+    if ((report.get("provenance") or {}).get("input") or {}).get("content_hash") != digest:
+        raise GateError("provenance.input.content_hash does not match the committed deck")
+    if (report.get("environment") or {}).get("netlist_sha256") != digest.removeprefix("sha256:"):
+        raise GateError("environment.netlist_sha256 does not match the committed deck")
+    if report.get("status") != "pass" or report.get("errored") or any(c.get("status") != "pass" for c in report.get("corners") or []):
+        raise GateError(f"report status {report.get('status')!r}, {report.get('errored')} errored corners")
+    actual = sorted((c.get("process"), c.get("temperature_c")) for c in report.get("corners") or [])
+    if actual != sorted(CORNERS):
+        raise GateError(f"expects corners {sorted(CORNERS)}, got {actual}")
+    problems = worker_pdk_stamp_problems(report)
+    if problems:
+        raise GateError("; ".join(problems))
+    if (report.get("environment") or {}).get("engine_version") != NGSPICE_VERSION_PIN.removeprefix("ngspice-"):
+        raise GateError(f"simulator is not {NGSPICE_VERSION_PIN}")
+
+
+def _q(meas: dict, name: str, lo: str, hi: str) -> float | None:
+    t0, t1 = meas.get(f"{name}_{lo}"), meas.get(f"{name}_{hi}")
+    if t0 is None or t1 is None:
+        return None
+    return I_GATE_A[name] * (t1 - t0)
+
+
+def figures(corner: dict) -> dict:
+    """The device figures of one corner from its measurements; a missing crossing is a None, kept."""
+    meas = measurements_of(corner, strict=True)
+    if any(c.get("status") != "pass" for c in [corner]):
+        raise GateError(f"corner {corner.get('corner_id')} status {corner.get('status')}")
+    out = {"temp_c": corner["temperature_c"], "process": corner["process"]}
+    for name in RAMPED:
+        out[f"qgate_{name}_0to1p8_c"] = _q(meas, name, "t005", "t175")
+        out[f"qgate_{name}_0to2p0_c"] = _q(meas, name, "t005", "t195")
+        out[f"vgmax_{name}_v"] = meas.get(f"{name}_vgmax")
+    for name in ("n18", "n20", "p18", "p20", "kn20", "kp20"):
+        v = meas.get(f"{name}_is")
+        out[f"i_{name}_a_per_um"] = None if v is None else abs(v)
+    return out
+
+
+def cmd_reduce(a):
+    report = load_json(Path(a.report))
+    validate_report(report)
+    wire_ff, wire_src = wl_wire_ff_per_cell()
+    rows = []
+    for c in report["corners"]:
+        f = figures(c)
+        remote = (report.get("environment") or {}).get("remote") or {}
+        f.update(run_id=a.run_id, job_id=remote.get("job_id"), instance_type=remote.get("instance_type"),
+                 runner_klt_version=remote.get("runner_klt_version"),
+                 pdk_open_pdks_commit=PDK_OPEN_PDKS_COMMIT, ngspice_version=NGSPICE_VERSION_PIN,
+                 netlist_sha256=sha256_prefixed(NETLIST).removeprefix("sha256:"))
+        rows.append(f)
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    path = RESULTS / f"rail_cost_figures_{a.run_id}.csv"
+    if path.exists():
+        raise GateError(f"refusing to overwrite {path}")
+    with path.open("w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0]), lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    for f in rows:
+        print(f"{f['process']}/{f['temp_c']:4d} Qg(wr,0-1.8)={f['qgate_gwr0_0to1p8_c']!s:>14s} Qg(wr,0-2.0)={f['qgate_gwr0_0to2p0_c']!s:>14s} "
+              f"Id n18={f['i_n18_a_per_um']!s:>12s} n20={f['i_n20_a_per_um']!s:>12s} p18={f['i_p18_a_per_um']!s:>12s} "
+              f"p20={f['i_p20_a_per_um']!s:>12s} leak kn20={f['i_kn20_a_per_um']!s:>11s} kp20={f['i_kp20_a_per_um']!s:>11s}")
+    summary = estimate(rows, a.run_id, wire_ff, wire_src)
+    out = RESULTS / f"rail_cost_{a.run_id}.json"
+    with out.open("x") as fh:
+        fh.write(json.dumps(summary, indent=2) + "\n")
+    print(path)
+    print(out)
+
+
+# --------------------------------------------------------------------------- #
+# the estimate
+# --------------------------------------------------------------------------- #
+def estimate(rows: list[dict], run_id: str, wire_ff: float, wire_src: str) -> dict:
+    """Incremental area and power of the boosted write-wordline path versus the 1.8 V baseline
+    driver, from the measured figures and the stated assumptions, in the three parts the issue
+    names: the wordline drive, the level shifter and the boosted supply. ``rows``: the
+    per-corner figures (``figures()`` output); the ss/-40 C row sizes drivers (the weakest
+    measured pull) and the ss/125 C row gives leakage.
+
+    Baseline (per row): a CMOS final stage on the 1.8 V rail driving the wordline, fed by a
+    1.8 V pre-stage. Boosted (per row): the SAME final-stage geometry on the 2.0 V rail (it
+    is faster there: the measured 2.0 V currents are the larger), fed through a level shifter
+    from the 1.8 V logic. Shared per macro: the 2.0 V supply -- a reservoir capacitor that
+    sources each write pulse (one row at a time) within a stated ripple, and a charge pump that
+    replenishes it. Energy per write is Q * V of every node that swings."""
+    by = {(r["process"], r["temp_c"]): r for r in rows}
+    cold, hot = by[("ss", -40)], by[("ss", 125)]
+    need = ("qgate_gwr0_0to1p8_c", "qgate_gwr0_0to2p0_c", "qgate_gn1_0to1p8_c", "qgate_gn1_0to2p0_c",
+            "i_n18_a_per_um", "i_n20_a_per_um", "i_p18_a_per_um", "i_p20_a_per_um",
+            "i_kn20_a_per_um", "i_kp20_a_per_um")
+    missing = [k for k in need if cold.get(k) is None or hot.get(k) is None]
+    if missing:
+        raise GateError(f"figures missing for the estimate: {missing}")
+    n = N_COLS_EXAMPLE
+    c_wire_f = wire_ff * 1e-15 * n
+    qg1_base, qg1_boost = cold["qgate_gn1_0to1p8_c"], cold["qgate_gn1_0to2p0_c"]
+    c_mos = (qg1_base / (V_HI_BASE - V_LO)) / (1.0 * 0.15)   # F/um^2 of gate, from the measured 1 um gate charge
+    c_mos_model = 3.9 * 8.8541878128e-12 / TOXE_M / 1e12      # F/um^2 from the pinned model's toxe (cross-check)
+
+    def rail(v: float, q_gate_c: float) -> dict:
+        q_total = q_gate_c * n + c_wire_f * v           # the charge the final stage delivers for 0 -> v
+        return {"v_wl_v": v, "q_gate_per_cell_c": q_gate_c, "q_gate_total_c": q_gate_c * n,
+                "c_wire_total_f": c_wire_f, "q_total_c": q_total, "energy_per_write_j": q_total * v}
+
+    def width(q: float, i_per_um: float) -> float:
+        return max(q / T_RISE_S / i_per_um, 0.42)       # never below the design's minimum drawn width
+
+    base, boost = rail(V_BASELINE_V, cold["qgate_gwr0_0to1p8_c"]), rail(V_BOOST_V, cold["qgate_gwr0_0to2p0_c"])
+    # (3) wordline drive: the baseline final stage, sized for the 1.8 V rail in T_RISE
+    w = {"baseline_n_pull_um": width(base["q_total_c"], cold["i_n18_a_per_um"]),
+         "baseline_p_pull_um": width(base["q_total_c"], cold["i_p18_a_per_um"])}
+    w["total_um"] = w["baseline_n_pull_um"] + w["baseline_p_pull_um"]
+    w["rise_time_on_1p8_rail_s"] = base["q_total_c"] / (w["baseline_p_pull_um"] * cold["i_p18_a_per_um"])
+    w["rise_time_same_geometry_on_2p0_rail_s"] = boost["q_total_c"] / (w["baseline_p_pull_um"] * cold["i_p20_a_per_um"])
+    w["incremental_width_um"] = 0.0                     # the same geometry is reused; it is faster on 2.0 V
+    # (2) level shifter, one per row: a cross-coupled pair is sized by its pull-up/pull-down
+    # ratio for function, not by speed (the rule would give < 1 um). ASSUMPTION: a floor of
+    # SHIFTER_MIN_W_PER_DEVICE_UM on each of its four devices
+    q_in_base = qg1_base * w["total_um"]
+    pre_base = {"n_um": width(q_in_base, cold["i_n18_a_per_um"]), "p_um": width(q_in_base, cold["i_p18_a_per_um"])}
+    shifter = {"devices": 4, "w_per_device_um": SHIFTER_MIN_W_PER_DEVICE_UM,
+               "total_um": 4 * SHIFTER_MIN_W_PER_DEVICE_UM,
+               "floor_source": "ASSUMPTION (functionality floor of a cross-coupled shifter; not simulated)"}
+    q_in_boost = qg1_boost * w["total_um"]
+    e_base = {"final_stage_j": base["energy_per_write_j"], "prestage_output_j": q_in_base * V_BASELINE_V}
+    e_boost = {"final_stage_j": boost["energy_per_write_j"], "shifter_output_j": q_in_boost * V_BOOST_V}
+    e_base["total_j"], e_boost["total_j"] = sum(e_base.values()), sum(e_boost.values())
+    d_w = shifter["total_um"] - (pre_base["n_um"] + pre_base["p_um"])
+    area = {k: d_w * v for k, v in AREA_UM2_PER_UM_W.items()}
+    # (1) boosted supply, one per macro: the reservoir sources one write pulse (one row at a
+    # time) within RIPPLE_V; the pump replenishes the average current at PUMP_CLOCK_HZ
+    i_peak_a = boost["q_total_c"] / w["rise_time_same_geometry_on_2p0_rail_s"]
+    reservoir = {f"ripple_{int(rip * 1e3)}mv": {"c_f": boost["q_total_c"] / rip,
+                                                 "area_um2_at_measured_cmos": boost["q_total_c"] / rip / c_mos,
+                                                 "area_um2_at_model_cox": boost["q_total_c"] / rip / c_mos_model}
+                 for rip in RIPPLE_V}
+    act = {"refresh_only_per_row_hz": 1 / REFRESH_INTERVAL_S,
+           "refresh_x10_per_row_hz": 10 / REFRESH_INTERVAL_S, "refresh_x100_per_row_hz": 100 / REFRESH_INTERVAL_S}
+    pump = {}
+    for label, hz in act.items():
+        i_avg = e_boost["final_stage_j"] / V_BOOST_V * hz        # the rail's average current at this activity
+        c_fly = i_avg / (PUMP_CLOCK_HZ * PUMP_DROP_V)
+        pump[label] = {"rail_average_current_a": i_avg, "pump_flying_cap_f_at_clock": c_fly,
+                       "flying_cap_area_um2_at_measured_cmos": c_fly / c_mos}
+    # off-state leakage of the two paths at 125 C (per-um figures measured at 2.0 V; the 1.8 V
+    # rail's own off-state figure is not measured, so the baseline is credited with the same
+    # per-um figure -- the increment is then the shifter plus the final stage's extra 0.2 V)
+    final_leak = w["baseline_n_pull_um"] * hot["i_kn20_a_per_um"] + w["baseline_p_pull_um"] * hot["i_kp20_a_per_um"]
+    shifter_leak = 2 * shifter["w_per_device_um"] * (hot["i_kn20_a_per_um"] + hot["i_kp20_a_per_um"])
+    pre_leak = pre_base["n_um"] * hot["i_kn20_a_per_um"] + pre_base["p_um"] * hot["i_kp20_a_per_um"]
+    leak_incr = V_BOOST_V * (shifter_leak + final_leak) - V_BASELINE_V * (pre_leak + final_leak)
+    power = {}
+    for label, hz in act.items():
+        rail_incr = e_boost["total_j"] * hz          # energy drawn from the 2.0 V rail per second
+        power[label] = {
+            "activity_per_row_hz": hz,
+            "incremental_switching_w_from_1p8_supply": {
+                f"eta_{int(eta * 100)}": rail_incr / eta - e_base["total_j"] * hz for eta in PUMP_ETA},
+            "incremental_driver_and_shifter_leakage_w_at_125c": leak_incr,
+        }
+    return {
+        "run_id": run_id, "kind": "boosted-write-wordline-rail-cost-estimate",
+        "status": "ESTIMATE (ASSUMPTION-DRIVEN; no driver, shifter or pump circuit simulated)",
+        "purpose": "operator finding for issue #534: incremental area and power of the 2.0 V write-wordline path",
+        "measured": {"source_csv": f"results/rail_cost_figures_{run_id}.csv",
+                     "ss_m40": {k: cold[k] for k in need}, "ss_125": {k: hot[k] for k in need},
+                     "c_mos_f_per_um2_from_gate_charge": c_mos, "c_ox_f_per_um2_from_model_toxe": c_mos_model,
+                     "pdk_open_pdks_commit": PDK_OPEN_PDKS_COMMIT, "ngspice_version": NGSPICE_VERSION_PIN,
+                     "model_validity_note": f"the 2.0 V biased figures lie outside the documented 0..{V_MODEL_VALID_MAX_V} V "
+                                           "model-validity range (STRESS_LIMIT_INVENTORY.md section 1)"},
+        "assumptions": {"n_cols": n, "n_cols_source": "ASSUMPTION (not ratified; one worked example, every per-row figure scales linearly)",
+                        "wl_wire_ff_per_cell": wire_ff, "wl_wire_source": wire_src,
+                        "t_rise_s": T_RISE_S, "t_rise_source": "ASSUMPTION: 5 % of the 20 ns write pulse",
+                        "sizing_rule": "W = Q / t_rise / Id_per_um at ss/-40 C (the weakest measured pull), floored at 0.42 um",
+                        "shifter_min_w_per_device_um": SHIFTER_MIN_W_PER_DEVICE_UM,
+                        "ripple_v": list(RIPPLE_V), "ripple_source": "ASSUMPTION: allowed droop of the 2.0 V rail during one write",
+                        "pump_clock_hz": PUMP_CLOCK_HZ, "pump_drop_v": PUMP_DROP_V,
+                        "pump_eta": list(PUMP_ETA), "pump_eta_source": "ASSUMPTION bounds; no boost circuit simulated",
+                        "sharing": "one 2.0 V rail, reservoir and pump per macro; one shifter + driver per row; one row written at a time",
+                        "refresh_interval_s": REFRESH_INTERVAL_S,
+                        "refresh_interval_source": "spec/retention-refresh-budget.md section 7 (one write-back per row per interval)",
+                        "area_um2_per_um_w": AREA_UM2_PER_UM_W,
+                        "area_source": "this repo's own layouts: the compact 2T cell (spec/density-vs-sram.md) and the "
+                                       "sense_latch.gds bbox (146.0262 um^2) over its 12 um of device width",
+                        "not_modelled": ["charge-pump / bootstrap circuit and its own device stress", "decoder changes",
+                                         "IR drop and routing of the 2.0 V rail", "driver layout parasitics", "mismatch",
+                                         "wordline wire beyond the 4x4 array's extracted wl", "a per-row bootstrap alternative"]},
+        "rail": {"baseline": base, "boost": boost},
+        "wordline_drive": w, "level_shifter_per_row": shifter, "baseline_prestage_width_um": pre_base,
+        "incremental_width_um_per_row": d_w,
+        "incremental_area_um2_per_row": area,
+        "incremental_area_um2_per_bit_at_n_cols": {k: v / n for k, v in area.items()},
+        # whole-macro increment at two example sizes (rows x N_COLS): per-row items scale with the
+        # row count, the reservoir (at the 0.1 V ripple) and the pump (refresh-only activity) are shared
+        "incremental_area_um2_per_bit_whole_macro": {
+            f"{rows}x{n}_compact_2t_cell": (rows * area["compact_2t_cell"]
+                                            + reservoir["ripple_100mv"]["area_um2_at_measured_cmos"]
+                                            + pump["refresh_only_per_row_hz"]["flying_cap_area_um2_at_measured_cmos"]) / (rows * n)
+            for rows in EXAMPLE_ROWS},
+        "boosted_supply_per_macro": {"peak_current_a": i_peak_a, "reservoir": reservoir, "pump": pump},
+        "energy_per_write_j": {"baseline": e_base, "boost": e_boost, "increment": e_boost["total_j"] - e_base["total_j"]},
+        "power_increment_per_row": power,
+        "claims": {"spec_changed": False, "boost_adopted": False, "circuit_simulated": False},
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    sp.add_parser("gen").set_defaults(fn=cmd_gen)
+    r = sp.add_parser("reduce")
+    r.add_argument("--run-id", required=True)
+    r.add_argument("report")
+    r.set_defaults(fn=cmd_reduce)
+    a = ap.parse_args(argv)
+    try:
+        a.fn(a)
+    except (GateError, OSError, ValueError, KeyError) as exc:
+        ap.exit(2, f"{a.cmd}: {exc}\n")
+    return 0
+
+
+if __name__ == "__main__":
+    main()
