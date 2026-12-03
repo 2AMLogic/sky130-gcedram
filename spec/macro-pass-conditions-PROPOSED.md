@@ -66,7 +66,7 @@ Retention quantities are always evaluated at the worst-case corner, `sf`/125 C
 | 2b | Sense amplifier | Stored-'1' latency to the 0.1 V droop; read disturb | RESTRICTED | Latency <= 10 ns for every stored-'1' case; read disturb <= 0.1 V | ASSUMPTION (placeholders from the same study; 10 ns and 0.1 V) | same as 2a |
 | 2c | Sense amplifier | Correct-sign latch decision, full swing, with a stored-level at the *achievable* written level (not an idealized level) aged to the refresh bound | RESTRICTED | `\|d\|` >= 0.9 V at full swing, correct sign, within 5 ns of enable, every point; negative control (stored '0' never read as '1') passes | ASSUMPTION (decision criterion as stated in [`sim/sense-stage/README.md`](../sim/sense-stage/README.md) "Inputs") | `sim/sense-stage/` (`request.json`, `analyze_sense_stage.py`, `test_sense_stage.py`) |
 | 2d | Sense amplifier | Stored-'1' level after write and before read | RESTRICTED | >= 0.9 V, i.e. compatible with the ratified `delta_V` ASSUMPTION; otherwise `delta_V` must be re-ratified, not silently lowered | ASSUMPTION (a reading of the ratified `delta_V` = 0.9 V ASSUMPTION; `operating-range-decision-PROPOSED.md` section 3) | `sim/loaded-column/` (`v_sn1_preread`) |
-| 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | RESTRICTED proposed range. Q6 uses all 15 grid points, both ages for row 2a and mismatch Monte Carlo for latch σ | Smallest passing separation (2a) >= 6 x input-referred offset sigma. Report sample count, confidence interval on σ and unresolved tail. | ASSUMPTION (2026-10-09 placeholder, retained by Q2). The conventional 6σ decision margin corresponds to about 1e-9 one-sided under a Gaussian model. Applying 6σ to the full separation gives 3σ per state at equality with a centred reference. There is no array yield target. | **10 fF proxy misses the same-corner point estimate at ss/-40 °C.** The smallest passing full separation is 147.4769 mV at the refresh bound. The December stored-zero latch fit gives 6σ = 148.2006 mV (95% CI 142.6356–154.0626 mV). The interval spans the separation. The fit excludes stored-one read-device spread. Total input-referred offset remains ungraded, and the Gaussian tail, array yield and extracted-macro margin remain unvalidated. [Row 2e measurements](#row-2e-measurements) |
+| 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | RESTRICTED proposed range. Q6 uses all 15 grid points, both ages for row 2a and mismatch Monte Carlo for latch σ | Smallest passing separation (2a) >= 6 x input-referred offset sigma. Report sample count, confidence interval on σ and unresolved tail. | ASSUMPTION (2026-10-09 placeholder, retained by Q2). The conventional 6σ decision margin corresponds to about 1e-9 one-sided under a Gaussian model. Applying 6σ to the full separation gives a geometric margin of 3σ per state at equality with a centred reference. Reading that as Φ(−3) per decision also assumes zero mean offset; with mean offset μ the worse state has an effective margin of 3σ − \|μ\| under this model (the ss/-40 °C stored-zero fit gives μ = −3.347 mV, 95% CI −4.1084 to −2.587 mV). There is no array yield target. | **10 fF proxy misses the same-corner point estimate at ss/-40 °C.** The smallest passing full separation is 147.4769 mV at the refresh bound. The December stored-zero latch fit gives 6σ = 148.2006 mV (95% CI 142.6356–154.0626 mV). The interval spans the separation. The fit excludes stored-one read-device spread. Total input-referred offset remains ungraded, and the Gaussian tail, array yield and extracted-macro margin remain unvalidated. [Row 2e measurements](#row-2e-measurements) |
 | 3a | Refresh controller | Maximum time since last write or refresh of any row, in wall-clock time (clock cycles x clock period) | Behavioral: idle, saturating foreground traffic, seeded random traffic; clock period chosen so cycles map to time at the declared frequency | <= 5.03 us (about 5.029945 us) for every row under every scenario, including reset-to-first-refresh | **RATIFIED-CITED** ([`retention-refresh-budget.md`](retention-refresh-budget.md) section 7) | `digital/refresh-scheduler/` (`tb_refresh_sched.v`, `run_tests.sh`, mutation check `run_mutation.sh` must *fail* when the scheduler is broken) |
 | 3b | Refresh controller | Foreground starvation: any request waiting while refresh is deferred, and refresh deferred by foreground | Same as 3a | Zero starved refreshes; the worst-case foreground stall is **measured and reported** (in clock cycles; no operating clock is declared, so a wall-clock figure is given only at the repo's 1 ns/cycle time base, an ASSUMPTION that is not a clock-rate claim, and is restated once an operating clock exists) for the design's own `N_rows` and `t_row_refresh_op`. The reported quantity is `max_stall`, the **maximum request-to-accept wait over every request issued in each declared scenario**, including the request outstanding when traffic stops: the bench stops issuing and drains it, or, if it is still unserved after the drain bound, reports its elapsed wait as a **lower bound** and the run is **INCOMPLETE and fails** (foreground service unresolved). An accepted-only maximum is not a pass. **No numeric latency bound is set** | ASSUMPTION (operator ruling 2026-11-23, option a, #392: report the measured bound; a numeric bound is deferred, see Q3) | `digital/refresh-scheduler/` |
 | 3c | Refresh controller | Refresh bandwidth overhead `(N_rows * t_row_refresh_op) / refresh_interval`, evaluated with the *design's own* `N_rows` and the measured `t_row_refresh_op` at the slowest corner | Slowest-read corner of the RESTRICTED set; `refresh_interval` = 5.03 us | <= 50 % | ASSUMPTION (rationale: leaves at least half of the bandwidth to foreground access; the formula is ratified, the limit is not; this is the cost the macro pays for density and is not hidden; the 50 % ceiling is kept per operator ruling 2026-11-23, option a, #392) | `sim/refresh-overhead/` (envelope, committed) fed by the macro's `t_row_refresh_op` once measured |
@@ -136,9 +136,16 @@ groups gives a best common half-window of only 12.1358 mV. At the
 committed reference the aged fs stored-one margin is −49.3402 mV. With the aged pre-read levels from the column study,
 the latch resolved 1017/1536 stored ones correctly at ss/-40 °C
 (0.8989448 V) and 253/1536 at fs/-40 °C (0.8665059 V). These are cold
-decision measurements. A full 2c grade needs timed, full-swing decisions
-and the stored-zero control at each point's achievable aged level. The
-deck tests two fixed stored-one levels across the grid. [Centred deck](../sim/sense-mismatch/sense_mismatch_centred_ref.spice) · [Decisions and reference margins](../sim/sense-mismatch/results/centred_summary_20261202T030351Z.json)
+decision measurements. **This bench failed the row 2c negative control.**
+At the committed reference, a stored zero (zero offset) was read as one in
+2/1536 trials at tt/-40 °C, 1/1536 at ff/-40 °C and 2/1536 at sf/-40 °C.
+Those are the only three of the 15 points with a wrong-polarity zero
+decision. On each of them the zero-offset population has zero
+indeterminate decisions, so the errors are wrong-sign decisions, not
+unresolved ones. A full 2c grade still needs timed, full-swing decisions
+at each point's achievable aged level, with the stored-zero control
+repeated on that bench. The deck tests two fixed stored-one levels across
+the grid. [Centred deck](../sim/sense-mismatch/sense_mismatch_centred_ref.spice) · [Decisions and reference margins](../sim/sense-mismatch/results/centred_summary_20261202T030351Z.json)
 
 **Read-device spread and the voltage axis.** At fs_mm/27 °C and the 100 mV
 reference offset (0.8 V), the November cell deck labels 0.90 V *during
@@ -148,8 +155,11 @@ in delivered differential. In the December operating-point run, 0.90 V
 *before read* fell to a mean of 0.7371 V at sense enable. It measured
 114/160 correct (46/160 errors) at the same reference offset. Both cell
 runs cover fs_mm/27 °C only. At equality the written full-separation test
-gives a centred one-sided Gaussian estimate of Φ(−3) ≈ 1.3e-3 per decision.
-The observed fractions describe their respective voltage axes. Neither
+gives a centred one-sided Gaussian estimate of Φ(−3) ≈ 1.3e-3 per decision,
+which assumes zero mean offset. With mean offset μ the worse state has an
+effective margin of 3σ − \|μ\| under that model. The stored-zero fit at
+ss/-40 °C gives μ = −3.347 mV (95% CI −4.1084 to −2.587 mV), so the
+zero-mean estimate is not a bound. The observed fractions describe their respective voltage axes. Neither
 sample resolves the Gaussian tail or establishes an array bit-error rate.
 [November cell results](../sim/sense-mismatch/results/mismatch_cell_summary_20261115T115950Z.json) · [December operating-point results](../sim/sense-opstart/results/opstart_cell_summary_20261202T050617Z.json)
 
@@ -224,8 +234,11 @@ not ratify, and no agent, label or merge changes the status line above.
 - **Q2. Offset yield target (resolved 2026-11-23).** The operator retained
   the 2026-10-09 placeholder. The rule in force compares the smallest
   passing full row 2a separation with 6 × input-referred offset σ. At
-  equality, a centred reference gives 3σ per state and a Gaussian
-  one-sided error estimate of about 1.3e-3. The operator set no array
+  equality, a centred reference gives a geometric margin of 3σ per state
+  and, assuming zero mean offset, a Gaussian one-sided error estimate of
+  about 1.3e-3. With mean offset μ the worse state has an effective margin
+  of 3σ − \|μ\| under that model (ss/-40 °C stored-zero fit: μ = −3.347 mV,
+  95% CI −4.1084 to −2.587 mV). The operator set no array
   yield or bit-error target. [November 23 ruling #391](https://github.com/2AMLogic/sky130-gcedram/issues/391)
   On December 1 the operator directed a separate proposal for a 6σ margin
   per decision at one committed centred reference (12σ full separation
