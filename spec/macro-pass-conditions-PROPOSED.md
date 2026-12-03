@@ -372,8 +372,38 @@ from this statement.
 | 5b | Macro layout | Full-macro LVS and ERC | Corner-independent | LVS `match`, zero error-severity mismatches, 100 % of devices and nets matched; ERC clean; any warning-severity entries enumerated | ASSUMPTION (same reasoning; format as `layout/gain_cell_2t_array.lvs.result.json`, `layout/gain_cell_2t_array.erc.result.json`) | Planned: fresh LVS and ERC results for the macro GDS |
 | 6a | Post-layout PVT | Write/read functional margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), with mismatch for 6d; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Items 2a, 2b, 2c, 2d thresholds met on extracted views, every point; no "informal" substitution of ideal drivers | ASSUMPTION (inherits 2a-2d) | For 2a coverage on an extracted bitline with N rows, test each selected row against all written N-bit words (N × 2ᴺ row/word cases per corner and age). Four rows give 4 × 16 = 64. The extracted-netlist `klt sim` request under `sim/` is still planned. |
 | 6b | Post-layout PVT | Retention/refresh margin: stored data survives a dwell equal to the ratified refresh interval, and the sense margin 6a still holds after that dwell | Q6 15-point grid (−40/27/125 °C), including the ratified worst retention corner `sf`/125 °C (section 2); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Hold-and-read passes at dwell = 5.03 us at every point; the dwell at which the first failure occurs is reported and must be >= 5.03 us at `sf`/125 C | **RATIFIED-CITED** for 5.03 us (section 7); ASSUMPTION for "must hold at exactly the interval, i.e. no extra margin demanded here" (see Q1 on the 2x margin) | Planned: same as 6a |
-| 6c | Post-layout PVT | Refresh closure on the extracted macro | Q6 15-point grid (−40/27/125 °C); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 3a and 3c thresholds re-evaluated with extracted `t_row_refresh_op` | **RATIFIED-CITED** (5.03 us) / ASSUMPTION (50 %) | At each of the 15 Q6 points, sense the original bit at the 5.03 µs deadline, write back the sensed value and check the [restore criterion](../sim/refresh-op/README.md#restore-criterion-and-definitions-all-assumption). At the next 5.03 µs deadline, read the same row and compare with the original data. A wrong decision, inadequate restoration, wrong readback or incomplete operation fails 6c. Only if all cases pass, use the largest extracted `t_row_refresh_op` (precharge through write-back and guard, excluding the verification dwell) across all 15 points with the macro's row count in 3c and check the 3a scheduler deadline. |
+| 6c | Post-layout PVT | Refresh closure on the extracted macro | Q6 15-point grid (−40/27/125 °C); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 3a and 3c thresholds re-evaluated with extracted `t_row_refresh_op` | **RATIFIED-CITED** (5.03 us) / ASSUMPTION (50 %) | Run the [shared-column refresh test](#shared-column-refresh-test-for-row-6c) at all 15 points. Use its worst-case operation time for 3a and 3c only if every case passes. |
 | 6d | Post-layout PVT | Sense-offset margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), mismatch Monte Carlo; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 2e threshold on extracted bitline loading | ASSUMPTION (inherits 2e) | **Statistical row.** Row 6d inherits the 2e full-separation proxy. With a midpoint reference and zero-mean Gaussian offset, the illustrative one-sided error at equality is about 1.35 × 10⁻³ (3σ per state). An error near 10⁻⁹ requires 6σ per state under that model. Row 2e uses the nominal precharge-minus-reference σ for the proxy. Its conditional error formula uses the measured enable-time differential (μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C) for the stored-'0' probe near 0.90 V common mode. The committed-reference results are direct decision counts (section 1). Grading awaits mismatch Monte Carlo at the extracted-macro bitline load. The deterministic four-row runs used the design card [`sense_summary_20261118T194931Z.json`](../sim/sense-stage/results/sense_summary_20261118T194931Z.json) and layout card [`sense_summary_20261118T194901Z.json`](../sim/sense-stage/results/sense_summary_20261118T194901Z.json) at 0.955559 fF. The December mismatch deck attaches the latch to an assumed 10 fF bitline capacitor (2e, Q2 #391). |
+
+### Shared-column refresh test for row 6c
+
+Write the test pattern once on the extracted macro. Run consecutive sweeps in
+the scheduler's row order (0 through `N_rows − 1`, then wrap) using the
+implemented controller's refresh strobes. Keep the cells of the column under
+test connected to their shared bitline. At each row's 5.03 µs deadline,
+compare the sensed bit with its originally written value, write back the
+sensed bit and check the
+[restore criterion](../sim/refresh-op/README.md#restore-criterion-and-definitions-all-assumption).
+Let every storage-node voltage evolve through the intervening rows' refreshes.
+When the scheduler returns to each row at its next 5.03 µs deadline, compare
+its readback with the original bit again.
+
+At `sf`/125 °C, include the cycle-1 sequence with rows 0–3 written to
+`1111`. Refresh rows 0 and 1 before sensing row 2 with both restored
+neighbours on its bitline. In the 1.8 V schematic bench, the bitline was
+17 mV above the reference at latch enable and row 2 read a '0'. Clamping
+the two neighbours to 1.36 V in the diagnostic arm put the bitline 243 mV
+below the reference and row 2 read a '1'. Grade the unclamped
+sequence. [Paired measurements](../sim/closed-loop-refresh/results/closed_loop_summary_d5030nbr_20261119T024944Z.json)
+
+Record the row addresses and both edges of the controller's precharge,
+read-select, sense-enable, write-wordline and bitline-drive strobes.
+Measure `t_row_refresh_op` from the start of each operation through
+write-back and the final guard, when the controller can issue the next
+operation. Exclude the verification dwell. A wrong decision, inadequate
+restoration, wrong readback or incomplete operation fails 6c. After every
+case passes, use the longest occupied time across the 15 points to check
+the scheduler deadline in 3a and the overhead for the macro's row count in 3c.
 
 ## 4. Which conditions depend on outstanding evidence
 
