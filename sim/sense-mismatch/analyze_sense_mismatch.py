@@ -640,6 +640,15 @@ ROW2E_COLD_RULING = dict(                             # operator ruling r24-gced
     issue="#534", url="https://github.com/2AMLogic/sky130-gcedram/issues/534",
     statement=("the -40 C target is kept; the -40 C read failures are design work (#534), not a spec relaxation; "
                "row 2e at -40 C is reported as FAIL, not met"))
+ROW2E_C_SN_RECORD = "spec/c-sn-re-ratification-PROPOSED.md"   # proposes the 0.672741 fF the 2a summary used
+ROW2E_NEGATIVE_CONTROL = dict(                       # disclosure, README "Row 2e re-grade"
+    negative_control="not_declared", campaign="centred",
+    statement=("the centred campaign (seed 20261202484, 128 samples per corner) declares no seeded-defect or "
+               "mismatch-disabled negative control and no row-specific klt yield report; the control and yield "
+               "report cited by the block manifest belong to the earlier four-corner stage-only campaign "
+               "(run 20261120T203548Z), not to the campaign graded here"),
+    earlier_stage_only_campaign=dict(run_id="20261120T203548Z", scope="four corners, stage only"),
+    needed_for="a pass or yield claim; this grade makes neither")
 ROW2E_CONSISTENCY_V = 1e-9                           # the campaign's margins vs the 2a summary's
 
 
@@ -742,7 +751,9 @@ def row2e_sources(centred_summary: Path, loaded_column_summary: Path) -> dict:
         rel = resolved.relative_to(M.REPO) if resolved.is_relative_to(M.REPO) else None
         return dict(path=str(rel if rel is not None else path), sha256=sha256_hex(resolved),
                     run_id=load_json(resolved).get("run_id"))
-    return dict(centred_summary=one(centred_summary), loaded_column_summary=one(loaded_column_summary))
+    lc = one(loaded_column_summary)
+    lc["c_sn_ff"] = (load_json(Path(loaded_column_summary).resolve()).get("assumptions") or {}).get("c_sn_ff")
+    return dict(centred_summary=one(centred_summary), loaded_column_summary=lc)
 
 
 def _row2e_fit_problem(c: dict) -> str | None:
@@ -944,6 +955,17 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
             n_points_fail_at_target_temp=sum(1 for c, _a, p in pts if c["temp_c"] == ROW2E_COLD_RULING["target_temp_c"]
                                              and p["per_state_margin_pass"] is False)),
         sources=sources or {},
+        storage_node_capacitance=dict(
+            c_sn_ff=((sources or {}).get("loaded_column_summary") or {}).get("c_sn_ff"),
+            source="sources.loaded_column_summary (its assumptions.c_sn_ff): the storage-node extraction the "
+                   "2a sense levels, and so every margin here, were generated with, fresh and refresh-bound",
+            proposed_by=ROW2E_C_SN_RECORD,
+            status="PROPOSED, not ratified: 0.672741 fF is the proposed single-cell extraction (#244)",
+            not_the_ratified_retention_value=("the ratified retention budget carries 1.106463 fF ASSUMED and "
+                                              "retention-refresh-budget.md carries 0.605354 fF extracted; neither "
+                                              "generated these sense levels"),
+            not_the_bitline_load="c_rbl_f in grid is the 10 fF bitline ASSUMPTION, a different quantity"),
+        negative_control=ROW2E_NEGATIVE_CONTROL,
         provenance={k: summary[k] for k in ("klt_status", "corner_count", "klt_errored", "monte_carlo", "batch_job_ids",
                                             "worker_pdk_stamp_comparisons", "netlist_sha256", "models_lib_sha256",
                                             "engine_version") if summary.get(k) is not None},

@@ -640,6 +640,7 @@ class Row2eGrade(unittest.TestCase):
     AGES = ("fresh", "refresh_bound")
     ORIGINAL_GRADE = RESULTS / "row2e_grade_20261202T063939Z.json"
     BASELINE_GRADE = RESULTS / "row2e_grade_20261203T191734Z.json"
+    DISCLOSURE_GRADE = RESULTS / "row2e_grade_20261203T195415Z.json"   # adds C_SN identification and negative-control status
 
     @staticmethod
     def _window(s1_v: float, s0_v: float, vref: float) -> dict:
@@ -1006,6 +1007,7 @@ class Row2eGrade(unittest.TestCase):
         docs = sorted(RESULTS.glob("row2e_grade_[0-9]*.json"))
         self.assertIn(self.ORIGINAL_GRADE, docs)
         self.assertIn(self.BASELINE_GRADE, docs)
+        self.assertIn(self.DISCLOSURE_GRADE, docs)
         for doc in docs:
             with self.subTest(grade=doc.name):
                 d = json.loads(doc.read_text())
@@ -1017,7 +1019,19 @@ class Row2eGrade(unittest.TestCase):
                 if doc == self.ORIGINAL_GRADE:
                     # The original grade predates the probe-sweep operating-point description.
                     del got["criterion"]["sigma_basis"]
+                if doc != self.DISCLOSURE_GRADE:
+                    # Earlier grades (append-only) predate the two disclosures.
+                    del got["storage_node_capacitance"], got["negative_control"]
+                    del got["sources"]["loaded_column_summary"]["c_sn_ff"]
                 self.assertEqual(got, d)
+
+    def test_disclosure_grade_identifies_c_sn_and_negative_control_status(self):
+        d = json.loads(self.DISCLOSURE_GRADE.read_text())
+        self.assertEqual(d["storage_node_capacitance"]["c_sn_ff"], "0.672741")
+        self.assertEqual(d["sources"]["loaded_column_summary"]["c_sn_ff"], "0.672741")
+        self.assertTrue(d["storage_node_capacitance"]["proposed_by"].endswith("c-sn-re-ratification-PROPOSED.md"))
+        self.assertEqual(d["negative_control"]["negative_control"], "not_declared")
+        self.assertEqual(d["negative_control"]["campaign"], "centred")
 
     def test_committed_grade_carries_the_cold_ruling_and_reproduction_keeps_it(self):
         d = json.loads(self.BASELINE_GRADE.read_text())

@@ -1003,6 +1003,7 @@ sense-input capacitance, so these design targets depend on the assumed load.
 | File | Content |
 |---|---|
 | `results/row2e_grade_20261203T191734Z.json` | Worst-corner grade with the stored-'0' probe-sweep operating point: criterion, reference, both input files (path, sha256, run id), the campaign's provenance, all 15 corners x 2 ages with every field of the rule above, `worst_case`, `unresolved_tail`, `claims`, the 30 `failing_points` |
+| `results/row2e_grade_20261203T195415Z.json` | The 20261203T191734Z grade regenerated from the same inputs with two added disclosures (append-only; the earlier grades are kept): `storage_node_capacitance` (`C_SN` = 0.672741 fF from the 2a summary, PROPOSED in `spec/c-sn-re-ratification-PROPOSED.md`, not the ratified retention value, not the bitline load) and `negative_control` (`not_declared` for the centred campaign) |
 
 The [correction record](CORRECTION-0485-probe-sweep.md) links the original grade and identifies the added criterion field.
 
