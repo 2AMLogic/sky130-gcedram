@@ -271,8 +271,12 @@ PDK_ROOT=~/.ciel bash sim/pex_bitcell_array/run_pex.sh
 python3 -I sim/pex_bitcell_array/test_pex_bitcell_array.py
 ```
 
-The run needs `uv` (study-local venv pinned to klt 0.9.1, the version that produced the committed envelopes), the pinned open_pdks install,
-and the batch fleet (`--wait-for-capacity 600` on every `klt sim`). A
+The run needs the pinned klt 0.9.1 (the version that produced the committed
+envelopes): `GCEDRAM_KLT_BIN` when set, else the study-local venv under
+`work/`, which the runner builds only when it is missing. `uv` is needed
+only for that build -- an override or a cached venv runs without it. The
+run also needs the pinned open_pdks install and the batch fleet
+(`--wait-for-capacity 600` on every `klt sim`). A
 rerun writes a new RUN_ID's envelopes and native reports; nothing
 committed is ever overwritten. To regenerate the manifest grade after a
 citation change: `klt signoff --manifest block-manifest.json --format json
