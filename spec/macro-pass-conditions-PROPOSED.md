@@ -53,10 +53,10 @@ Legend. **Status**: `RATIFIED-CITED (file section)` or `ASSUMPTION`.
 **Corner set** "RESTRICTED" means 5 process corners (tt, ss, ff, sf, fs) at
 27 C and 125 C, `VDD` = 1.8 V, which is the interval *proposed* in
 [`operating-range-decision-PROPOSED.md`](operating-range-decision-PROPOSED.md)
-section 6; if the keys do not ratify it, the fallback is the existing 15-point
-grid (5 corners x -40/27/125 C). Per the Q6 ruling (section 7), grade items
-2 and 6 on that full grid and report the fs/-40 C failures of the 10 fF
-`C_RBL` baseline (section 4) as failures.
+section 6. Q6 (section 7) grades items 2 and 6 on all 15 points, including
+−40 °C at each process corner. **The −40 °C read target is not met** on the
+10 fF `C_RBL` baseline. The operator retained that target and assigned the
+cold-read failures to design work. [Operator ruling and recovery work (#534)][cold-read]
 Retention quantities are always evaluated at the worst-case corner, `sf`/125 C
 (ratified section 2), in addition to the set.
 
@@ -66,7 +66,7 @@ Retention quantities are always evaluated at the worst-case corner, `sf`/125 C
 | 2b | Sense amplifier | Stored-'1' latency to the 0.1 V droop; read disturb | RESTRICTED | Latency <= 10 ns for every stored-'1' case; read disturb <= 0.1 V | ASSUMPTION (placeholders from the same study; 10 ns and 0.1 V) | same as 2a |
 | 2c | Sense amplifier | Correct-sign latch decision, full swing, with a stored-level at the *achievable* written level (not an idealized level) aged to the refresh bound | RESTRICTED | `\|d\|` >= 0.9 V at full swing, correct sign, within 5 ns of enable, every point; negative control (stored '0' never read as '1') passes | ASSUMPTION (decision criterion as stated in [`sim/sense-stage/README.md`](../sim/sense-stage/README.md) "Inputs") | `sim/sense-stage/` (`request.json`, `analyze_sense_stage.py`, `test_sense_stage.py`) |
 | 2d | Sense amplifier | Stored-'1' level after write and before read | RESTRICTED | >= 0.9 V, i.e. compatible with the ratified `delta_V` ASSUMPTION; otherwise `delta_V` must be re-ratified, not silently lowered | ASSUMPTION (a reading of the ratified `delta_V` = 0.9 V ASSUMPTION; `operating-range-decision-PROPOSED.md` section 3) | `sim/loaded-column/` (`v_sn1_preread`) |
-| 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | RESTRICTED proposed range. Q6 uses all 15 grid points, both ages for row 2a and mismatch Monte Carlo for latch σ | Smallest passing separation (2a) >= 6 x input-referred offset sigma, with σ taken at the worst corner (largest fitted σ over the grid). Report sample count, confidence interval on σ and unresolved tail. | ASSUMPTION (2026-10-09 placeholder, retained by Q2). The conventional 6σ decision margin corresponds to about 1e-9 one-sided under a Gaussian model. Applying 6σ to the full separation gives a geometric margin of 3σ per state at equality with a centred reference. Reading that as Φ(−3) per decision also assumes zero mean offset; with mean offset μ the worse state has an effective margin of 3σ − \|μ\| under this model (the ss/-40 °C stored-zero fit gives μ = −3.347 mV, 95% CI −4.1084 to −2.587 mV). There is no array yield target. | **10 fF proxy misses the same-corner point estimate at ss/-40 °C.** The smallest passing full separation is 147.4769 mV at the refresh bound. The December stored-zero latch fit gives 6σ = 148.2006 mV (95% CI 142.6356–154.0626 mV). The interval spans the separation. Graded against the worst corner (the largest fitted σ on the 15-point grid, 26.928 mV at sf/-40 °C, 6σ = 161.568 mV, 95% CI 155.5968–167.8578 mV), the same 147.4769 mV separation falls **14.0911 mV short** and lies below the lower interval endpoint. The ss/-40 °C comparison is a same-corner diagnostic only; the worst-corner comparison is the grade. Both apply to the simulated storage-node capacitance of 0.672741 fF (an ASSUMPTION) with the 10 fF bitline load. Historical restricted-range proxy passes: the smallest separation over the ten RESTRICTED points and both ages is 328.8502 mV (fs/27 °C aged), 2.72× the November 20 6σ of 121.12 mV. The fit excludes stored-one read-device spread. Total input-referred offset remains ungraded, and the Gaussian tail, array yield and extracted-macro margin remain unvalidated. [Row 2e measurements](#row-2e-measurements) |
+| 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | All 15 Q6 points, both ages for row 2a and mismatch Monte Carlo for latch σ. RESTRICTED for the historical comparison. | Smallest passing separation (2a) >= 6 x input-referred offset sigma, with σ taken at the worst corner (largest fitted σ over the grid). Report sample count, confidence interval on σ and unresolved tail. | ASSUMPTION (2026-10-09 placeholder, retained by Q2). The conventional 6σ decision margin corresponds to about 1e-9 one-sided under a Gaussian model. Applying 6σ to the full separation gives a geometric margin of 3σ per state at equality with a centred reference. Reading that as Φ(−3) per decision also assumes zero mean offset; with mean offset μ the worse state has an effective margin of 3σ − \|μ\| under this model (the ss/-40 °C stored-zero fit gives μ = −3.347 mV, 95% CI −4.1084 to −2.587 mV). There is no array yield target. | **−40 °C target not met.** The 10 fF proxy fails row 2e on the Q6 grid. The smallest passing full separation is 147.4769 mV at ss/-40 °C at the refresh bound. The December stored-zero latch fit gives 6σ = 148.2006 mV (95% CI 142.6356–154.0626 mV). The interval spans the separation. Graded against the worst corner (the largest fitted σ on the 15-point grid, 26.928 mV at sf/-40 °C, 6σ = 161.568 mV, 95% CI 155.5968–167.8578 mV), the same 147.4769 mV separation falls **14.0911 mV short** and lies below the lower interval endpoint. The ss/-40 °C comparison is a same-corner diagnostic only; the worst-corner comparison is the grade. Both apply to the simulated storage-node capacitance of 0.672741 fF (an ASSUMPTION) with the 10 fF bitline load. Historical restricted-range proxy passes: the smallest separation over the ten RESTRICTED points and both ages is 328.8502 mV (fs/27 °C aged), 2.72× the November 20 6σ of 121.12 mV. The fit excludes stored-one read-device spread. Total input-referred offset remains ungraded, and the Gaussian tail, array yield and extracted-macro margin remain unvalidated. [Row 2e measurements](#row-2e-measurements) · [Cold-read design work (#534)][cold-read] |
 | 3a | Refresh controller | Maximum time since last write or refresh of any row, in wall-clock time (clock cycles x clock period) | Behavioral: idle, saturating foreground traffic, seeded random traffic; clock period chosen so cycles map to time at the declared frequency | <= 5.03 us (about 5.029945 us) for every row under every scenario, including reset-to-first-refresh | **RATIFIED-CITED** ([`retention-refresh-budget.md`](retention-refresh-budget.md) section 7) | `digital/refresh-scheduler/` (`tb_refresh_sched.v`, `run_tests.sh`, mutation check `run_mutation.sh` must *fail* when the scheduler is broken) |
 | 3b | Refresh controller | Foreground starvation: any request waiting while refresh is deferred, and refresh deferred by foreground | Same as 3a | Zero starved refreshes; the worst-case foreground stall is **measured and reported** (in clock cycles; no operating clock is declared, so a wall-clock figure is given only at the repo's 1 ns/cycle time base, an ASSUMPTION that is not a clock-rate claim, and is restated once an operating clock exists) for the design's own `N_rows` and `t_row_refresh_op`. The reported quantity is `max_stall`, the **maximum request-to-accept wait over every request issued in each declared scenario**, including the request outstanding when traffic stops: the bench stops issuing and drains it, or, if it is still unserved after the drain bound, reports its elapsed wait as a **lower bound** and the run is **INCOMPLETE and fails** (foreground service unresolved). An accepted-only maximum is not a pass. **No numeric latency bound is set** | ASSUMPTION (operator ruling 2026-11-23, option a, #392: report the measured bound; a numeric bound is deferred, see Q3) | `digital/refresh-scheduler/` |
 | 3c | Refresh controller | Refresh bandwidth overhead `(N_rows * t_row_refresh_op) / refresh_interval`, evaluated with the *design's own* `N_rows` and the measured `t_row_refresh_op` at the slowest corner | Slowest-read corner of the RESTRICTED set; `refresh_interval` = 5.03 us | <= 50 % | ASSUMPTION (rationale: leaves at least half of the bandwidth to foreground access; the formula is ratified, the limit is not; this is the cost the macro pays for density and is not hidden; the 50 % ceiling is kept per operator ruling 2026-11-23, option a, #392) | `sim/refresh-overhead/` (envelope, committed) fed by the macro's `t_row_refresh_op` once measured |
@@ -82,8 +82,9 @@ Retention quantities are always evaluated at the worst-case corner, `sf`/125 C
 ### Row 2e measurements
 
 **Separation at 10 fF.** The latch-free column study covers all 15 Q6 points
-at both ages, with 64/64 simulated cases per group. At fs/-40 °C, row 2a
-fails at both ages (26.7021 mV fresh and 24.4799 mV aged, against 100 mV).
+at both ages, with 64/64 simulated cases per group. The baseline misses the
+−40 °C target at fs. Row 2a fails at both ages (26.7021 mV fresh and
+24.4799 mV aged, against 100 mV).
 Row 2b fails because none of the 32 stored-one cases at either age reaches
 the timing droop. Row 2d fails after write (0.869663–0.869714 V) and before
 read (as low as 0.866506 V aged). At ss/-40 °C the aged group has the
@@ -106,8 +107,8 @@ short, below the interval's lower endpoint. The shortfalls apply to the
 simulated storage-node capacitance of 0.672741 fF (ASSUMPTION; Q1 discusses
 1.106463 fF and 0.605354 fF) with the 10 fF bitline load. These comparisons use two benches. The latch adds
 input capacitance to the assumed 10 fF, and its stored-zero fit excludes
-the read-device spread seen on stored ones. The full-grid evidence does
-not establish a pass for total offset. [Centred-reference results](../sim/sense-mismatch/results/centred_summary_20261202T030351Z.json)
+the read-device spread seen on stored ones. Total offset is still ungraded.
+The measured shortfall is part of the unmet −40 °C target. [Cold-read design work (#534)][cold-read] · [Centred-reference results](../sim/sense-mismatch/results/centred_summary_20261202T030351Z.json)
 
 **Historical restricted-range proxy.** The smallest separation across all
 ten RESTRICTED points and both ages is 328.8502 mV at fs/27 °C aged
@@ -126,8 +127,9 @@ because of small expected counts (Pearson χ² = 41.73 on 23 degrees of
 freedom at ss_mm/125 °C, p = 0.0098). Comparing the cold 147.4769 mV
 separation with the warm maximum gave the historical **1.22×** (1.16×
 at the CI upper bound), within the 1.236× spread among the four warm σ
-estimates. The corresponding half-window comparison was 0.61×. Q6 uses
-the full-grid evidence above. [November 15 fit](../sim/sense-mismatch/results/mismatch_summary_20261115T115508Z.json) · [November 20 fit](../sim/sense-mismatch/results/klt_yield_threshold_row2e_20261120T203548Z.json) · [Yield controls](../sim/sense-mismatch/results/klt_yield_report_row2e_20261120T203548Z.json)
+estimates. The corresponding half-window comparison was 0.61×. The warm
+proxy pass covers only the historical range. The −40 °C target is still
+unmet on the Q6 grid. [November 15 fit](../sim/sense-mismatch/results/mismatch_summary_20261115T115508Z.json) · [November 20 fit](../sim/sense-mismatch/results/klt_yield_threshold_row2e_20261120T203548Z.json) · [Yield controls](../sim/sense-mismatch/results/klt_yield_report_row2e_20261120T203548Z.json)
 
 **Reference and cold decisions.** The latch-free per-group midpoints are
 0.734503 V at fs/27 °C aged and 0.8252229 V at ss/-40 °C aged. The
@@ -140,17 +142,18 @@ fs/-40 °C aged. The December deck drives one ideal source at
 groups gives a best common half-window of only 12.1358 mV. At the
 committed reference the aged fs stored-one margin is −49.3402 mV. With the aged pre-read levels from the column study,
 the latch resolved 1017/1536 stored ones correctly at ss/-40 °C
-(0.8989448 V) and 253/1536 at fs/-40 °C (0.8665059 V). These are cold
-decision measurements. **This bench failed the row 2c negative control.**
+(0.8989448 V) and 253/1536 at fs/-40 °C (0.8665059 V).
+**This bench also failed the row 2c negative control.**
 At the committed reference, a stored zero (zero offset) was read as one in
 2/1536 trials at tt/-40 °C, 1/1536 at ff/-40 °C and 2/1536 at sf/-40 °C.
 Those are the only three of the 15 points with a wrong-polarity zero
 decision. On each of them the zero-offset population has zero
 indeterminate decisions, so the errors are wrong-sign decisions, not
-unresolved ones. A full 2c grade still needs timed, full-swing decisions
-at each point's achievable aged level, with the stored-zero control
-repeated on that bench. The deck tests two fixed stored-one levels across
-the grid. [Centred deck](../sim/sense-mismatch/sense_mismatch_centred_ref.spice) · [Decisions and reference margins](../sim/sense-mismatch/results/centred_summary_20261202T030351Z.json)
+unresolved ones. Recovering correct reads of both states at −40 °C is
+design work under [#534][cold-read]. A full 2c grade still needs timed,
+full-swing decisions at each point's achievable aged level, with the
+stored-zero control repeated on that bench. The deck tests two fixed stored-one
+levels across the grid. [Centred deck](../sim/sense-mismatch/sense_mismatch_centred_ref.spice) · [Decisions and reference margins](../sim/sense-mismatch/results/centred_summary_20261202T030351Z.json)
 
 **Read-device spread and the voltage axis.** At fs_mm/27 °C and the 100 mV
 reference offset (0.8 V), the November cell deck labels 0.90 V *during
@@ -192,7 +195,7 @@ names and is not a grade of the row's full condition.
 |---|---|---|
 | **Bitline capacitance** (`C_RBL` is a 10 fF ASSUMPTION; extraction is #80) | 2a, 2b, 2c, 2e at extracted load, 3c, 6a, 6b, 6c, 6d | Every separation, latency and `t_row_refresh_op` figure scales with the read-bitline load; the ss/-40 C result was already shown sensitive to `C_RBL` and `t_sense` |
 | **Total offset and reference-generator offset at the applicable load** | 2e, 6d, indirectly 2a | All 15 Q6 points have a latch fit at the assumed 10 fF load. A total-offset comparison still needs the stored-one read-device spread and the physical reference generator's offset. The December deck simulates an ideal 0.825097 V source. A sense-stage bench already uses the four-row extracted 0.955559 fF load. Mismatch characterization at the applicable extracted macro load remains outstanding (extension of #81, `offset_yield_validated: false`). [Four-row sense-stage bench](../sim/sense-stage/sense_stage_crbl_ext4row_p244_l293.spice) |
-| **Operating-range ratification** (`operating-range-decision-PROPOSED.md`) | Every corner set above | RESTRICTED is a proposal; if rejected or changed, all sets change |
+| **Operating-range ratification** (`operating-range-decision-PROPOSED.md`) | Every corner set above | Two-key range ratification is pending. Q6 grades items 2 and 6 on the full grid, including the unmet −40 °C target. |
 | **Chipalooza Challenge #4 rules** (`https://opencircuitdesign.com/chipalooza/rules-4.html` is published — Rule 2: "The official start date for the Chipalooza Challenge #4 is Monday, November 9, 2026." — checked and fetched 2026-11-23, HTTP 200; see [`docs/chipalooza/challenge-4-proposal.md`](../docs/chipalooza/challenge-4-proposal.md)) | **4a, 4b (command set, mode, SCK limit)**: not defined on the page (`SPI` and `SCK` do not appear on `rules-4.html`, fetched 2026-11-23; Rule 7 lists "Up to 24 digital controls (inputs) and 12 digital test signals (outputs) as needed", and Rule 20 states "The slot size and I/O configuration (TBD) will be specified in the harness repository"). **5a, 5b (which deck counts as full)**: not defined on the page (`rules-4.html`, fetched 2026-11-23, states in Rule 16 "Sign-off data is required (i.e., final DRC and LVS results)." and in Rule 18 "Every design should follow the repository template (once it has been made available)." and "The repository template will contain scripts for running basic sign-off verification"; `ERC` and which DRC/LVS rule deck or coverage threshold counts as full are not named on the page). **6 as a whole (supply and corner definitions the harness uses)**: defined on the page (fetched 2026-11-23) — nominal supplies in Rule 7 ("Supply voltages at 1.8V (digital) and 3.3V (analog)") and the corner-verification requirement and 110 °C ceiling in Rule 19 ("Post-layout designs must be verified over PVT corners for commercial spec (maximum 110°C is acceptable; a wider spec is obviously preferred)."); not defined on the page — any supply tolerance band (Rule 7 states nominal values only, with no +/- percentage or min/max rails), an enumerated process/temperature corner list or lower temperature bound (Rule 19 names only the 110 °C upper acceptability ceiling), and slot size / I/O configuration or test specifics in Rules 20 and 27 ("The slot size and I/O configuration (TBD) will be specified in the harness repository", "There will be updates regarding specifics of layout and test which have yet to be determined"). Whether the harness repository referenced by Rule 20 exists or defines any TBD item was not checked | SPI, sign-off deck and unenumerated PVT/supply details here remain assumed from earlier rounds' rules or repo proposals where `rules-4.html` (fetched 2026-11-23) leaves them unstated or TBD (the repo's proposed 125 C ceiling is hotter than Rule 19's 110 °C acceptability ceiling; no item's grading, pass threshold or Q7 ruling changes). This record makes no rules-compliance claim |
 | **Storage-node capacitance for the array** | 6b | The ratified retention uses the 1.106463 fF ASSUMED `C_SN` (section 3); the post-layout extraction is 0.605354 fF and gives 5.504 us at `sf`/125 C ([`docs/chipalooza/challenge-4-proposal.md`](../docs/chipalooza/challenge-4-proposal.md) section 4.1). The two are not reconciled (Q1) |
 | **`N_rows` and the real `t_row_refresh_op`** | 3c, 6c | Neither is ratified; the committed envelope covers `N_rows` 4 to 1024 as ASSUMPTION only |
@@ -269,9 +272,9 @@ not ratify, and no agent, label or merge changes the status line above.
   placeholder stays exactly as written and results are graded against them,
   reporting pass or fail. The extracted 0.955559 fF `C_RBL` is evidence beside
   the 10 fF basis, not a threshold change; re-deriving thresholds at it
-  remains a two-key ratification matter (section 1 rule). Failures against the
-  placeholders (e.g. the fs/-40 C fallback point at 24.4799 mV on the 10 fF
-  baseline, below 0.1 V) are reported as failures, not relaxed.
+  remains a two-key ratification matter (section 1 rule). At fs/−40 °C the aged
+  10 fF baseline reaches only 24.4799 mV against the 0.1 V threshold.
+  Recovering the missing margin is design work under [#534][cold-read].
 - **Q5. What counts as a "full" DRC/LVS pass** (rows 5a, 5b) while the
   rule deck is partial. **Ruled 2026-11-23, option `a`:** "Keep the current
   rule: coverage reported beside every result; partial-deck clean is
@@ -298,8 +301,14 @@ not ratify, and no agent, label or merge changes the status line above.
   restricted set regardless) were rejected. This record stays PROPOSED and NOT
   RATIFIED, and ratifying the range remains with #385. See
   [`macro-pass-conditions-q6-fallback-decision.md`](macro-pass-conditions-q6-fallback-decision.md).
+  **2026-12-03 operator ruling (`r24-gcedram-cold`, option 1).** Keep
+  −40 °C as the target. Its status is **not met**. The operator assigned the
+  cold-read failures to design work without granting a waiver or relaxing
+  the operating range. [Ruling and cold-read recovery (#534)][cold-read]
 - **Q7. Supply.** All committed grids are `VDD` = 1.8 V only. Is a supply
   tolerance band required before item 6 is graded?
+
+[cold-read]: https://github.com/2AMLogic/sky130-gcedram/issues/534
 
 ## 8. What this record does not do
 
