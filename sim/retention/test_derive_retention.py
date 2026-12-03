@@ -8,16 +8,24 @@ retention number -- including on an ileak_a tie, where file order would
 otherwise let the older row win max(), or when the older row is strictly
 larger.
 
+Also covers issue #471: `load_extracted_c_sn(..., data=...)` reuses an
+already-parsed report instead of re-reading it, and `main()` loads the
+worst-case leakage row once.
+
 Run: python3 -I sim/retention/test_derive_retention.py
 """
 from __future__ import annotations
 
+import copy
 import csv
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -185,6 +193,66 @@ class StampMatchedSelection(unittest.TestCase):
         )
         with self.assertRaises(RuntimeError):
             D.load_worst_case_leakage(csv_path, self.results)
+
+
+EXTRACT_SYNTH = {
+    "provenance": {"klt_version": "test", "input": {"content_hash": "sha256:synth"}},
+    "parasitics": {"nets": [{"net": "sn", "capacitance_ff": 0.5,
+                             "coupled": [{"net": "bl", "capacitance_ff": 0.02}, {"net": "rwl", "capacitance_ff": 0.03}]}]},
+}
+
+
+class ExtractedCsnData(unittest.TestCase):
+    """issue #471: `data=` hands over an already-parsed report so the file is not re-read."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "extract.json"
+        self.path.write_text(json.dumps(EXTRACT_SYNTH))
+
+    def test_data_gives_the_same_result_without_reading_the_file(self):
+        total_disk, prov_disk = D.load_extracted_c_sn(self.path, "sn")
+        with mock.patch.object(json, "loads", wraps=json.loads) as loads:
+            total_mem, prov_mem = D.load_extracted_c_sn(self.path, "sn", data=copy.deepcopy(EXTRACT_SYNTH))
+        self.assertEqual(loads.call_count, 0)
+        self.assertEqual(total_mem, total_disk)
+        self.assertAlmostEqual(total_mem, 0.55)
+        self.assertEqual(prov_mem, prov_disk)
+
+    def test_without_data_the_file_is_read_once(self):
+        with mock.patch.object(json, "loads", wraps=json.loads) as loads:
+            D.load_extracted_c_sn(self.path, "sn")
+        self.assertEqual(loads.call_count, 1)
+
+    def test_passed_data_is_still_validated(self):
+        for bad in ({"provenance": {}}, {"parasitics": {"nets": [{"net": "other", "capacitance_ff": 1.0}]}}):
+            with self.subTest(bad=bad), self.assertRaises(RuntimeError):
+                D.load_extracted_c_sn(self.path, "sn", data=bad)
+        with self.assertRaises(RuntimeError):
+            D.load_extracted_c_sn(self.path.parent / "absent.json", "sn", data=EXTRACT_SYNTH)
+
+
+class MainLoadsWorstCaseOnce(unittest.TestCase):
+    """issue #471: the worst-case row loaded before check_env() is reused after it."""
+
+    def test_worst_case_loaded_once_and_rows_appended(self):
+        with tempfile.TemporaryDirectory() as d:
+            write_report(d, "klt_report_new.json", NEW_JOB, "match")
+            csv_path = write_leakage_csv(d, [leak_row("9.898880e-11", NEW_JOB, NEW_TS)])
+            appended = []
+            with mock.patch.object(D, "resolve_pdk_root", return_value=Path(d)), \
+                    mock.patch.object(D, "load_worst_case_leakage", wraps=D.load_worst_case_leakage) as worst, \
+                    mock.patch.object(D, "check_env", return_value=True), \
+                    mock.patch.object(D, "parse_toxe_epsrox", return_value=(4.05e-9, 3.9)), \
+                    mock.patch.object(D, "repo_git_sha", return_value="deadbee"), \
+                    mock.patch.object(D, "append_result", side_effect=lambda *a: appended.append(a[2])), \
+                    redirect_stdout(io.StringIO()):
+                self.assertEqual(D.main(["--leakage-csv", str(csv_path)]), 0)
+            self.assertEqual(worst.call_count, 1)
+            self.assertEqual([r["geometry_name"] for r in appended], ["2T-min", "3T-min"])
+            self.assertEqual({r["leakage_source_row"] for r in appended}, {"corner=sf,temp_c=125"})
+            self.assertEqual({r["leakage_ileak_a"] for r in appended}, {"9.898880e-11"})
 
 
 if __name__ == "__main__":

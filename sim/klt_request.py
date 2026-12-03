@@ -23,6 +23,18 @@ def mc_block(n: int, seed: int) -> dict:
     return {"n": n, "seed": seed, "vary": "mismatch", "quantiles": list(MC_QUANTILES)}
 
 
+def find_at(name: str, node: str, at: str, unit: str = "V") -> dict:
+    """One single-point measurement: ``.meas tran <name> FIND v(<node>) AT=<at>``.
+
+    ``at`` is the caller's pre-formatted time string, unit suffix included
+    (``"2.5n"``, ``"1.23456789e-08"``): every generator keeps its own number
+    format (``fmt_g6`` / ``:.6g`` / ``:.9e``), so the committed request files
+    stay byte-identical. The name is written once, so the ``name`` klt matches
+    the report on can never drift from the one ngspice emits inside ``spice``.
+    """
+    return {"name": name, "unit": unit, "spice": f".meas tran {name} FIND v({node}) AT={at}"}
+
+
 def build_request(netlist: str, corners: dict, analysis_args: str, measurements: list[dict],
                   timeout_s: int, *, kind: str = "tran", exclude: list[dict] | None = None,
                   monte_carlo: dict | None = None, extra_options: dict | None = None) -> dict:

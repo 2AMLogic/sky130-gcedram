@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 154/154 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 166/166 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 154,
-    "passed_count": 154,
+    "check_count": 166,
+    "passed_count": 166,
     "checks": [
       {
         "check": "present",
@@ -890,6 +890,13 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/sense-mismatch/request_row2e_centred.json",
+        "passed": true,
+        "content_hash": "sha256:858b3254eda8477d3e2c5a3ffe9477786a59544d7450137f82a54f6923bfd6fc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/sense-mismatch/request_row2e_control.json",
         "passed": true,
         "content_hash": "sha256:ab8191df928de7109fa2d264cb3bc2246d19d3771e4b1ff0866b4da7b154f691"
@@ -911,9 +918,86 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/sense-mismatch/sense_mismatch_centred_ref.spice",
+        "passed": true,
+        "content_hash": "sha256:74d58fa73d98ae95e9a0fae8aa744d91dd02c43c73dc01005ca07e4162150cdc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/sense-mismatch/sense_mismatch_control.spice",
         "passed": true,
         "content_hash": "sha256:4056b298aa6cd48525dc6a24c37fe52ff406193e0d7e1d263e7e705a54d6fe63"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_cell_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:57f50420f3bac19422dba690d23d8d066ef0bd978c0b205889df7f5523729fc8"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_crbl_2f_p244_l293_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:f046531e048d6d5e7686bba1be2587dfc928b5c92af22d03cfd535f1314b5262"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_crbl_ext4row_layoutcard_p244_l293_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:dba0289154e57879a5a1df02634287c49438988668ce0fbb9ff3a5a279050dfd"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_crbl_ext4row_p244_l293_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:2b310bfe83b3c113b82c0c660261de33375fc26891713549e18ef35d3eb459f9"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:0cdde36cf78a5290d5ec0ab86b9ad9d8cfd63f2efd3a1ab68de982a72ef17ba2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_mismatch_cell_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:f5cf00e3f19f34dc0c18596044e01ae03bbb07fec7525ea7430b4a153d9c1465"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_stage_crbl_2f_p244_l293_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:8e43fd6b680cf10d80850bd0cd6de21aa346dbcfa1c6755efeeaa607dd918f67"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_stage_crbl_ext4row_layoutcard_p244_l293_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:ebc3533e97e78ff738606c3cfb2af9c546f1e695d99ddca91d66ab8d841b3ef4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_stage_crbl_ext4row_p244_l293_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:9df322d747648dbbd16c8f6d4e6161611875cd09d01d1f113f355eee52a55de7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_stage_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:2062d935db907b8ca8f72419b59b1a74d8b540a80d602e6a49b40fa623ea48ad"
       },
       {
         "check": "present",
@@ -1116,7 +1200,7 @@
         "path": "attest/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:955a6cd67a94031735b7b7c188d7db7af5f006502570dbbfa8710c3144d4bc22"
+      "content_hash": "sha256:a58c3d7f69ffa3b301c2e4ba292dab68a3f4d3cac4c6befeac1002e3bc162b16"
     }
   }
 }

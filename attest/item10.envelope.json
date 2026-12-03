@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 58/58 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 59/59 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 58,
-    "passed_count": 58,
+    "check_count": 59,
+    "passed_count": 59,
     "checks": [
       {
         "check": "present",
@@ -266,6 +266,19 @@
           "python3",
           "-I",
           "sim/sense-mismatch/test_sense_mismatch.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Operating-point-start sense re-run (issue #501) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-opstart/test_sense_opstart.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -719,7 +732,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:6c596d04b4a466dc13011f241e85b150731ddad3545dec8d925b8f5ffd6e2a4a"
+      "content_hash": "sha256:59680c3171a4698474593b824e53a78f7125650567db02e921456added15219e"
     }
   }
 }

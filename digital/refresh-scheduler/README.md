@@ -92,11 +92,47 @@ stalls with this policy. This stall is a result for this *assumed* `N_ROWS` and
 `T_ROW`, not a macro specification. Slack of 3 cycles in the random scenario
 shows the scheduler's guard is tight, as intended.
 
+## Foreground stall metric (row 3b, #392)
+
+`max_stall` is the **maximum request-to-accept wait over every request issued
+in the scenario**, in cycles (x the declared clock period for wall-clock). The
+bench does not count only accepted requests: at the end of the traffic window
+it stops issuing, drains the one outstanding request (up to `DRAIN_CYCLES`,
+default 2 x `INTERVAL`) and includes that request's wait. A request still
+unaccepted after the drain is reported as `pending_wait` (a **lower bound**) and
+the run FAILS as `INCOMPLETE`, so a foreground that stops being served cannot
+pass. No numeric latency limit is applied (deferred, spec Q3). The `RESULT`
+line now also prints `pending_wait` and `drain`; the window statistics
+(`cycles`, `refreshes`, `ext_ops`, busy %) are snapshotted before the drain, so
+they are unchanged from earlier logs.
+
+Re-run at the ratified interval after this change: `max_stall` 1153 (saturating)
+and 1119 (random) are unchanged, `pending_wait=0` in all six runs
+(`results/run_tests_2026-11-30_issue392_drain.txt`). The `extracted` basis now
+derives `INTERVAL=3058` from the current CSV, not the 2751 in the 2026-10-09
+log and the table above; that log is a historical record of the earlier CSV
+state and is superseded for that basis by the 2026-11-30 file. The
+`foreground_starves` mutant (foreground acceptance stops after cycle 5000) is
+killed only by this accounting
+(`results/run_mutation_2026-11-30_issue392_drain.txt`).
+
+**Drain acceptance (review fix).** The drain loop decides "served" on
+`req_accept`, not on `req_valid` deasserting: `req_valid` stays high on the
+edge `req_accept` is visible (the master clears it one edge later), so the
+earlier loop reported a request accepted on the last permitted drain edge as
+`INCOMPLETE`. The drain length at the ratified interval is therefore 833 cycles
+(was 834; 965 vs 966 at `extracted`); `max_stall` is unchanged. `run_tests.sh`
+now carries a boundary regression at the ratified interval: `DRAIN_CYCLES=833`
+(accept on the final permitted edge) must PASS and `DRAIN_CYCLES=832` must
+report `INCOMPLETE` and FAIL. Evidence is appended, not edited:
+`results/run_tests_2026-12-01_issue392_drain_accept.txt`,
+`results/run_mutation_2026-12-01_issue392_drain_accept.txt` (6/6 mutants killed).
+
 ## Mutation check (`results/run_mutation_2026-10-09.txt`)
 
-`run_mutation.sh` seds five broken copies of the scheduler; the testbench must
+`run_mutation.sh` seds broken copies (six since #392; the first five were run on 2026-10-09) of the scheduler; the testbench must
 fail each: `never_urgent`, `urgent_ignores_ext_op`, `urgent_late_by_guard`,
-`ptr_skips_rows`, `never_refresh`. All five were killed and the baseline passed.
+`ptr_skips_rows`, `never_refresh`, plus `foreground_starves` (#392). The first five were killed and the baseline passed.
 Disabling the eager refresh is deliberately not a mutant: it is an idle-policy
 optimisation, equivalent for the deadline invariant.
 

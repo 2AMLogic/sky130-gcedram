@@ -35,8 +35,6 @@ Conventions (all in README.md):
 from __future__ import annotations
 
 import argparse
-import csv
-import json
 import math
 import sys
 from pathlib import Path
@@ -53,6 +51,8 @@ from _evidence_common import PROPOSED_RANGE_STATUS  # noqa: E402
 from _evidence_common import klt_provenance  # noqa: E402
 from _evidence_common import c_sn_provenance_json  # noqa: E402
 from _evidence_common import worker_pdk_stamp_problems  # noqa: E402
+from _evidence_common import check_new_outputs, report_run_id  # noqa: E402
+from _evidence_common import write_dict_csv, write_summary_json  # noqa: E402
 sys.path.insert(0, str(REPO / "sim" / "refresh-overhead"))
 import gen_refresh_energy as G  # noqa: E402
 import refresh_overhead as RO  # noqa: E402
@@ -177,9 +177,8 @@ def check_isolation(netlist_text: str) -> list[str]:
 # report reduction
 # ---------------------------------------------------------------------------
 def run_id_of(path: Path) -> str:
-    n = path.name
-    n = n[:-len(".json.gz")] if n.endswith(".json.gz") else n[:-len(".json")]
-    return n.split("klt_report_", 1)[1]
+    """`<RUN_ID>` of the main (`klt_report_<RUN_ID>`) or fine (`klt_report_fine_<RUN_ID_F>`) report."""
+    return report_run_id(path)
 
 
 def need(m: dict, name: str) -> float:
@@ -461,10 +460,8 @@ def main(argv: list[str] | None = None) -> int:
     run_id = run_id_of(a.report)
     outs = {k: a.report.with_name(f"refresh_energy_{k}_{run_id}.{ext}")
             for k, ext in (("sources", "csv"), ("points", "csv"), ("scaling", "csv"), ("summary", "json"))}
-    for p in outs.values():
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
+    if not check_new_outputs(*outs.values()):
+        return 2
     rep, rep_f = load_report(a.report), load_report(a.fine)
     # G4 stamp gate (#171): only reports whose batch worker executed the pinned
     # open_pdks revision (pdk_stamp_comparison "match") may qualify a new energy
@@ -484,11 +481,9 @@ def main(argv: list[str] | None = None) -> int:
     ivs = intervals()
     scal = scaling_rows(pts, ivs)
     for key, rows in (("sources", src), ("points", pts), ("scaling", scal)):
-        with outs[key].open("w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(rows[0]))
-            w.writeheader()
-            w.writerows(rows)
+        write_dict_csv(outs[key], rows)
     hot = max(G.TEMPS_C)
+    max_pts = maxima(pts)
     summary = dict(
         run_id=run_id, fine_run_id=run_id_of(a.fine),
         what=("IDEAL-DRIVER ARRAY-BOUNDARY ENERGY ESTIMATE of one row refresh (partial cost under stated "
@@ -524,7 +519,7 @@ def main(argv: list[str] | None = None) -> int:
             note=("leakage (sim/leakage) -> C_SN (ASSUMED margin factor, ratified; or layout-extracted, unratified) "
                   "-> retention (sim/retention) -> interval = t_ret / 2 (ASSUMED margin) -> P_refresh = "
                   "N_rows * E_row_incr / interval")),
-        maxima_all_points=maxima(pts),
+        maxima_all_points=max_pts,
         results_125C=[{k: p[k] for k in ("process", "pattern", "status", "e_row_incr_J", "e_active_net_J",
                                          "e_idle_net_J", "p_idle_net_W", "idle_at_gmin_floor", "converged_1pct")}
                       for p in pts if p["temp_c"] == hot],
@@ -567,9 +562,9 @@ def main(argv: list[str] | None = None) -> int:
             infeasible_configurations=sorted({(r["interval_label"], r["n_rows_ASSUMPTION"])
                                               for r in scal if not r["schedule_feasible"]}),
             reference_array_16_cells={iv["label"]: dict(
-                p_refresh_W=(p_refresh_w(G.N_ROWS, maxima(pts)["e_row_incr_J"]["value"], iv["interval_s"])
-                             if maxima(pts)["e_row_incr_J"] else None),
-                p_idle_W=maxima(pts)["p_idle_net_W"]["value"]) for iv in ivs},
+                p_refresh_W=(p_refresh_w(G.N_ROWS, max_pts["e_row_incr_J"]["value"], iv["interval_s"])
+                             if max_pts["e_row_incr_J"] else None),
+                p_idle_W=max_pts["p_idle_net_W"]["value"]) for iv in ivs},
             note="linear ASSUMPTION; height-dependent loading ignored; not simulated geometry; not macro power"),
         assumptions=dict(frac_1=FRAC_1, zero_max_v=ZERO_MAX_V, vref_v=VREF_V, v_sn1_v=G.V_SN1_V, v_sn0_v=G.V_SN0_V,
                          wbl_idle_v=G.WBL_IDLE_V, sense_s=G.SENSE_S, wb_s=G.WB_S, ref_wb_s=G.REF_WB_S,
@@ -579,7 +574,7 @@ def main(argv: list[str] | None = None) -> int:
                     sram_comparison=False, statistical_yield=False, spec_changed=False,
                     larger_array_geometry_simulated=False),
     )
-    outs["summary"].write_text(json.dumps(summary, indent=1, default=str) + "\n")
+    write_summary_json(outs["summary"], summary, default=str)
     print("wrote " + ", ".join(p.name for p in outs.values()))
     return 0
 

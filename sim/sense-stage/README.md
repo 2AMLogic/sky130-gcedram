@@ -251,6 +251,8 @@ no supply tolerance); 10 ns sense instant. Decision-time sensitivity to
 enable time was not swept. A tighter or looser design could move the
 numbers; the verdict is for this stage under these assumptions.
 
+> **Update (2026-12-02, issue #501): the stored-level axis of every end-to-end table in this file is the level DURING the read, not the pre-read level.** These decks start their transient with `uic`, so the read-wordline start-up kicks each floating storage node up by the gate coupling that the select edge then knocks it down by and the two cancel; a cell that starts from the operating point (as the loaded-column deck does) sits 0.18-0.27 V below its pre-read level at the latch enable instant at these corners. The re-run without `uic` is new dated evidence in [`sim/sense-opstart/`](../sense-opstart/README.md) (decks byte-identical to these modulo comment lines, `vsn_*` storage-node measurements, fleet runs `20261202T045915Z` for this deck and `20261202T050123Z` / `20261202T050324Z` / `20261202T050328Z` for the three `*_p244_l293` variants). On the pre-read axis the minimum resolvable level is 0.10-0.15 V higher at every corner x reference of all four decks, the usable droop is `violated` at **10** of 10 corners for every swept reference (sf/125 C: indeterminate -> violated; the extracted-`C_RBL` design-card variant's sf/125 C `met` -> violated), and a stored '1' at 0.9 V no longer resolves at fs/27 C with the 200 mV reference. The text above is kept unchanged as the record on its own axis.
+
 ## Not shown
 
 No offset or yield result; no Monte Carlo; no supply other than 1.8 V; no

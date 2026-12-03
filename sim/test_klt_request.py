@@ -48,5 +48,35 @@ class BuildRequest(unittest.TestCase):
         json.dumps(r)
 
 
+class FindAt(unittest.TestCase):
+    """The single-point `.meas ... FIND v(node) AT=` dict (issue #493)."""
+
+    def test_key_order_and_spice(self):
+        m = K.find_at("wr_cell0", "sn_cell0_1", "2.5n")
+        self.assertEqual(list(m), ["name", "unit", "spice"])
+        self.assertEqual(m, {"name": "wr_cell0", "unit": "V",
+                             "spice": ".meas tran wr_cell0 FIND v(sn_cell0_1) AT=2.5n"})
+
+    def test_byte_identical_to_hand_written_literal(self):
+        # the committed request*.json evidence is serialised from exactly this literal shape
+        self.assertEqual(K.find_at("m", "a", "1n"), MEAS[0])
+        self.assertEqual(K.find_at("m", "a", "1n"), json.loads(json.dumps(MEAS[0])))
+
+    def test_time_is_preformatted_verbatim(self):
+        # the helper never reformats: the caller's number format and unit suffix pass through
+        for at in ("1.9n", "1.23457n", "1.23456789e-08", "0"):
+            self.assertTrue(K.find_at("x", "n0", at)["spice"].endswith(f"AT={at}"))
+
+    def test_unit_default_and_override(self):
+        self.assertEqual(K.find_at("v", "a", "1n")["unit"], "V")
+        self.assertEqual(K.find_at("v", "a", "1n", unit="A")["unit"], "A")
+
+    def test_fresh_dict_per_call(self):
+        a, b = K.find_at("x", "a", "1n"), K.find_at("x", "a", "1n")
+        self.assertIsNot(a, b)
+        a["unit"] = "mutated"
+        self.assertEqual(b["unit"], "V")
+
+
 if __name__ == "__main__":
     unittest.main()

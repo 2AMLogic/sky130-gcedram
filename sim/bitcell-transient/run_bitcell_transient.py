@@ -505,6 +505,16 @@ def tmax_for(window: float) -> float:
     return min(max(window / TMAX_DIVISOR, TMAX_MIN_S), TMAX_MAX_S)
 
 
+def read_sample_instants(params: dict[str, float]) -> tuple[float, float]:
+    """(t_pre_read, t_read_end): the read-phase sampling instants, each a
+    settle time of 5 x TEDGE before the read wordline's rising / falling
+    edge (in units of the deck's own edge time, so it tracks TEDGE: after
+    the previous transition completed, before the next begins). The single
+    definition behind this driver's samples AND the generator's read-phase
+    `.meas` cards, so deck and driver cannot sample at different instants."""
+    return params["TRWL_ON"] - 5 * params["TEDGE"], params["TRWL_OFF"] - 5 * params["TEDGE"]
+
+
 def measure_read_currents(
     t: list[float], irbl: list[float], params: dict[str, float]
 ) -> tuple[float, float]:
@@ -515,8 +525,7 @@ def measure_read_currents(
     bitline, so magnitudes are reported; see the README for the sign
     convention this discards.
     """
-    t_pre_read = params["TRWL_ON"] - 5 * params["TEDGE"]
-    t_read_end = params["TRWL_OFF"] - 5 * params["TEDGE"]
+    t_pre_read, t_read_end = read_sample_instants(params)
     i_desel = abs(interp_at(t, irbl, t_pre_read))
     i_read = abs(interp_at(t, irbl, t_read_end))
     return i_desel, i_read
@@ -525,7 +534,6 @@ def measure_read_currents(
 def measure(
     t: list[float],
     vsn: list[float],
-    irbl: list[float],
     params: dict[str, float],
     hold_window: float,
     delta_v: float,
@@ -537,12 +545,7 @@ def measure(
     All instants come from `params` (the template's own `.param` block).
     """
     t_hold = params["THOLD_START"]
-    # Sample a short settle time before each falling/rising edge, expressed
-    # in units of the deck's own edge time so it tracks TEDGE: 5*TEDGE
-    # after the previous transition has completed and before the next one
-    # begins.
-    t_pre_read = params["TRWL_ON"] - 5 * params["TEDGE"]
-    t_read_end = params["TRWL_OFF"] - 5 * params["TEDGE"]
+    t_pre_read, t_read_end = read_sample_instants(params)
 
     v_end_wl = interp_at(t, vsn, params["TWL_OFF"])
     v_settled = interp_at(t, vsn, t_pre_read)
@@ -566,7 +569,6 @@ def measure(
         "v_sn_end_wl_pulse_v": v_end_wl,
         "v_sn_after_write_settled_v": v_settled,
         "v_sn_read_gate_v": v_read_gate,
-        "v_sn_read_disturb_v": v_hold_start - v_settled,
         "v_sn_hold_start_v": v_hold_start,
         "v_sn_hold_end_v": v_hold_end,
         "dvdt_hold_start_v_per_s": dvdt,
@@ -608,7 +610,7 @@ def run_point(
             if tmax_override is not None
             else tmax_for(hold_window)
         )
-        t, vsn, irbl = run_tran(
+        t, vsn, _irbl = run_tran(
             ngspice_lib,
             corner,
             temp_c,
@@ -620,7 +622,7 @@ def run_point(
             tmax,
             f"{corner}_{temp_c}_d{stored}",
         )
-        m = measure(t, vsn, irbl, params, hold_window, delta_v)
+        m = measure(t, vsn, params, hold_window, delta_v)
         done = (
             not m["threshold_reachable"]
             or m["t_ret_tran_s"] is not None
@@ -656,6 +658,50 @@ def run_point(
 
 def fmt(value, spec: str = "{:.6e}") -> str:
     return "" if value is None else spec.format(value)
+
+
+def build_csv_row(
+    prov: dict, params: dict[str, float], m: dict, *, tmax: float, tstop: float,
+    hold_window: float, delta_v: float, ratio: float | None, notes: str,
+) -> dict:
+    """One results/bitcell_transient_results.csv row, built once for this
+    driver's main() and the batch reducer (reduce_bitcell_transient.
+    build_rows) so the two paths cannot drift on the 31-column schema.
+    `prov` holds the per-run identity fields (the first 11 CSV_FIELDS, in
+    that order, `c_sn_ff` raw); `m` the raw per-point measurements as
+    measure() / measure_read_currents() name them -- the reducer supplies the
+    dvdt / current / t_ret entries it derives from the klt report. The
+    stored-'0' rule (both t_ret_* blank: no stored charge to decay) and the
+    |dvdt| guard on the extrapolation live here."""
+    stored, dvdt = prov["stored_value"], m["dvdt_hold_start_v_per_s"]
+    return {
+        **prov,
+        "c_sn_ff": f"{prov['c_sn_ff']:.6f}",
+        "t_edge_ns": round(params["TEDGE"] * 1e9, 6),
+        "t_wl_pulse_ns": round((params["TWL_OFF"] - params["TWL_ON"]) * 1e9, 6),
+        "t_rwl_pulse_ns": round((params["TRWL_OFF"] - params["TRWL_ON"]) * 1e9, 6),
+        "tmax_s": f"{tmax:.6e}",
+        "tstop_s": f"{tstop:.6e}",
+        "v_sn_end_wl_pulse_v": f"{m['v_sn_end_wl_pulse_v']:.6f}",
+        "v_sn_after_write_settled_v": f"{m['v_sn_after_write_settled_v']:.6f}",
+        "v_sn_read_gate_v": f"{m['v_sn_read_gate_v']:.6f}",
+        "i_read_a": f"{m['i_read_a']:.6e}",
+        "i_rbl_deselect_a": f"{m['i_rbl_deselect_a']:.6e}",
+        "i_read_ratio_1_over_0": fmt(ratio),
+        "v_sn_read_disturb_v": (
+            f"{m['v_sn_hold_start_v'] - m['v_sn_after_write_settled_v']:.6f}"
+        ),
+        "v_sn_hold_start_v": f"{m['v_sn_hold_start_v']:.6f}",
+        "v_sn_hold_end_v": f"{m['v_sn_hold_end_v']:.6f}",
+        "hold_window_s": f"{hold_window:.6e}",
+        "dvdt_hold_start_v_per_s": f"{dvdt:.6e}",
+        "delta_v_sense_margin_v_ASSUMPTION": delta_v,
+        "t_ret_tran_s": fmt(m["t_ret_tran_s"]) if stored == 1 else "",
+        "t_ret_linear_extrap_s": (
+            fmt(delta_v / abs(dvdt)) if stored == 1 and abs(dvdt) > 1e-3 else ""
+        ),
+        "notes": notes,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -908,47 +954,16 @@ def main(argv: list[str] | None = None) -> int:
                         "v_sn_hold_end_v records where the node actually sat at the "
                         "end of the same hold window the stored-'1' run used"
                     )
-                row = {
-                    "timestamp_utc": timestamp,
-                    "repo_git_sha": sha,
-                    "pdk_open_pdks_commit": PDK_OPEN_PDKS_COMMIT,
-                    "ngspice_version": ver,
-                    "corner": corner,
-                    "temp_c": temp_c,
-                    "stored_value": stored,
-                    "c_sn_ff": f"{c_sn_ff:.6f}",
-                    "c_sn_source": "extracted" if args.c_sn_ff is None else "override",
-                    "vdd_v": vdd,
-                    "vrbl_bias_v": vrbl,
-                    "t_edge_ns": round(params["TEDGE"] * 1e9, 6),
-                    "t_wl_pulse_ns": round(
-                        (params["TWL_OFF"] - params["TWL_ON"]) * 1e9, 6
-                    ),
-                    "t_rwl_pulse_ns": round(
-                        (params["TRWL_OFF"] - params["TRWL_ON"]) * 1e9, 6
-                    ),
-                    "tmax_s": f"{tmax_i:.6e}",
-                    "tstop_s": f"{tstop_i:.6e}",
-                    "v_sn_end_wl_pulse_v": f"{m['v_sn_end_wl_pulse_v']:.6f}",
-                    "v_sn_after_write_settled_v": f"{m['v_sn_after_write_settled_v']:.6f}",
-                    "v_sn_read_gate_v": f"{m['v_sn_read_gate_v']:.6f}",
-                    "i_read_a": f"{m['i_read_a']:.6e}",
-                    "i_rbl_deselect_a": f"{m['i_rbl_deselect_a']:.6e}",
-                    "i_read_ratio_1_over_0": fmt(ratio),
-                    "v_sn_read_disturb_v": f"{m['v_sn_read_disturb_v']:.6f}",
-                    "v_sn_hold_start_v": f"{m['v_sn_hold_start_v']:.6f}",
-                    "v_sn_hold_end_v": f"{m['v_sn_hold_end_v']:.6f}",
-                    "hold_window_s": f"{hold_window:.6e}",
-                    "dvdt_hold_start_v_per_s": f"{m['dvdt_hold_start_v_per_s']:.6e}",
-                    "delta_v_sense_margin_v_ASSUMPTION": delta_v,
-                    "t_ret_tran_s": fmt(m["t_ret_tran_s"]) if stored == 1 else "",
-                    "t_ret_linear_extrap_s": (
-                        fmt(delta_v / abs(m["dvdt_hold_start_v_per_s"]))
-                        if stored == 1 and abs(m["dvdt_hold_start_v_per_s"]) > 1e-3
-                        else ""
-                    ),
-                    "notes": "; ".join(notes),
-                }
+                row = build_csv_row(
+                    {"timestamp_utc": timestamp, "repo_git_sha": sha,
+                     "pdk_open_pdks_commit": PDK_OPEN_PDKS_COMMIT, "ngspice_version": ver,
+                     "corner": corner, "temp_c": temp_c, "stored_value": stored,
+                     "c_sn_ff": c_sn_ff,
+                     "c_sn_source": "extracted" if args.c_sn_ff is None else "override",
+                     "vdd_v": vdd, "vrbl_bias_v": vrbl},
+                    params, m, tmax=tmax_i, tstop=tstop_i, hold_window=hold_window,
+                    delta_v=delta_v, ratio=ratio, notes="; ".join(notes),
+                )
                 append_result(RESULTS_CSV, CSV_FIELDS, row)
                 n_written += 1
 
