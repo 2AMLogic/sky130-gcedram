@@ -957,6 +957,10 @@ shows the local fits alongside the margins graded on the common basis.
 
 The threshold is not lowered and the operating range is not narrowed; the
 fs/-40 C and ss/-40 C points are graded, not dropped (Q6 ruling, `r19-q292`).
+Operator ruling 2026-12-03 (`r24-gcedram-cold`, option 1): -40 C stays the
+target, and the -40 C read failures are design work (**#534**), not a spec
+relaxation. Row 2e at -40 C is therefore a **FAIL, not met**, linked to #534,
+never accepted or relaxed.
 The design work a pass would need is filed as **#507** with the figures above
 for the 10 fF schematic load. At fixed sigma the common window must
 widen from 147.22 mV to at least 323.14 mV (about +88.0 mV per state, x2.19); at

@@ -97,8 +97,9 @@ def cycle_row(corner: dict, v: dict, p: dict, r: int, c: int, m: dict) -> dict:
 
 def reduce_corner(corner: dict, v: dict) -> tuple[list[dict], dict]:
     m = measurements_of(corner)
+    insts = G.instances(v)
     rows: list[dict] = []
-    for p in G.instances(v):
+    for p in insts:
         for r in range(G.N_ROWS):
             series = [cycle_row(corner, v, p, r, c, m) for c in range(1, v["cycles"] + 1)]
             prev = m.get(f"wr_{p['name']}_r{r}")
@@ -108,7 +109,7 @@ def reduce_corner(corner: dict, v: dict) -> tuple[list[dict], dict]:
                 prev = s["post_refresh_v"]
             rows += series
     summ = dict(process=corner["process"], temperature_c=int(corner["temperature_c"]), by_kind={}, instances={})
-    kinds = sorted({p["kind"] for p in G.instances(v)})
+    kinds = sorted({p["kind"] for p in insts})
     for kind in kinds:
         kr = [x for x in rows if x["kind"] == kind]
         per_row: dict[str, dict] = {}
@@ -140,7 +141,7 @@ def reduce_corner(corner: dict, v: dict) -> tuple[list[dict], dict]:
     return rows, summ
 
 
-def verdicts(corners: list[dict], v: dict) -> dict:
+def verdicts(corners: list[dict]) -> dict:
     """Flags that never treat simulator completion as success."""
     def bk(c, k):
         return c["by_kind"].get(k)
@@ -164,10 +165,9 @@ def verdicts(corners: list[dict], v: dict) -> dict:
     return out
 
 
-def _arm_block(m: dict, n: str, v: dict) -> dict:
+def _arm_block(m: dict, n: str, v: dict, waves: dict) -> dict:
     """Instrumented per-arm record of the victim-row read window (issue #373 conventions)."""
     d = v
-    waves = G.trace_waves()
     w0, w1 = G.sense_window_ns(v, "ana", d["victim_row"], d["victim_cycle"], waves)
     dat = {r: 1 for r in range(G.N_ROWS)}   # pattern 1111
     rows = {}
@@ -203,8 +203,9 @@ def paired_block(corner: dict, v: dict) -> dict:
     m = measurements_of(corner)
     names = {p["kind"]: p["name"] for p in G.instances(v)}
     base_n, diag_n = names["main"], names[G.KIND_DIAG]
-    b = _arm_block(m, base_n, v)
-    c = _arm_block(m, diag_n, v)
+    waves = G.trace_waves()
+    b = _arm_block(m, base_n, v, waves)
+    c = _arm_block(m, diag_n, v, waves)
     vr, ct, ctol, dtol = v["victim_row"], v["clamp_target_v"], v["clamp_tol_v"], v["dec_delta_tol_v"]
     problems = []
     base_ok = (b["rows"][0]["correct"] and b["rows"][1]["correct"]
@@ -266,7 +267,7 @@ def paired_block(corner: dict, v: dict) -> dict:
                     else c["currents"][r]["avg"] - b["currents"][r]["avg"]) for r in range(G.N_ROWS)}
     return dict(
         victim_row=vr, victim_cycle=v["victim_cycle"], clamp_target_v=ct, clamp_rows=list(v["clamp_rows"]),
-        clamp_window_ns=list(G.clamp_window_ns(v, G.trace_waves())),
+        clamp_window_ns=list(G.clamp_window_ns(v, waves)),
         recorded_reference=RECORDED, baseline=b, clamped=c,
         baseline_neighbour_relaxation_v={r: None if b["neighbour_pre_select_v"][r] is None
                                          else b["neighbour_pre_select_v"][r] - RECORDED["restored_neighbour_pre_clamp_v"][r]
@@ -330,7 +331,7 @@ def main(argv: list[str] | None = None) -> int:
         claims=dict(full_macro_or_yield_claim=False, mismatch_or_offset_yield_validated=False, spec_changed=False,
                     refresh_bound_signed_off=False, global_corner_evidence_only=True,
                     indefinite_stability_claimed=False),
-        verdicts=verdicts(corners, v),
+        verdicts=verdicts(corners),
         **({"paired": paired} if paired else {}),
         corners=corners)
     write_summary_json(sum_json, summary)

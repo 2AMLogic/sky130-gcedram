@@ -36,7 +36,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 for sub in ("sim", "sim/sense-stage", "sim/aged-read", "sim/refresh-op", "sim/refresh-replay"):
     sys.path.insert(0, str(REPO / sub))
-from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
+from _evidence_common import VDD_V, fmt_g6, load_json, parse_cards  # noqa: E402
 from klt_request import build_request as klt_request, find_at  # noqa: E402
 import gen_sense_stage as S  # noqa: E402
 import gen_aged_read as A  # noqa: E402
@@ -126,7 +126,7 @@ def variant(name: str) -> dict:
 
 def trace_waves() -> dict:
     """waveform key -> dict(nodes=node->(init, edges, invert) for ONE op with t=0 at the op start, write_back)."""
-    golden = json.loads(TRACE_PATH.read_text())
+    golden = load_json(TRACE_PATH)
     vt = P.variant_traces(golden)
     out = {}
     for key, (src, wb) in WAVEFORMS.items():
@@ -180,7 +180,7 @@ def probe_times(v: dict, wf: str, k: int, n: int, waves: dict) -> dict:
 def sense_window_ns(v: dict, wf: str, k: int, n: int, waves: dict) -> tuple[float, float]:
     """Absolute ns [select edge, latch-enable rise] of row k's n-th pre-latch sensing interval."""
     nodes = waves[wf]["nodes"]
-    sel = min(t for t, val in nodes["rwls"][1] if val == 1)
+    sel = op_shape(nodes)["sel"]
     en = min(t for t, val in nodes["en"][1] if val == 1)
     o = select_ns(v, k, n) - sel
     return o + sel, o + en
@@ -323,12 +323,7 @@ def build_netlist(v: dict, waves: dict | None = None) -> str:
         a(f"swb_{n} {rf} {wb} wbc_{wf} 0 swwbl")
         a(f"cwbl_{n} {wb} 0 {{C_WBL}}")
         ics.append(f"v({wb})=0")
-        a(f"spa_{n} prea {rb} ctl_{wf} 0 swpre")
-        a(f"spr_{n} pref {rf} ctl_{wf} 0 swpre")
-        a(f"crbl_{n} {rb} 0 {{C_RBL}}")
-        a(f"cref_{n} {rf} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
-        ics.append(f"v({rb})={fmt_g6(VRBL_V)}")
-        ics.append(f"v({rf})={fmt_g6(VRBL_V - DREF_V)}")
+        S.emit_bitline_precharge(a, ics, n, rb, rf, ctl=f"ctl_{wf}", rbl_ic=VRBL_V, ref_ic=VRBL_V - DREF_V)
         S.emit_column_cells(a, ics, n, rb, wb, (wr_m, wr_p), (rd_m, rd_p),
                             rwl=lambda r: f"rwls{r}_{wf}", wwl=lambda r: f"wl{r}_{wf}",
                             sn_ic=lambda r: 0.0 if p["data"][r] else VDD_V,   # opposite of the data to be written

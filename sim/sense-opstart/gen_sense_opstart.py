@@ -57,6 +57,7 @@ sys.path.insert(0, str(REPO / "sim"))
 import gen_sense_stage as G  # noqa: E402
 import gen_sense_mismatch as M  # noqa: E402
 from _evidence_common import fmt_g6  # noqa: E402
+from klt_request import find_at  # noqa: E402
 
 DEFAULT = "default"
 CELL = "cell"
@@ -102,9 +103,7 @@ def vsn_meas(name: str, t_stop_s: float) -> list[dict]:
     instant of ``vsn_instants_s``. Lower-case names: the fleet runner matches them
     case-sensitively against ngspice's output (klayout-tools#2914)."""
     node = f"sn_{name}_0"
-    return [{"name": f"vsn_{name}_{tag}", "unit": "V",
-             "spice": f".meas tran vsn_{name}_{tag} FIND v({node}) AT={_at(t)}"}
-            for tag, t in vsn_instants_s(t_stop_s).items()]
+    return [find_at(f"vsn_{name}_{tag}", node, _at(t)) for tag, t in vsn_instants_s(t_stop_s).items()]
 
 
 def is_cell(inst: dict) -> bool:

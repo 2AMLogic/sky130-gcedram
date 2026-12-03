@@ -50,12 +50,16 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+from _evidence_common import load_json  # noqa: E402  (stdlib-only module)
+from analyze_loaded_column import KEY, MEASURED_FIELDS as FIELDS, f as _parse_number  # noqa: E402
+
 RESULTS_CSV = HERE / "results" / "loaded_column_results.csv"
 RESULTS_DIR = HERE / "results"
 
 BASE_PIN = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 HEAD_PIN = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
-KEY = ("corner", "temp_c", "age_label", "sel_row", "pattern_rows3210")
 
 RTOL = 0.02
 ATOL_V = 1e-3
@@ -65,20 +69,6 @@ ATOL_S = 1e-11
 #: Worst relative deviation allowed by `--compare-equiv` (deck-reshape +
 #: `.meas`-reduction equivalence, same engine and PDK tree on both sides).
 EQUIV_RTOL = 1e-3
-
-#: Measured/derived numeric fields, in report order. Provenance, keys and the
-#: declared-assumption columns are excluded: they are inputs, not results.
-FIELDS = (
-    [f"v_sn_r{r}_wl_off_v" for r in range(4)]
-    + [f"v_sn_r{r}_after_write_v" for r in range(4)]
-    + [f"v_sn_r{r}_preread_v" for r in range(4)]
-    + ["v_rbl_preread_float_v"]
-    + [f"i_into_rbl_r{r}_preread_a" for r in range(4)]
-    + ["i_desel_sum_preread_a"]
-    + [f"i_into_rbl_r{r}_sense_a" for r in range(4)]
-    + ["i_desel_sum_sense_a", "v_rbl_sense_v", "v_rbl_end_v", "dv_rbl_sense_v",
-       "latency_s", "dv_sn_sel_read_disturb_v", "dv_sn_unsel_worst_signed_v"]
-)
 
 
 def atol(field: str) -> float:
@@ -113,10 +103,7 @@ def index(rows: list[dict], run_id: str) -> dict[tuple, dict]:
 
 
 def num(v):
-    try:
-        return float(v) if v not in ("", None) else None
-    except ValueError:
-        return None
+    return _parse_number(v)
 
 
 def compare(base: dict[tuple, dict], head: dict[tuple, dict]) -> tuple[list[dict], dict]:
@@ -244,9 +231,6 @@ def compare_reports(path_a: str, path_b: str) -> int:
     corner set. Used for the pin-attribution probe: two local runs that differ
     only in which open_pdks tree `$PDK_ROOT` resolved to. Prints Markdown and
     exits 0 when every shared measurement is bit-identical."""
-    sys.path.insert(0, str(HERE.parent))
-    from _evidence_common import load_json  # local import: stdlib-only module
-
     a, b = load_json(Path(path_a)), load_json(Path(path_b))
 
     def flat(rep):
@@ -296,9 +280,6 @@ def compare_equiv(report_path: str, runner_csv: str) -> int:
     derivation the fleet evidence uses), so every compared value is
     like-for-like. Exits 0 when the worst relative deviation is within the
     declared EQUIV_RTOL."""
-    sys.path.insert(0, str(HERE.parent))
-    sys.path.insert(0, str(HERE))
-    from _evidence_common import load_json  # local import: stdlib-only module
     import gen_column_requests as G  # noqa: import here, not at module top
     import reduce_column_results as D  # noqa: import here, not at module top
 
@@ -343,14 +324,13 @@ def compare_equiv(report_path: str, runner_csv: str) -> int:
               file=sys.stderr)
         return 2
 
-    meas = [f for f in FIELDS]
     n_cmp = n_empty = 0
     one_sided = []
     non_finite = []
     per_field: dict[str, dict] = {}
     for rr in run_rows:
         kr = klt[rr["pattern_rows3210"]]
-        for field in meas:
+        for field in FIELDS:
             a, b = kr.get(field, ""), rr.get(field, "")
             if a == "" and b == "":
                 n_empty += 1
@@ -390,14 +370,14 @@ def compare_equiv(report_path: str, runner_csv: str) -> int:
     print(f"runner side `{Path(runner_csv).name}`: PDK "
           f"{rr0.get('pdk_open_pdks_commit')}, ngspice banner "
           f"`{rr0.get('ngspice_version')}` (run `{rr0.get('run_id')}`)")
-    print(f"\n{n_cmp} compared values across {len(meas)} fields x "
+    print(f"\n{n_cmp} compared values across {len(FIELDS)} fields x "
           f"{len(run_rows)} patterns ({n_empty} stored-'0' latency values "
           "empty on both sides, 0 one-sided).")
     print(f"\nWorst relative deviation per field (declared bound "
           f"EQUIV_RTOL {EQUIV_RTOL:.0e}):\n")
     print("| Field | worst rel | klt | runner | at pattern |")
     print("|---|---|---|---|---|")
-    for field in meas:
+    for field in FIELDS:
         f = per_field.get(field)
         if not f:
             print(f"| `{field}` | (empty on both sides) | | | |")

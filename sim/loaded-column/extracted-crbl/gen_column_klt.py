@@ -186,21 +186,21 @@ def cases() -> list[dict]:
 
 
 def meas_points(P: dict, age: str, sel: int) -> dict:
-    """name prefix -> (node kind, row or None, absolute time). Same instants as R.measure()."""
+    """name prefix -> (node kind, row or None, absolute time): the shared
+    run_loaded_column.sample_times() at this generator's own read start."""
     tr = t_read(P, age)
-    t_pre = tr - P["TPRE_GAP"] - 0.5e-9
-    t_end = tr + P["TREAD_PULSE"] + P["TTAIL"] - 0.5e-9
+    T = R.sample_times(P, tr, T_SENSE_S)
     pts = {
-        "wo": ("sn", sel, P["TW0"] + sel * P["TWSTEP"] + P["TWPULSE"]),
-        "aw": ("sn", sel, P["THOLD0"] - 0.5e-9),
-        "ss": ("sn", sel, tr + T_SENSE_S),
-        "rf": ("rbl", None, tr - 0.2e-9),
-        "rs": ("rbl", None, tr + T_SENSE_S),
-        "re": ("rbl", None, tr + P["TREAD_PULSE"] - 5 * P["TEDGE"]),
+        "wo": ("sn", sel, T["t_wl_off"][sel]),
+        "aw": ("sn", sel, T["t_after_write"]),
+        "ss": ("sn", sel, T["t_sense"]),
+        "rf": ("rbl", None, T["t_rbl_preread"]),
+        "rs": ("rbl", None, T["t_sense"]),
+        "re": ("rbl", None, T["t_rbl_end"]),
     }
     for r in range(N_ROWS):
-        pts[f"pr{r}"] = ("sn", r, t_pre)
-        pts[f"en{r}"] = ("sn", r, t_end)
+        pts[f"pr{r}"] = ("sn", r, T["t_preread"])
+        pts[f"en{r}"] = ("sn", r, T["t_end"])
     return pts
 
 

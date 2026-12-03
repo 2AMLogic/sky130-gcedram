@@ -416,6 +416,22 @@ def parse_cards(path: Path) -> dict[str, tuple[list[str], str, str]]:
     return out
 
 
+def parse_bitcell_cards(path: Path) -> dict[str, tuple[str, str]]:
+    """`{'M_WR': (model, trailing params), 'M_RD': ...}` parsed verbatim from
+    `design/gain_cell_2t.spice` (continuation lines joined). Unlike
+    `parse_cards`, internal whitespace in the parameter string (e.g. the two
+    spaces before `nrs=` from `+ nrs=`) is preserved so committed deck bytes
+    do not move; raises RuntimeError if either device is missing."""
+    devs = {}
+    for line in join_lines(Path(path).read_text()).splitlines():
+        m = re.match(r"^X(M_WR|M_RD)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$", line)
+        if m:
+            devs[m.group(1)] = (m.group(6), m.group(7).strip())
+    if set(devs) != {"M_WR", "M_RD"}:
+        raise RuntimeError("could not parse M_WR/M_RD from design/gain_cell_2t.spice")
+    return devs
+
+
 # --------------------------------------------------------------------------
 # Worker PDK stamp gate (issue #377 / #171) -- the fail-closed check a
 # reducer runs on a `klt sim` batch report before letting it qualify a new

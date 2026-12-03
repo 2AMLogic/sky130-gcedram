@@ -6,7 +6,7 @@ Stdlib only. Writes, next to this file:
 * ``refresh_energy.spice`` -- flat circuit body (no ``.control``/``.end``) for ``klt sim``.
   Every instance is the committed *extracted* 4x4 array
   (``layout/gain_cell_2t_array.extract.parasitics.spice``) re-emitted node-for-node with
-  an instance suffix (parser shared with ``sim/write-disturb/gen_write_disturb.py``),
+  an instance suffix (parser and instance emitter shared with ``sim/write-disturb/gen_write_disturb.py``),
   generic ``nfet`` -> ``sky130_fd_pr__nfet_01v8``. Every array port is driven by its OWN
   ideal independent source per instance (no shared drivers), so the currents of one
   instance can never contaminate another's.
@@ -205,14 +205,6 @@ def node_name(node: str, inst: str) -> str:
     return f"{node.lower()}_{inst}"
 
 
-def mos_card(m, inst: str) -> str:
-    name, d, g, s, b, par = m
-    nm = "xm" + name[2:].lower() + "_" + inst
-    return (f"{nm} {node_name(d, inst)} {node_name(g, inst)} {node_name(s, inst)} {node_name(b, inst)} "
-            f"sky130_fd_pr__nfet_01v8 L={fmt_g6(par['L'])} W={fmt_g6(par['W'])} nf=1 ad={fmt_g6(par['AD'])} "
-            f"as={fmt_g6(par['AS'])} pd={fmt_g6(par['PD'])} ps={fmt_g6(par['PS'])} mult=1 m=1")
-
-
 def pwl(points: list[tuple[float, float]]) -> str:
     return "pwl(" + " ".join(f"{t:.6e} {fmt_g6(v)}" for t, v in points) + ")"
 
@@ -294,17 +286,11 @@ def build_netlist() -> str:
     a(f".model swpre sw(vt=0.9 vh=0.1 ron={R_PRE_SW} roff=1e12)")
     a("")
     ics: list[str] = []
+    nets = WD.array_nets(arr)
     for inst in instances():
         n = inst["name"]
         a(f"* ---- instance {n}: mode {inst['mode']}, pattern {inst['pattern']} ----")
-        for m in arr["mos"]:
-            a(mos_card(m, n))
-        for nm, n1, n2, ohm in arr["res"]:
-            if nm == "Rvsubs_dctie":
-                continue         # replaced by the vsub source below
-            a(f"{nm.lower()}_{n} {node_name(n1, n)} {node_name(n2, n)} {fmt_g6(ohm)}")
-        for nm, n1, n2, f in arr["cap"]:
-            a(f"{nm.lower()}_{n} {node_name(n1, n)} {node_name(n2, n)} {fmt_g6(f)}")
+        WD.emit_array_instance(a, arr, n, node_fn=node_name)
         # boundary sources (negative terminal = ground for every one of them)
         for stem, _role, _i in source_roles():
             a(f"{src_name(stem, n)} {src_pos_node(stem, n)} 0 {drive(inst, stem)}")
@@ -319,9 +305,7 @@ def build_netlist() -> str:
                 a(f"bpg_{s} pg_{s} 0 v=max({p},0)")
                 a(f"bpr_{s} pr_{s} 0 v=max(-{p},0)")
         # initial conditions: stored levels on SN hubs/terminals, driven nets at their t=0 value
-        nets = {x for (_nm, d, g, s, b, _p) in arr["mos"] for x in (d, g, s)} | {
-            x for (_nm, n1, n2, _o) in arr["res"] for x in (n1, n2)}
-        for net in sorted(nets):
+        for net in nets:
             kind = net.split("_")[0]
             if kind == "sn":
                 r, c = int(net.split("_")[1]), int(net.split("_")[2])
@@ -339,8 +323,7 @@ def build_netlist() -> str:
             ics.append(f"v({node_name(net, n)})={fmt_g6(val)}")
         a("")
     a("* initial conditions (tran uic)")
-    for k in range(0, len(ics), 6):
-        a(".ic " + " ".join(ics[k:k + 6]))
+    L += G.S.ic_lines(ics)
     a("")
     return "\n".join(L)
 

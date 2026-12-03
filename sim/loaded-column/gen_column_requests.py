@@ -61,7 +61,7 @@ sys.path.insert(0, str(HERE / "cold-corner"))
 import run_loaded_column as R  # noqa: E402  (also sets up sim/ + layout/ imports)
 import run_variants as V2  # noqa: E402  (device_card / timing / read_time)
 from _evidence_common import PDK_OPEN_PDKS_COMMIT, sha256_hex  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 # The Phase 2 knob set IS the cold-corner baseline (one table for both
 # campaigns), so this generator renders the cold-corner variants too.
 from variants import BASELINE as BASELINE_KNOBS  # noqa: E402
@@ -109,18 +109,13 @@ def read_time(P: dict, age: str) -> float:
 
 
 def instants(P: dict, knobs: dict, age: str) -> dict:
-    """Every measurement instant, derived exactly as run_loaded_column.measure()
-    derives it (one place, so the deck and the reducer cannot disagree)."""
+    """Every measurement instant: the shared run_loaded_column.sample_times()
+    at this generator's own read start and sense delay, plus the read start
+    and the stop time (one place, so the deck and the reducer cannot disagree)."""
     t_read = read_time(P, age)
     return {
         "t_read": t_read,
-        "t_wl_off": [P["TW0"] + r * P["TWSTEP"] + P["TWPULSE"] for r in range(N_ROWS)],
-        "t_after_write": P["THOLD0"] - 0.5e-9,
-        "t_preread": t_read - P["TPRE_GAP"] - 0.5e-9,
-        "t_rbl_preread": t_read - 0.2e-9,
-        "t_sense": t_read + knobs["t_sense_s"],
-        "t_rbl_end": t_read + P["TREAD_PULSE"] - 5 * P["TEDGE"],
-        "t_end": t_read + P["TREAD_PULSE"] + P["TTAIL"] - 0.5e-9,
+        **R.sample_times(P, t_read, knobs["t_sense_s"]),
         "tstop": t_read + P["TREAD_PULSE"] + P["TTAIL"],
     }
 
@@ -266,28 +261,22 @@ def measurements(knobs: dict, age: str, sel: int,
     for pattern in patterns:
         g = tag(pattern)
         for r in range(N_ROWS):
-            add(f"{g}__v_sn_r{r}_wl_off_v", "V",
-                f"FIND v(sn_r{r}_{g}) AT={T['t_wl_off'][r]:.9e}")
+            out.append(find_at(f"{g}__v_sn_r{r}_wl_off_v", f"sn_r{r}_{g}", f"{T['t_wl_off'][r]:.9e}"))
         for r in range(N_ROWS):
-            add(f"{g}__v_sn_r{r}_after_write_v", "V",
-                f"FIND v(sn_r{r}_{g}) AT={T['t_after_write']:.9e}")
+            out.append(find_at(f"{g}__v_sn_r{r}_after_write_v", f"sn_r{r}_{g}", f"{T['t_after_write']:.9e}"))
         for r in range(N_ROWS):
-            add(f"{g}__v_sn_r{r}_preread_v", "V",
-                f"FIND v(sn_r{r}_{g}) AT={T['t_preread']:.9e}")
+            out.append(find_at(f"{g}__v_sn_r{r}_preread_v", f"sn_r{r}_{g}", f"{T['t_preread']:.9e}"))
             add(f"{g}__i_into_rbl_r{r}_preread_a", "A",
                 f"FIND i(vam_r{r}_{g}) AT={T['t_preread']:.9e}")
-        add(f"{g}__v_rbl_preread_float_v", "V",
-            f"FIND v(rbl_{g}) AT={T['t_rbl_preread']:.9e}")
+        out.append(find_at(f"{g}__v_rbl_preread_float_v", f"rbl_{g}", f"{T['t_rbl_preread']:.9e}"))
         for r in range(N_ROWS):
             add(f"{g}__i_into_rbl_r{r}_sense_a", "A",
                 f"FIND i(vam_r{r}_{g}) AT={T['t_sense']:.9e}")
-        add(f"{g}__v_rbl_sense_v", "V", f"FIND v(rbl_{g}) AT={T['t_sense']:.9e}")
-        add(f"{g}__v_rbl_end_v", "V", f"FIND v(rbl_{g}) AT={T['t_rbl_end']:.9e}")
-        add(f"{g}__v_sn_sel_sense_v", "V",
-            f"FIND v(sn_r{sel}_{g}) AT={T['t_sense']:.9e}")
+        out.append(find_at(f"{g}__v_rbl_sense_v", f"rbl_{g}", f"{T['t_sense']:.9e}"))
+        out.append(find_at(f"{g}__v_rbl_end_v", f"rbl_{g}", f"{T['t_rbl_end']:.9e}"))
+        out.append(find_at(f"{g}__v_sn_sel_sense_v", f"sn_r{sel}_{g}", f"{T['t_sense']:.9e}"))
         for r in range(N_ROWS):
-            add(f"{g}__v_sn_r{r}_end_v", "V",
-                f"FIND v(sn_r{r}_{g}) AT={T['t_end']:.9e}")
+            out.append(find_at(f"{g}__v_sn_r{r}_end_v", f"sn_r{r}_{g}", f"{T['t_end']:.9e}"))
         # Absolute-threshold latency (see module docstring item 3). A case whose
         # rbl never falls DV_LAT below VRBL reports a failed measurement, which
         # the reducer records as the local runner's `latency_reason`.

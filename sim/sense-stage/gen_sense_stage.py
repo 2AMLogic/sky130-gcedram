@@ -17,8 +17,9 @@ committed files are stale.
 
 This module is also the single source of the deck elements every sense-path
 generator shares (issue #456): ``sn_mv_tag``, ``emit_column_cells``,
-``emit_sense_latch``, ``ic_lines`` and ``sense_stage_meas``. Each generator's
-committed deck pins their output byte for byte.
+``emit_bitline_precharge``, ``emit_sense_latch``, ``ic_lines`` and
+``sense_stage_meas``. Each generator's committed deck pins their output byte
+for byte.
 
 PROPOSED, NOT RATIFIED: the corner/temperature set is the restricted range
 of ``spec/operating-range-decision-PROPOSED.md`` (27 C and 125 C, five
@@ -36,7 +37,7 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "retention"))
 from derive_retention import load_extracted_c_sn  # noqa: E402
 sys.path.insert(0, str(REPO / "sim"))
-from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
+from _evidence_common import VDD_V, fmt_g6, load_json, parse_bitcell_cards, parse_cards  # noqa: E402
 from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "sense_stage.spice"
@@ -87,7 +88,7 @@ LAYOUT_CARD = {"ad": "0.1974", "as": "0.1974", "pd": "1.78", "ps": "1.78"}
 
 
 def extracted_c_rbl_ff() -> float:
-    v = json.loads(PARASITICS_SUMMARY.read_text())
+    v = load_json(PARASITICS_SUMMARY)
     for k in C_RBL_KEY:
         v = v[k]
     return float(v)
@@ -108,7 +109,8 @@ def variants() -> dict:
     schematic-derived latch of issue #293; their decks are generated and committed
     but not yet simulated.
     """
-    ext = extracted_c_rbl_ff() * 1e-15
+    ext_ff = extracted_c_rbl_ff()
+    ext = ext_ff * 1e-15
     lab = ("EXTRACTED-4-ROW (layout/gain_cell_2t_array.parasitics.summary.json "
            "comparison.c_rbl.extracted_4row_worst_total_ff; N_rows = 4 is a STUDY-ASSUMPTION)")
     lab_old = lab   # unchanged text: the frozen summaries record exactly this label
@@ -121,11 +123,11 @@ def variants() -> dict:
         "crbl_ext4row_layoutcard": dict(c_rbl_f=old, c_rbl_label=lab_old, card="layout", legacy=True,
                                         c_rbl_source_ff=PRE244_C_RBL_FF),
         "crbl_ext4row_p244": dict(c_rbl_f=ext, c_rbl_label=lab, card="design", legacy=True,
-                                  c_rbl_source_ff=extracted_c_rbl_ff()),
+                                  c_rbl_source_ff=ext_ff),
         "crbl_2f_p244": dict(c_rbl_f=2e-15, c_rbl_label="ASSUMPTION (mid-point, not extracted)", card="design",
-                             legacy=True, c_rbl_source_ff=extracted_c_rbl_ff()),
+                             legacy=True, c_rbl_source_ff=ext_ff),
         "crbl_ext4row_layoutcard_p244": dict(c_rbl_f=ext, c_rbl_label=lab, card="layout", legacy=True,
-                                             c_rbl_source_ff=extracted_c_rbl_ff()),
+                                             c_rbl_source_ff=ext_ff),
     }
     for k in [k for k in reg if k.endswith("_p244")]:
         reg[k + "_l293"] = {**reg[k], "legacy": False}
@@ -151,17 +153,10 @@ def variant_paths(variant: str | None) -> tuple[Path, Path]:
     return HERE / f"sense_stage_{variant}.spice", HERE / f"request_{variant}.json"
 
 
-def design_cell_cards() -> tuple[str, str]:
+def design_cell_cards() -> tuple[tuple[str, str], tuple[str, str]]:
     """(model, trailing params) of M_WR and M_RD from design/gain_cell_2t.spice."""
-    text = re.sub(r"\n\+", " ", DESIGN_NETLIST.read_text())
-    out = {}
-    for line in text.splitlines():
-        m = re.match(r"^X(M_WR|M_RD)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$", line)
-        if m:
-            out[m.group(1)] = (m.group(6), m.group(7).strip())
-    if set(out) != {"M_WR", "M_RD"}:
-        raise RuntimeError("could not parse M_WR/M_RD from design/gain_cell_2t.spice")
-    return out["M_WR"], out["M_RD"]
+    devs = parse_bitcell_cards(DESIGN_NETLIST)
+    return devs["M_WR"], devs["M_RD"]
 
 
 def sn_mv_tag(sn_v: float) -> str:
@@ -197,6 +192,23 @@ def emit_column_cells(a, ics: list[str], name: str, rbl: str, wbl: str, wr_card:
         a(f"XMRD_{name}_{r} {rbl} {sn} {_row_net(rwl, r)} 0 {rd_m} {rd_p}")
         a(f"csn_{name}_{r} {sn} 0 {{C_SN}}")
         ics.append(f"v({sn})={fmt_g6(sn_ic(r))}")
+
+
+def emit_bitline_precharge(a, ics: list[str], name: str, rbl: str, ref: str, *, ctl: str = "ctl",
+                           rbl_ic: float, ref_ic: float) -> None:
+    """Emit the bitline precharge / load block of instance ``name``: the ideal precharge switches
+    ``spa_<name>`` (``prea`` onto ``rbl``) and ``spr_<name>`` (``pref`` onto ``ref``), both gated by
+    the deck's precharge control node ``ctl``; the bitline load ``crbl_<name>`` and the matched dummy
+    reference load ``cref_<name>`` (both ``{C_RBL}``); then append the rail initial conditions
+    ``v(rbl)=rbl_ic`` / ``v(ref)=ref_ic`` to ``ics`` (the previous-op rails, worst case for precharge).
+    The ``prea`` / ``pref`` sources and the ``swpre`` model are the deck's shared drivers.
+    """
+    a(f"spa_{name} prea {rbl} {ctl} 0 swpre")
+    a(f"spr_{name} pref {ref} {ctl} 0 swpre")
+    a(f"crbl_{name} {rbl} 0 {{C_RBL}}")
+    a(f"cref_{name} {ref} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
+    ics.append(f"v({rbl})={fmt_g6(rbl_ic)}")
+    ics.append(f"v({ref})={fmt_g6(ref_ic)}")
 
 
 def emit_sense_latch(a, ics: list[str], name: str, rbl: str, ref: str, latch: dict, *, en: str = "en",
@@ -283,7 +295,7 @@ def build_netlist(c_sn_f: float, variant: str | None = None) -> str:
         a(f"* sense_stage_{variant}.spice -- issue #88 variant of the issue #60 sense-stage deck.")
         a(f"* GENERATED by gen_sense_stage.py --variant {variant}; do not edit by hand.")
         a(f"* Changed from the default deck ONLY: C_RBL on rbl and on the matched dummy reference load"
-          + (", and the bitcell diffusion card (layout: ad=as=0.1974 pd=ps=1.78)" if variants()[variant]["card"] == "layout" else "")
+          + (", and the bitcell diffusion card (layout: ad=as=0.1974 pd=ps=1.78)" if v["card"] == "layout" else "")
           + ".")
     a("*")
     a("* PROPOSED/UNRATIFIED SCOPE: the corners/temperatures this deck is run over come from")

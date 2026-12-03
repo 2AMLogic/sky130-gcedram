@@ -193,6 +193,41 @@ class PriorReproduction(unittest.TestCase):
         self.assertEqual(c["mismatches"], [dict(corner="tt/27", variant="pic_rtl_hold", what="missing")])   # no mapping: not found
 
 
+class GeneratorHelpers(unittest.TestCase):
+    def test_existing_run_refused_before_reading_trace(self):
+        import gen_init_control
+
+        with tempfile.TemporaryDirectory() as td:
+            run = Path(td) / "existing"
+            run.mkdir()
+            for gen in (G, gen_init_control, D):
+                with self.subTest(generator=gen.__name__), contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(gen.main([str(run / "absent.json"), "--run-id", run.name, "--results-dir", td]), 2)
+                    self.assertEqual(err.getvalue(), f"refusing to reuse existing run directory {run}\n")
+            self.assertEqual(list(run.iterdir()), [])
+
+    def test_edges_match_checks_levels_count_order_and_tolerance(self):
+        edges = [(0, 1), (2, 0)]
+        self.assertTrue(G.edges_match(0, edges, 0, [(L.TIME_TOL_NS, 1), (2, 0)]))
+        self.assertFalse(G.edges_match(0, edges, 0, [(2 * L.TIME_TOL_NS, 1), (2, 0)]))
+        self.assertFalse(G.edges_match(0, edges, 1, edges))
+        self.assertFalse(G.edges_match(0, edges, 0, edges[:1]))
+        self.assertFalse(G.edges_match(0, edges, 0, [(0, 0), (2, 0)]))
+        self.assertFalse(G.edges_match(0, edges, 0, edges[::-1]))
+        self.assertTrue(G.edges_match(0, edges, 0, edges[::-1], sort=True))
+
+    def test_extra_source_pins_are_hashed_once_and_missing_extras_record_null(self):
+        shared = "sim/refresh-replay/replay_lib.py"
+        extra = "sim/refresh-replay/gen_init_control.py"
+        missing = "sim/refresh-replay/missing.py"
+        with unittest.mock.patch.object(G, "sha256", wraps=G.sha256) as digest:
+            hashes = G.pins(golden(), extra_files=(shared, extra, missing))["source_sha256"]
+        for name in (shared, extra):
+            self.assertEqual(hashes[name], G.sha256(G.REPO / name))
+            self.assertEqual(digest.call_args_list.count(unittest.mock.call(G.REPO / name)), 1)
+        self.assertIsNone(hashes[missing])
+
+
 class AnalyzerRunIO(unittest.TestCase):
     """Issue #459: the analyzers' shared prologue (CLI, append-only guard, run load) and output writers."""
 

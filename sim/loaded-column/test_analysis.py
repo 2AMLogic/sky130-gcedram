@@ -19,7 +19,6 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # `python -I` drops the script dir from sys.path
 import analyze_loaded_column as A  # noqa: E402
-sys_path = None
 
 
 def synth(path, drop=None, sep=0.3):
@@ -190,6 +189,76 @@ class SenseInstant(unittest.TestCase):
         with mock.patch.object(R, "T_SENSE_S", 3e-9):
             m = self.measure()[2]
         self.assertAlmostEqual(float(m["v_rbl_sense_v"]), t_read + 3e-9, places=12)
+
+
+class SampleTimes(unittest.TestCase):
+    """The seven loaded-column sampling instants are defined once,
+    R.sample_times(), and measure() reads its waveform at exactly those
+    instants (issue #541)."""
+
+    def setUp(self):
+        import run_loaded_column as R
+        self.R = R
+        self.P = R.parse_params(R.TEMPLATE.read_text())
+        self.t_read = R.read_time(self.P, "refresh_bound")
+
+    def ramp(self, **kwargs):
+        """R.measure() at the refresh-bound read start on a waveform whose every
+        vector IS time (t + 4 sn + rbl + 4 rwl), so every reading IS its instant."""
+        R = self.R
+        t = [i * 1e-9 for i in range(5200)]
+        cols = [t] + [list(t) for _ in range(9)]
+        return R.measure(cols, self.P, self.t_read, 2, **kwargs)
+
+    def assertReading(self, m, key, instant):
+        self.assertAlmostEqual(float(m[key]), instant, places=12)
+
+    def test_the_seven_instants_against_independent_formulas(self):
+        P, t_read = self.P, self.t_read
+        T = self.R.sample_times(P, t_read, 15e-9)
+        self.assertEqual(set(T), {"t_wl_off", "t_after_write", "t_preread", "t_rbl_preread",
+                                  "t_sense", "t_rbl_end", "t_end"})
+        self.assertEqual(T["t_wl_off"],
+                         [P["TW0"] + r * P["TWSTEP"] + P["TWPULSE"] for r in range(4)])
+        self.assertEqual(T["t_after_write"], P["THOLD0"] - 0.5e-9)
+        self.assertEqual(T["t_preread"], t_read - P["TPRE_GAP"] - 0.5e-9)
+        self.assertEqual(T["t_rbl_preread"], t_read - 0.2e-9)
+        self.assertEqual(T["t_sense"], t_read + 15e-9)
+        self.assertEqual(T["t_rbl_end"], t_read + P["TREAD_PULSE"] - 5 * P["TEDGE"])
+        self.assertEqual(T["t_end"], t_read + P["TREAD_PULSE"] + P["TTAIL"] - 0.5e-9)
+
+    def test_measure_reads_at_the_shared_instants(self):
+        R = self.R
+        for t_sense in (None, 15e-9):
+            with self.subTest(t_sense_s=t_sense):
+                T = R.sample_times(self.P, self.t_read, R.T_SENSE_S if t_sense is None else t_sense)
+                m = self.ramp(**({} if t_sense is None else {"t_sense_s": t_sense}))
+                for r in range(4):
+                    self.assertReading(m, f"v_sn_r{r}_wl_off_v", T["t_wl_off"][r])
+                    self.assertReading(m, f"v_sn_r{r}_after_write_v", T["t_after_write"])
+                    self.assertReading(m, f"v_sn_r{r}_preread_v", T["t_preread"])
+                    self.assertReading(m, f"i_into_rbl_r{r}_preread_a", -T["t_preread"])
+                    self.assertReading(m, f"i_into_rbl_r{r}_sense_a", -T["t_sense"])
+                self.assertReading(m, "v_rbl_preread_float_v", T["t_rbl_preread"])
+                self.assertReading(m, "v_rbl_sense_v", T["t_sense"])
+                self.assertReading(m, "v_rbl_end_v", T["t_rbl_end"])
+                self.assertReading(m, "dv_sn_sel_read_disturb_v", T["t_end"] - T["t_preread"])
+                self.assertReading(m, "dv_sn_unsel_worst_signed_v", T["t_end"] - T["t_preread"])
+
+    def test_measure_takes_its_instants_from_sample_times(self):
+        R = self.R
+        real = R.sample_times
+
+        def shifted(P, t_read, t_sense_s):
+            T = real(P, t_read, t_sense_s)
+            T["t_rbl_preread"] += 1e-9
+            return T
+
+        with mock.patch.object(R, "sample_times", shifted):
+            m = self.ramp()
+        T = real(self.P, self.t_read, R.T_SENSE_S)
+        self.assertReading(m, "v_rbl_preread_float_v", T["t_rbl_preread"] + 1e-9)
+        self.assertReading(m, "v_rbl_sense_v", T["t_sense"])
 
 
 @unittest.skipUnless(A.RESULTS_CSV.exists(), "no committed campaign results")
