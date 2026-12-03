@@ -300,15 +300,14 @@ def _x_line(cell: dict) -> str:
 def _line0(card: str, source: str, net: str) -> str:
     """A single-cell waveform card re-pointed at the array's row-0/col-0
     line: same waveform, source and node renamed with the `_0` index."""
-    toks = card.split(maxsplit=2)
-    if (
-        len(toks) != 3
-        or toks[0].lower() != source
-        or toks[1].lower() != net
-        or toks[2].split(maxsplit=1)[0] != "0"
-    ):
+    header = re.match(
+        rf"\s*{source}[\s,]+{net}[\s,]+(?P<ground>0)(?=[\s,]|$)",
+        G.spice_card_code(card),
+        re.IGNORECASE,
+    )
+    if not header:
         raise BenchError(f"{source} card not in the expected form: {card!r}")
-    return f"{source}_0 {net}_0 {toks[2]}"
+    return f"{source}_0 {net}_0 {card[header.start('ground'):]}"
 
 
 def _stimulus(cell: dict) -> str:

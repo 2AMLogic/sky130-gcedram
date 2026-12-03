@@ -49,6 +49,41 @@ class Generator(unittest.TestCase):
                             G.single_cell_stimulus()
                         self.assertIn(name, str(caught.exception))
 
+    def test_waveforms_include_continuations_across_comments_and_blanks(self):
+        cards = [
+            f"{source} {source[1:]} 0 pwl(0 0\n* rising edge\n+ 2n 1.8\n\n+ 4n 1.8)"
+            for source in ("vwl", "vbl", "vrwl", "vrbl")
+        ]
+        cards.append(".ic v(sn)=0")
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            path.write_text("\n* between cards\n".join(cards))
+            with mock.patch.object(G, "TEMPLATE", path):
+                self.assertEqual(G.single_cell_stimulus(), "\n".join(cards))
+
+    def test_storage_node_assignments_on_logical_ic_cards(self):
+        template = G.TEMPLATE.read_text()
+        original = next(line for line in template.splitlines() if line.startswith(".ic "))
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            with mock.patch.object(G, "TEMPLATE", path):
+                for card in (
+                    ".ic v(bl)=0 V(SN)=1.2",
+                    ".ic v(bl)=0 ; v(sn)=8\n* v(sn)=9 is a comment\n+ V(SN) = 1.2",
+                    ".ic; initial voltages\n+ v(bl)=0,v(sn)=1.2",
+                ):
+                    with self.subTest(card=card):
+                        path.write_text(template.replace(original, card))
+                        self.assertIn(card, G.single_cell_stimulus())
+                for duplicate in (
+                    original + "\n.ic v(bl)=0 v(sn)=1.2",
+                    original + "\n+ V(SN)=1.2",
+                ):
+                    with self.subTest(duplicate=duplicate):
+                        path.write_text(template.replace(original, duplicate))
+                        with self.assertRaisesRegex(G.GenError, r"\.ic v\(sn\).*found 2"):
+                            G.single_cell_stimulus()
+
     def test_committed_files_are_current_and_byte_identical_on_rerun(self):
         first, second = G.render_all(), G.render_all()
         self.assertEqual(first, second)

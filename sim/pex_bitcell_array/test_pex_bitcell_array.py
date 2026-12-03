@@ -156,9 +156,9 @@ def test_bench_shape() -> None:
 
 def test_write_wordline_tracks_template() -> None:
     template = G.TEMPLATE.read_text()
-    original = G.stimulus_cards()["vwl"]
-    waveform = "0 pulse(0 {VDD} 1n 100p 100p 20n\n+ 2)"
-    pulse = f"VWL WL {waveform}"
+    original = next(line for line in template.splitlines() if line.split()[:1] == ["vwl"])
+    waveform = "0 pwl(0 0 1n 0\n* rising edge\n\n+ 2n 1.8 4n 1.8)"
+    pulse = f"VWL\n+ WL\n+ {waveform}"
     with tempfile.TemporaryDirectory() as td:
         path = Path(td) / "template.spice"
         path.write_text(template.replace(original, pulse))

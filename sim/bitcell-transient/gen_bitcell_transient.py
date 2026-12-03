@@ -29,6 +29,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -122,24 +123,51 @@ def param_block(stored: int, p: dict | None = None) -> str:
     )
 
 
+def _logical_cards(text: str) -> Iterator[str]:
+    """Keep the original lines from a card's start through its last continuation."""
+    lines = text.splitlines()
+    start = end = 0
+    for i, line in enumerate(lines):
+        stripped = line.lstrip()
+        if not stripped or stripped.startswith(("*", "$", "//")):
+            continue
+        if not stripped.startswith("+"):
+            if start < end:
+                yield "\n".join(lines[start:end])
+            start = i
+        end = i + 1
+    if start < end:
+        yield "\n".join(lines[start:end])
+
+
+def spice_card_code(card: str) -> str:
+    """Mask comments and continuation markers so token offsets still index the raw card."""
+    return re.sub(
+        r"^[ \t]*(?:\*.*|\+)|(?:(?<!\S)\$|;|//).*",
+        lambda match: " " * len(match[0]),
+        card,
+        flags=re.MULTILINE,
+    )
+
+
 def stimulus_cards() -> dict[str, str]:
     """Read the five named bench cards in deck order, including any '+' continuations."""
-    template = TEMPLATE.read_text()
-    prefixes = {name: rf"{name}(?=[ \t])" for name in ("vwl", "vbl", "vrwl", "vrbl")}
-    prefixes[".ic v(sn)"] = r"\.ic[ \t]+v\(sn\)[ \t]*="
-    cards = {}
-    for name, prefix in prefixes.items():
-        matches = re.findall(
-            rf"^[ \t]*{prefix}.*(?:\n[ \t]*\+.*)*",
-            template,
-            re.IGNORECASE | re.MULTILINE,
-        )
-        if len(matches) != 1:
+    matches = {name: [] for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)")}
+    for card in _logical_cards(TEMPLATE.read_text()):
+        code = spice_card_code(card)
+        name = re.split(r"[\s,]+", code.lstrip(), maxsplit=1)[0].lower()
+        if name in matches:
+            matches[name].append(card)
+        elif name == ".ic":
+            assignments = re.finditer(r"[\s,]v\s*\(\s*sn\s*\)\s*=", code, re.IGNORECASE)
+            for _ in assignments:
+                matches[".ic v(sn)"].append(card)
+    for name, cards in matches.items():
+        if len(cards) != 1:
             raise GenError(
-                f"{TEMPLATE}: expected one {name} stimulus card, found {len(matches)}"
+                f"{TEMPLATE}: expected one {name} stimulus definition, found {len(cards)}"
             )
-        cards[name] = matches[0]
-    return cards
+    return {name: cards[0] for name, cards in matches.items()}
 
 
 def single_cell_stimulus() -> str:
