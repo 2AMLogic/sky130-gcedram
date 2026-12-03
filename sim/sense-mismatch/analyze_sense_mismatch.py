@@ -918,6 +918,10 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
             form="m_i = min(V(rbl|0)_min - V_REF, V_REF - V(rbl|1)_max) >= 6 sigma at every grid point i "
                  "(process x temperature x age); m_i is the row 2a sense level of that state against the ONE "
                  "committed reference, sigma the largest fitted input-referred latch offset sigma over all 15 corners",
+            sigma_basis=(f"Stored-'0' probe sweep with the bitline precharged to {M.G.VRBL_V:g} V and the "
+                         "reference swept through the decision transition near 0.90 V input common mode. "
+                         f"The signed margins use the fixed {vref:g} V reference. At its nominal stored-'0' "
+                         f"common mode of {(M.G.VRBL_V + vref) / 2:.4f} V, the trials measure decision probability."),
             sigma_per_decision=ROW2E_SIGMA_PER_DECISION, separation_sigma=ROW2E_SEPARATION_SIGMA,
             decision_record=ROW2E_DECISION_RECORD, grid_record=ROW2E_Q6_RECORD,
             half_window_vs_per_state_margin=("half_window = separation / 2 >= 6 sigma, equivalently separation >= "

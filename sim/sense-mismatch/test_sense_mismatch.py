@@ -638,7 +638,8 @@ class Row2eGrade(unittest.TestCase):
     are untouched; the grade is a new append-only JSON derived from them."""
 
     AGES = ("fresh", "refresh_bound")
-    BASELINE_GRADE = RESULTS / "row2e_grade_20261202T063939Z.json"
+    ORIGINAL_GRADE = RESULTS / "row2e_grade_20261202T063939Z.json"
+    BASELINE_GRADE = RESULTS / "row2e_grade_20261203T191734Z.json"
 
     @staticmethod
     def _window(s1_v: float, s0_v: float, vref: float) -> dict:
@@ -1003,6 +1004,7 @@ class Row2eGrade(unittest.TestCase):
 
     def test_committed_grade_reproduces_from_the_committed_inputs(self):
         docs = sorted(RESULTS.glob("row2e_grade_[0-9]*.json"))
+        self.assertIn(self.ORIGINAL_GRADE, docs)
         self.assertIn(self.BASELINE_GRADE, docs)
         for doc in docs:
             with self.subTest(grade=doc.name):
@@ -1012,6 +1014,9 @@ class Row2eGrade(unittest.TestCase):
                 groups = [g for g in json.loads(loaded.read_text())["groups"] if g["scope"] == "column_all_rows"]
                 got = A.grade_row2e_centred(json.loads(centred.read_text()), groups,
                                             run_id=d["run_id"], sources=A.row2e_sources(centred, loaded))
+                if doc == self.ORIGINAL_GRADE:
+                    # The original grade predates the probe-sweep operating-point description.
+                    del got["criterion"]["sigma_basis"]
                 self.assertEqual(got, d)
 
     def test_committed_grade_carries_the_cold_ruling_and_reproduction_keeps_it(self):
@@ -1063,12 +1068,17 @@ class Row2eGrade(unittest.TestCase):
         self.assertEqual(vref, 0.825097)
         pts = {(c["corner"], c["temp_c"], a): p for c in d["corners"] for a, p in c["points"].items()}
         self.assertEqual(len(pts), 30)
+        inside = []
         for g in M.column_groups():
             s1, s0 = g["v_rbl_sense_stored1_v"]["max"], g["v_rbl_sense_stored0_v"]["min"]
             p = pts[(g["corner"] + "_mm", g["temp_c"], g["age"])]
+            self.assertEqual(p["reference_inside_window"], s1 < vref < s0)
+            if s1 < vref < s0:
+                inside.append((g["corner"], g["temp_c"]))
             self.assertAlmostEqual(p["per_state_margin_mv"], min(s0 - vref, vref - s1) * 1e3, places=6)
             self.assertAlmostEqual(p["half_window_mv"], g["worst_case_separation_v"] / 2 * 1e3, places=6)
             self.assertEqual(p["separation_pass"], g["worst_case_separation_v"] * 1e3 >= p["threshold_12sigma_mv"])
+        self.assertEqual((len(inside), len(set(inside))), (28, 14))
 
     def test_committed_grade_records_the_measured_failure(self):
         d = json.loads(self.BASELINE_GRADE.read_text())
