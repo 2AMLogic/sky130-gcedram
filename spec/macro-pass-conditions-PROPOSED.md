@@ -451,7 +451,7 @@ leaves this gap open.
 | 5b | Macro layout | Full-macro LVS and ERC | Corner-independent | LVS `match`, zero error-severity mismatches, 100 % of devices and nets matched; ERC clean; any warning-severity entries enumerated | ASSUMPTION (same reasoning; format as `layout/gain_cell_2t_array.lvs.result.json`, `layout/gain_cell_2t_array.erc.result.json`) | Planned: fresh LVS and ERC results for the macro GDS |
 | 6a | Post-layout PVT | Write/read functional margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), with mismatch for 6d; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Items 2a, 2b, 2c, 2d thresholds met on extracted views, every point; no "informal" substitution of ideal drivers | ASSUMPTION (inherits 2a-2d) | Use the [extracted-column coverage below](#extracted-column-coverage-for-row-6a). The extracted-netlist `klt sim` request under `sim/` is still planned. |
 | 6b | Post-layout PVT | Retention/refresh margin: stored data survives a dwell equal to the ratified refresh interval, and the sense margin 6a still holds after that dwell | Q6 15-point grid (−40/27/125 °C), including the ratified worst retention corner `sf`/125 °C (section 2); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Hold-and-read passes at the unrounded `refresh_interval` at every point. At `sf`/125 °C the first failing tested dwell must be at least that interval | **RATIFIED-CITED** for the interval (section 2). ASSUMPTION for requiring a pass at the interval with no extra margin (Q1) | Report each row’s readback at the deadline and its last passing and first failing tested dwells under matched write, hold and read conditions. Q1’s margin depends on both capacitance and usable droop (section 1). |
-| 6c | Post-layout PVT | Refresh closure on the extracted macro | Q6 15-point grid (−40/27/125 °C); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 3a and 3c thresholds re-evaluated with extracted `t_row_refresh_op` | **RATIFIED-CITED** (5.03 us) / ASSUMPTION (50 %) | Run the [shared-column refresh test](#shared-column-refresh-test-for-row-6c) at all 15 points. Use extracted foreground read, write and refresh service times for the deadline replay. Check both per-row deadlines. Grade the 6c budget with the longest full refresh occupancy across all 15 points. Every case must pass. |
+| 6c | Post-layout PVT | Refresh closure on the extracted macro | Q6 15-point grid (−40/27/125 °C); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 3a and 3c thresholds re-evaluated with extracted `t_row_refresh_op` | **RATIFIED-CITED** (5.03 us) / ASSUMPTION (50 %) | Run the [shared-column refresh test](#shared-column-refresh-test-for-row-6c) at all 15 points. Use extracted foreground read, write and refresh service times for the deadline replay. Check cell-terminal dwell, reset to first refresh, and age since the last completed write or refresh for every row. Grade the 6c budget with the longest implemented refresh occupancy across all 15 points. Every case must pass. |
 | 6d | Post-layout PVT | Sense-offset margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), mismatch Monte Carlo; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 2e threshold on extracted bitline loading | ASSUMPTION (inherits 2e) | **Statistical row.** Row 6d inherits the 2e full-separation proxy. With a midpoint reference and zero-mean Gaussian offset, the illustrative one-sided error at equality is about 1.35 × 10⁻³ (3σ per state). An error near 10⁻⁹ requires 6σ per state under that model. Row 2e uses the nominal precharge-minus-reference σ for the proxy. Its conditional error formula uses the measured enable-time differential (μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C) for the stored-'0' probe near 0.90 V common mode. The committed-reference results are direct decision counts (section 1). The stored-'0' fit omits stored-'1' read-device spread. The December campaign still needs its own yield report and seeded control. Grading awaits mismatch Monte Carlo at the extracted-macro bitline load. The deterministic four-row runs used the design card [`sense_summary_20261118T194931Z.json`](../sim/sense-stage/results/sense_summary_20261118T194931Z.json) and layout card [`sense_summary_20261118T194901Z.json`](../sim/sense-stage/results/sense_summary_20261118T194901Z.json) at 0.955559 fF. The December mismatch deck attaches the latch to an assumed 10 fF bitline capacitor (2e, Q2 #391). |
 
 ### Extracted-column coverage for row 6a
@@ -511,13 +511,16 @@ sequence. [Paired measurements](../sim/closed-loop-refresh/results/closed_loop_s
 
 Record the row addresses and both edges of the controller's precharge,
 read-select, sense-enable, write-wordline and bitline-drive strobes. For
-each row, measure dwell between the falling half-supply crossings at its
-cell terminals, from the last write-wordline deassertion (preload, foreground
-write or refresh write-back) to the next active-low read-wordline assertion.
-Record both timestamps at 0.9 V on the 1.8 V supply. Row 6b uses the same
-edges. The scheduler can refresh early.
-Apply the deadline independently to both elapsed times for every row.
+every row, require each of the following three elapsed times to be
+`≤ refresh_interval` (5029.945 ns). The scheduler can refresh early.
 
+- **Cell-terminal dwell.** At each refresh read, foreground read and final
+  readback, measure from the last write-wordline deassertion (preload,
+  foreground write or refresh write-back) to the active-low read-wordline
+  assertion. Record both falling 0.9 V crossings at the selected cell on the
+  1.8 V supply. Fail the read if their difference exceeds the interval.
+  Preserve the write edge across reset and successive reads until the next
+  write to that row. Row 6b uses the same edges.
 - **Reset to first refresh.** Start at reset release and check elapsed time
   through that row's first completed refresh, including its completion edge.
 - **Time since the last completed write or refresh.** Start with that row's
@@ -534,28 +537,41 @@ period. At 1 ns it is 5029 cycles. Preserve sub-cycle preload timing when
 comparing wall-clock durations. The scheduler bench clears the completing
 row before sampling `max_age`, so exercise the independent checks at 5029
 cycles (pass) and 5030 (fail), both from reset and from a prior completion.
-Include a negative control in which **only physical age fails**. For example,
-with a 1 ns clock and row 0's first refresh completion at 5041 ns, release
-reset at 5006 ns. A preload completion at 12 ns passes both checks
-(35 ns and 5029 ns). Moving only that preload to 11 ns gives the same
-35 ns from reset and a 5030 ns write-to-completion gap. Require
-the monitor to flag row 0 on its completion edge while the other rows remain
-on time. [Scheduler parameters and traffic](../digital/refresh-scheduler/README.md)
+To isolate the terminal and completion checks, release reset at 5015 ns and put
+row 0's first refresh read-wordline crossing at 5032 ns and completion at
+5050 ns. Keep the other rows on time. Each case below has a 35 ns
+reset-to-first-refresh interval.
 
-Measure `t_row_refresh_op` from operation start through write-back and the
-final guard, when the controller can issue the next operation. A wrong
+| Preload write-wordline fall (ns) | Preload completion (ns) | Terminal dwell (ns) | Completion-to-completion (ns) | Expected result for row 0 |
+|---|---|---|---|---|
+| 3 | 21 | 5029 | 5029 | All three checks pass |
+| 3 | 20 | 5029 | 5030 | Flag the late completion before crediting it |
+| 2 | 21 | 5030 | 5029 | Flag terminal dwell at the read edge even though both controller checks pass |
+
+[Scheduler parameters and traffic](../digital/refresh-scheduler/README.md)
+
+Measure the analog service time `t_row_refresh_op` from refresh start
+through write-back and the final guard until the macro is ready. A wrong
 decision, inadequate restoration, wrong readback, incomplete operation or
-missed deadline fails 6c. Grade the one-sweep bandwidth budget for 3c and
-6c separately. For each, report the governing corner and case, implemented
-row count, full refresh time, budgeted overhead
-`B = N_rows × t_row_refresh_op / refresh_interval`, budgeted foreground
-fraction `1 − B`, and the verdict against `B ≤ 50%`.
+missed deadline fails 6c. Grade 3c and 6c separately. For each, report the
+governing corner and case, implemented row count and analog service time.
+For a clocked controller, measure the occupied slot from refresh start to
+the earliest legal start of the next refresh or foreground operation. Grade
+`B = occupied time for one complete sweep / refresh_interval`. For a uniform
+slot this is `N_rows × slot duration / refresh_interval`. Include clock
+rounding and any issue turnaround exactly once. Report the analog estimate
+(`N_rows × t_row_refresh_op / refresh_interval`) alongside the clocked
+budget, its foreground fraction `1 − B`, and the verdict against `B ≤ 50%`.
+Before a clock is implemented, identify the standalone 3c budget as an
+analog estimate.
 
-- **Standalone 3c.** Identify the slowest-read corner among the ten
-  RESTRICTED points. Use the longest complete refresh occupancy measured at
-  that corner, including write-back and guard. If read times tie, use the
-  longest occupancy among the tied corners.
-- **Extracted 6c.** Require passing operations and both deadline checks for
+- **Standalone 3c.** Label the table's slowest-read-corner result as a
+  single-corner grade. Use the longest complete occupancy at that corner
+  (or among tied slowest-read corners). Also report the longest complete
+  refresh occupancy across all ten RESTRICTED points, its corner and case,
+  and the corresponding sweep budget. Write-back can govern at a different
+  corner.
+- **Extracted 6c.** Require passing operations and all three deadline checks for
   every case at all 15 Q6 points. Use the longest complete refresh across
   that grid for the budget. For the deadline replay, also measure foreground
   reads and writes separately from acceptance through data completion and
@@ -570,13 +586,20 @@ seeded-mixed replays. Verify each bound against the extracted traces. Fail
 a replay if the controller signals completion before read data are valid
 or a write has completed, starts another operation before release, or
 exceeds a service bound. Keep failed and incomplete cases visible. Report
-all three measured maxima and their governing cases.
+all three measured maxima and their governing cases. In `refresh_sched.v`
+a refresh starting on edge `k` completes on `k + T_ROW`. Arbitration resumes
+on `k + T_ROW + 1`, giving an occupied slot of `(T_ROW + 1) × T_clk`.
 [Scheduler timing inputs](../digital/refresh-scheduler/refresh_sched.v)
 
 Report observed occupancy for each traffic scenario at the implemented row
-count and clock. Over the 12-interval traffic window count refresh-busy
-cycles (including write-back and guard) and total observed cycles. Give
-both counts and their ratio. Use the same window for both counts, including
+count and clock. Over the 12-interval traffic window count each cycle in
+which a refresh blocks foreground acceptance, whether a request is pending
+or the input is idle. Include write-back, guard and any completion
+turnaround that blocks issue. For this RTL, sample
+`op_is_refresh && (op_busy || op_done)` once per cycle after the active
+edge. Report the busy and turnaround counts within the refresh-blocked
+total, the total observed cycles, and the refresh-blocked fraction.
+Use the same window for both counts, including
 the initial sweep and excluding the post-traffic drain. Identify whether
 the counts came from the bounded RTL replay or the extracted controller
 trace. The non-refresh fraction includes idle cycles. Report
@@ -586,10 +609,16 @@ as specified in 3b.
 **Row 6b hold-and-read.** At every Q6 point, repeat the shared-column run
 with each row in turn as the selected row. Impose exactly `refresh_interval`
 (5029.945 ns) between its two 0.9 V crossings defined above. Adjust read-select timing
-and verify the achieved dwell on the waveform. Use the same starting words,
-row order and ten sweeps with foreground traffic idle. Preserve intervening
-neighbour refreshes. Check the sensed bit, 6a margins, restoration and
-subsequent readback. Exclude the imposed wait from `t_row_refresh_op`.
+and verify the achieved dwell on the waveform. Use the 6c starting words,
+row order and ten sweeps with foreground traffic idle. On columns larger
+than four rows, also run all `4 × N_rows` row 6a cases at that exact dwell.
+At each selected row test both bit values with all-zero and all-one
+neighbours. Preserve intervening neighbour refreshes in every case. Check
+the sensed bit, 6a margins, restoration and subsequent readback. Apply
+[row 6a's bounding rule](#extracted-column-coverage-for-row-6a) to omitted
+mixed words at the deadline, including their neighbour refresh histories.
+Leave any case outside a demonstrated bound ungraded. Exclude the imposed
+wait from `t_row_refresh_op`.
 
 Report each row's result at the exact endpoint. Sweep dwell under matched
 conditions and report the last passing and first failing tested dwells,
