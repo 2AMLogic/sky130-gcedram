@@ -14,6 +14,12 @@ for basis in ratified extracted; do
     out="$(vvp "$build/t.vvp")"
     echo "[$basis] $(echo "$out" | grep -E 'RESULT|VIOLATION|LIVENESS|INCOMPLETE' | head -3)"
     echo "$out" | grep -q 'TB_RESULT: PASS' || fail=1
+    # Row 3b quotes the saturating example at both intervals. Any change,
+    # including a shorter wait, calls for refreshing that measurement.
+    if [[ -z "${1:-}" && "$sc" = 1 ]] && ! grep -Eq '^RESULT .* max_stall=1153 ' <<<"$out"; then
+      echo "[$basis] row 3b example changed: expected max_stall=1153 cycles in scenario 1"
+      fail=1
+    fi
   done
 done
 # Drain-boundary regression (saturating traffic, ratified basis): the one
@@ -25,6 +31,8 @@ done
 # than skipping, because the accept edge moves with the interval (#551).
 if [ -z "${1:-}" ]; then
   interval="$(python3 -I "$here/params.py" ratified)"
+  # If the CSV-derived ratified interval moves, check the RTL and bench
+  # INTERVAL defaults and remeasure the drain boundary before updating this pair.
   expected_interval=5029
   drain_b=833
   if [ "$interval" = "$expected_interval" ]; then
