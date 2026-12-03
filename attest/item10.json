@@ -50,6 +50,14 @@
       ]
     },
     {
+      "name": "Cold-read variant campaign tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-read/test_cold_read.py"
+      ]
+    },
+    {
       "name": "Sense-stage checks",
       "argv": [
         "python3",
