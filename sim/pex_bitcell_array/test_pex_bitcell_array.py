@@ -154,6 +154,50 @@ def test_bench_shape() -> None:
     check("array bench initialises every storage node", arr.count(".ic v(sn_") == 16)
 
 
+def test_write_wordline_tracks_template() -> None:
+    template = G.TEMPLATE.read_text()
+    original = G.stimulus_cards()["vwl"]
+    waveform = "0 pulse(0 {VDD} 1n 100p 100p 20n\n+ 2)"
+    pulse = f"VWL WL {waveform}"
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "template.spice"
+        path.write_text(template.replace(original, pulse))
+        with (
+            mock.patch.object(G, "TEMPLATE", path),
+            mock.patch.object(G.R, "_TEMPLATE_TEXT", path.read_text()),
+        ):
+            local = G.R.render_netlist(
+                Path("lib.spice"), "tt", 27, 6e-16, 0.9, 1.8, 0, 1e-6, 1e-9, Path("out")
+            )
+            check("local write pulse follows the template", pulse in local)
+            for stored in (0, 1):
+                check(
+                    f"batch d{stored} write pulse follows the template",
+                    pulse in G.render_deck(stored, 0.6),
+                )
+            for name, cell in pex_bench.CELLS.items():
+                dut = cell["reference"].read_text()
+                bench = pex_bench.build_bench(
+                    dut, cell, "schematic", "ref.spice", "0" * 64
+                )
+                if name == "bitcell":
+                    check(
+                        "PEX bitcell write pulse follows the template", pulse in bench
+                    )
+                else:
+                    check(
+                        "PEX selected row receives the template write pulse",
+                        f"vwl_0 wl_0 {waveform}" in bench,
+                    )
+                    check(
+                        "PEX idle write wordlines stay low",
+                        all(
+                            f"vwl_{r} wl_{r} 0 dc 0" in bench.splitlines()
+                            for r in (1, 2, 3)
+                        ),
+                    )
+
+
 def test_reduce_t_ret() -> None:
     def ladder_ms(crossed: dict[float, float]) -> dict:
         m = {G.ladder_name(mv): crossed.get(mv / 1000) for mv in G.LADDER_MV}
@@ -401,6 +445,7 @@ def main() -> int:
     test_committed_extracts()
     test_hold_measurements_for()
     test_bench_shape()
+    test_write_wordline_tracks_template()
     test_param_block_tracks_vdd()
     test_check_pdk_root_fails_closed()
     test_reduce_t_ret()

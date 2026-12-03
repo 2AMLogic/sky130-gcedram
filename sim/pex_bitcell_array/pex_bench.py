@@ -303,7 +303,8 @@ def _line0(card: str, source: str, net: str) -> str:
     toks = card.split(maxsplit=2)
     if (
         len(toks) != 3
-        or toks[:2] != [source, net]
+        or toks[0].lower() != source
+        or toks[1].lower() != net
         or toks[2].split(maxsplit=1)[0] != "0"
     ):
         raise BenchError(f"{source} card not in the expected form: {card!r}")
@@ -316,20 +317,21 @@ def _stimulus(cell: dict) -> str:
     unselected line held at its documented idle bias."""
     if cell["top"] == "gain_cell_2t_layout_0":
         return G.single_cell_stimulus()
+    cards = G.stimulus_cards()
     lines = ["* selected row 0 / column 0: the single-cell write/read sequence"]
     for r in range(4):
         if r == 0:
-            lines.append(_line0(G.WL_PULSE, "vwl", "wl"))
+            lines.append(_line0(cards["vwl"], "vwl", "wl"))
         else:
             lines.append(f"vwl_{r} wl_{r} 0 dc 0")
     for c in range(4):
         if c == 0:
-            lines.append(_line0(G.BL_PWL, "vbl", "bl"))
+            lines.append(_line0(cards["vbl"], "vbl", "bl"))
         else:
             lines.append(f"vbl_{c} bl_{c} 0 dc 0")
     for r in range(4):
         if r == 0:
-            lines.append(_line0(G.RWL_PWL, "vrwl", "rwl"))
+            lines.append(_line0(cards["vrwl"], "vrwl", "rwl"))
         else:
             lines.append(f"vrwl_{r} rwl_{r} 0 dc {{VDD}}")
     for c in range(4):

@@ -23,6 +23,32 @@ import _evidence_common as EC  # noqa: E402  # after R: R puts sim/ on sys.path
 
 
 class Generator(unittest.TestCase):
+    def test_template_stimulus_requires_one_card_per_name(self):
+        cards = {
+            "vwl": "vwl wl 0 0",
+            "vbl": "vbl bl 0 1",
+            "vrwl": "vrwl rwl 0 2",
+            "vrbl": "vrbl rbl 0 3",
+            ".ic v(sn)": ".ic v(sn)=4",
+        }
+        template = "\n".join([*cards.values(), "vwl_aux aux 0 0", ".ic v(aux)=0"])
+        with (
+            tempfile.TemporaryDirectory() as td,
+            mock.patch.object(G, "TEMPLATE", Path(td) / "template.spice"),
+        ):
+            G.TEMPLATE.write_text(template)
+            self.assertEqual(G.single_cell_stimulus(), "\n".join(cards.values()))
+            for name, card in cards.items():
+                for problem, replacement in (
+                    ("missing", f"* {card}"),
+                    ("duplicate", f"{card}\n{card.upper()}"),
+                ):
+                    with self.subTest(name=name, problem=problem):
+                        G.TEMPLATE.write_text(template.replace(card, replacement))
+                        with self.assertRaises(G.GenError) as caught:
+                            G.single_cell_stimulus()
+                        self.assertIn(name, str(caught.exception))
+
     def test_committed_files_are_current_and_byte_identical_on_rerun(self):
         first, second = G.render_all(), G.render_all()
         self.assertEqual(first, second)

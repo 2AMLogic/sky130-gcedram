@@ -27,6 +27,7 @@ Re-run after editing; ``test_gen_bitcell_transient.py`` fails if committed files
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -121,27 +122,31 @@ def param_block(stored: int, p: dict | None = None) -> str:
     )
 
 
-#: The single-cell stimulus waveform cards, verbatim from the template's
-#: bench section (plain strings: the {BRACE} tokens are ngspice's, not
-#: f-string interpolation).
-WL_PULSE = "vwl  wl  0 pulse(0 {VDD} {TWL_ON} {TEDGE} {TEDGE} {TWL_OFF-TWL_ON-TEDGE} 1)"
-BL_PWL = "vbl  bl  0 pwl(0 {VBL_DATA} {TBL_OFF} {VBL_DATA} {TBL_OFF+TEDGE} 0)"
-RWL_PWL = "vrwl rwl 0 pwl(0 {VDD} {TRWL_ON} {VDD} {TRWL_ON+TEDGE} 0 {TRWL_OFF} 0 {TRWL_OFF+TEDGE} {VDD})"
+def stimulus_cards() -> dict[str, str]:
+    """Read the five named bench cards in deck order, including any '+' continuations."""
+    template = TEMPLATE.read_text()
+    prefixes = {name: rf"{name}(?=[ \t])" for name in ("vwl", "vbl", "vrwl", "vrbl")}
+    prefixes[".ic v(sn)"] = r"\.ic[ \t]+v\(sn\)[ \t]*="
+    cards = {}
+    for name, prefix in prefixes.items():
+        matches = re.findall(
+            rf"^[ \t]*{prefix}.*(?:\n[ \t]*\+.*)*",
+            template,
+            re.IGNORECASE | re.MULTILINE,
+        )
+        if len(matches) != 1:
+            raise GenError(
+                f"{TEMPLATE}: expected one {name} stimulus card, found {len(matches)}"
+            )
+        cards[name] = matches[0]
+    return cards
 
 
 def single_cell_stimulus() -> str:
     """The five write/read/hold stimulus cards of the template's bench,
     verbatim -- the single definition shared by this generator's decks and
     the pex_bitcell_array bench."""
-    return "\n".join(
-        [
-            WL_PULSE,
-            BL_PWL,
-            RWL_PWL,
-            "vrbl rbl 0 dc {VRBL}",
-            ".ic v(sn)={VSN_INIT}",
-        ]
-    )
+    return "\n".join(stimulus_cards().values())
 
 
 def render_deck(stored: int, c_sn_ff: float) -> str:
