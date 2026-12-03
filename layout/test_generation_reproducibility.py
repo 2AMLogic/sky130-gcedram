@@ -35,6 +35,7 @@ Run: python3 -I layout/test_generation_reproducibility.py
 from __future__ import annotations
 
 import ast
+import functools
 import io
 import json
 import os
@@ -107,7 +108,10 @@ class Tmp(unittest.TestCase):
     def setUp(self):
         self._d = tempfile.TemporaryDirectory()
         self.dir = Path(self._d.name)
-        self.base = COMMITTED_GDS.read_bytes()
+
+    @functools.cached_property
+    def base(self) -> bytes:
+        return COMMITTED_GDS.read_bytes()
 
     def tearDown(self):
         self._d.cleanup()
