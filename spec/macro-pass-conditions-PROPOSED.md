@@ -199,3 +199,45 @@ Not decided here; each needs a ruling or a key decision.
 - It uses public sources only: the shipped sky130 models, the committed
   netlists and write-ups in this repo, and the public Chipalooza pages cited
   in `docs/chipalooza/challenge-4-proposal.md`.
+
+## 9. Cold-read design recovery: evidence with the proposed write-wordline boost (issue #534, 2026-12-03)
+
+Operator ruling 2026-12-03 (attended `/fleet:decide` round 20261203-r24,
+question r24-gcedram-cold, option 1): keep -40 C as the target and treat the
+cold read failures as design work. **The spec states -40 C as not met; it is
+neither waived nor relaxed.** Nothing in this section changes a threshold, a
+corner set or a status line. It records, beside the rows of section 3, what
+the committed design experiment shows, so the rows can cite it. Conditions on
+every number below, stated once: **`VDD` = 1.8 V only (supply tolerance not
+studied); the selected row's write wordline is boosted to 2.0 V (`vwl_2p0`, a
+PROPOSED variant that is NOT adopted); the read-bitline load is the 10 fF
+schematic ASSUMPTION; there is no extracted-load evidence for this variant
+(row 6a stays ungraded); ideal drivers and precharge; global corners, no
+mismatch.** The 2.0 V write-gate stress has no public reliability basis, and
+the boosted-write results are model extrapolations outside the documented
+`V_GS` 0..1.95 V validity range.
+
+| Row | With the boost (conditional, not adopted) | Without it (baseline) |
+|---|---|---|
+| 2a | pass, 30/30 groups: minimum separation 432.3 mV (sf/125 C fresh); with the real latch loaded, >= 419.2 mV at the enable instant | fs/-40 C fails: 26.7 / 24.5 mV |
+| 2b | pass, 30/30: maximum stored-'1' latency 1.24 ns, maximum read disturb 59.0 mV (sampled 24.5 ns after select) | fs/-40 C: 32/32 stored-'1' cases never reach the droop |
+| 2c | pass, 30/30 groups, 1920/1920 cases at the achieved pre-read levels: stored '0' from \|`d_in`\| >= 74.2 mV in <= 0.315 ns, stored '1' from \|`d_in`\| >= 341 mV in <= 0.117 ns; negative control 30/30 | not graded (the baseline's cold levels are the failing input) |
+| 2d | pass, 30/30: minimum pre-read stored '1' 1.0269 V (fs/-40 C, refresh bound) | fs/-40 C 0.8697 / 0.8665 V; ss/-40 C aged 0.8989 V: below 0.9 V |
+| 2e | **NOT graded; #507 owns it (blocked on #485).** The boost does not widen the stored-'0' side: per-state margin at the committed 0.825097 V reference stays 73.6-74.0 mV, below the 161.6 mV the per-decision form needs | #507: 0 of 30 grid points pass 6 sigma |
+
+Runs (ngspice-47, open_pdks `f6eeac7`, worker PDK stamp `match` on every
+unit): rows 2a, 2b, 2d
+[`sim/loaded-column/cold-read/results/grades_20261203T100915Z.json`](../sim/loaded-column/cold-read/results/grades_20261203T100915Z.json)
+(run `20261203T100915Z`); row 2c
+[`sim/sense-stage/cold-latch/results/grades_2c_20261203T122309Z.json`](../sim/sense-stage/cold-latch/results/grades_2c_20261203T122309Z.json)
+(run `20261203T122309Z`). The physical limit, the separate 2.0 V write-gate
+stress assessment and the area/power estimate of the boost are the operator
+finding
+[`sim/loaded-column/cold-read/COLD_READ_FINDING.md`](../sim/loaded-column/cold-read/COLD_READ_FINDING.md).
+
+**Status of -40 C after this evidence: still not met.** Rows 2a to 2d pass
+only with a variant that is not adopted, whose 2.0 V gate stress is
+unresolved, with no extracted-load evidence, and row 2e is ungraded. The cost
+of the boost is an estimate (level shifter 11.9-87.1 um^2 per row, a shared
+2.0 V reservoir of 2670 um^2 per macro at 0.1 V ripple, +0.90 pJ per write
+and 0.4-1.1 uW per row at refresh-only activity), not a design.

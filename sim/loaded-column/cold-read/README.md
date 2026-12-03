@@ -122,8 +122,11 @@ at 27 and 125 C.
   raises the stored level itself (>= 1.027 V). `rwl_m0p2` clears 2a and 2b but leaves
   the stored level 0.8665-0.9 V at cold (2d fails at fs -40 C both ages and ss
   -40 C aged), so it does not address the storage-level link.
-* **Row 2c (latch decision at the achieved levels): NOT run.** No latch
-  simulation was performed at the variant levels.
+* **Row 2c (latch decision at the achieved levels): NOT run** in this campaign.
+  *Graded 2026-12-03 by the next increment: 30/30 groups, 1920/1920 cases pass
+  at the `vwl_2p0` pre-read levels,*
+  [`sim/sense-stage/cold-latch/`](../../sense-stage/cold-latch/README.md)
+  *(run `20261203T122309Z`)*.
 * **Row 2e (6-sigma per-decision): NOT graded** (#507 owns it, blocked on
   #485). Observation for #507: at the committed reference, per-state margin is
   capped near 73.6-74.0 mV for every passing variant, because the stored-'0' side
@@ -133,11 +136,31 @@ at 27 and 125 C.
 * **Reliability:** `vwl_2p0` puts 2.0 V on a 1.8 V `M_WR` gate; the shipped
   models carry no oxide-reliability limit, so this evidence cannot adopt it. It
   needs a boosted-WL supply and level shifter.
+  *Assessed 2026-12-03: the peak is 2.135 V (the stored '0' sits at -0.135 V),
+  0.185 V above the documented model-validity bound; no public limit exists, so
+  the boost stays blocked, not rejected,*
+  [`COLD_READ_FINDING.md`](COLD_READ_FINDING.md) *section 2*.
 * **Not estimated:** the area and power cost of a boosted wordline supply or a
   negative read-wordline rail. Without it the "physical limit and cost"
   finding the issue asks for on an unmet outcome is incomplete; it is not
   asserted here.
+  *Estimated 2026-12-03 for the boosted write wordline (assumption-driven,
+  from measured device figures):* [`COLD_READ_FINDING.md`](COLD_READ_FINDING.md)
+  *section 3 and* [`rail-cost/`](rail-cost/rail_cost.py).
 
-Net: the -40 C read target is **still not met in the spec**. The experiment
-identifies write-wordline boost as the lever that recovers read margin and
-stored level on the committed deck; 2c, 2e, reliability and cost remain open.
+## 5. Update 2026-12-03: row 2c, the write-gate stress and the rail cost
+
+Appended by the next increment of #534; sections 1-4 above are the record of
+the campaign as it stood and are left as written.
+
+| Item of the issue's test plan | Outcome | Evidence |
+|---|---|---|
+| Row 2c latch decision at the achieved levels | **pass, 30/30 groups, 1920/1920 cases**; stored '0' from \|d_in\| >= 74.2 mV in <= 0.315 ns, stored '1' from \|d_in\| >= 341 mV in <= 0.117 ns; latch-loaded separation at enable >= 419 mV | [`sim/sense-stage/cold-latch/`](../../sense-stage/cold-latch/README.md), run `20261203T122309Z` |
+| 2.0 V stress on the 1.8 V write-device gate | peak `V_GS` 2.135 V (0.185 V above the model-validity bound), peak simultaneous `V_GS` / `V_DS` 2.135 / 1.935 V; no public oxide or hot-carrier limit; the evidence needed is listed; **unresolved** | [`COLD_READ_FINDING.md`](COLD_READ_FINDING.md) section 2 |
+| Area and power of the boosted supply, shifter and drive | level shifter 11.9-87.1 um^2 per row; shared reservoir 2670 um^2 per macro at 0.1 V ripple; +0.90 pJ per write, 0.4-1.1 uW per row at refresh-only activity (eta 0.8-0.5); 0.665 um^2/bit for a 4 x 1024 macro, 0.014 for 1024 x 1024 | [`COLD_READ_FINDING.md`](COLD_READ_FINDING.md) section 3, [`rail-cost/`](rail-cost/rail_cost.py), run `20261203T124544Z` |
+
+Net, unchanged: the -40 C read target is **still not met in the spec**. Rows
+2a-2d pass with the boosted wordline; row 2e is ungraded (#507), the 2.0 V
+reliability has no public basis, and no extracted-load evidence exists for the
+boosted variant. The written finding for the operator is
+[`COLD_READ_FINDING.md`](COLD_READ_FINDING.md).

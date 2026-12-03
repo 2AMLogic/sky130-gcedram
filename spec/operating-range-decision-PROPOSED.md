@@ -398,3 +398,40 @@ the entry-point `sky130.lib.spice` (klt `sim.py:4451`, klt issue #2522) and
 is identical between these revisions despite their closures differing, so
 it must **not** be cited as PDK-revision evidence (same caveat as
 `sim/sense-stage/README.md`).
+
+## 12. Cold-read design work (issue #534, 2026-12-03): conditional recovery; -40 C stays not met
+
+Operator ruling 2026-12-03 (round 20261203-r24, r24-gcedram-cold, option 1):
+-40 C stays the target and the cold failures are design work. Section 5 item
+2 and the section 6 interval are unchanged, and **-40 C is recorded as not
+met, neither waived nor relaxed.**
+
+Dated evidence, with the conditions stated once: `VDD` = 1.8 V only (supply
+tolerance not studied); the write wordline boosted to 2.0 V (PROPOSED, NOT
+adopted); the 10 fF schematic read-bitline load; no extracted-load evidence
+for the boosted variant; no mismatch.
+
+* Rows 2a to 2d of
+  [`macro-pass-conditions-PROPOSED.md`](macro-pass-conditions-PROPOSED.md)
+  (its section 9) pass 30/30 groups on the 15-point grid x both ages with the
+  boost (runs `20261203T100915Z` and `20261203T122309Z`): minimum separation
+  432.3 mV, minimum pre-read stored '1' 1.0269 V, maximum stored-'1' latency
+  1.24 ns, and the latch decides every one of 1920 cases correctly within
+  0.32 ns. The two failures of section 5 item 2 (fs/-40 C, both ages) and the
+  ss/-40 C conflict of item 3 are thereby addressed **on the schematic deck
+  only**.
+* Row 2e is ungraded (#507), and the boost cannot widen the stored-'0' side
+  that binds it: per-state margin at the committed reference stays
+  73.6-74.0 mV.
+* The 2.0 V write-gate stress has no public reliability basis; the peak
+  applied `V_GS` is 2.135 V, 0.185 V above the documented model-validity
+  bound.
+* The cold boundary is still not located (nothing between -40 C and 27 C was
+  simulated), the supply is still 1.8 V only, and the proposed 27 C to 125 C
+  interval of section 6 stands unchanged.
+
+The written finding for the operator, with the physical limit, the separate
+stress assessment and the area/power estimate of the boost, is
+[`sim/loaded-column/cold-read/COLD_READ_FINDING.md`](../sim/loaded-column/cold-read/COLD_READ_FINDING.md).
+The canonical claim wording of section 8 is unchanged by this note: it
+describes the baseline path, which still fails at -40 C in the fs corner.
