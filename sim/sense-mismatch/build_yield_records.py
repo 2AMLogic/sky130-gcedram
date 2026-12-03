@@ -24,13 +24,16 @@ report values 1:1 and skips (and counts) samples whose value is null.
 from __future__ import annotations
 
 import argparse
-import gzip
 import json
 import re
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from _evidence_common import load_json as load_report  # noqa: E402
+from _evidence_common import report_run_id  # noqa: E402
+
 RESULTS = HERE / "results"
 
 # Nominal campaign reports only: a digit must follow "row2e_" (the control is "row2e_control_<ts>").
@@ -47,12 +50,6 @@ def stimulus_v(name: str) -> float | None:
     if mo.group("sign") == "z":
         return 0.0
     return mv * 1e-3 if mo.group("sign") == "p" else -mv * 1e-3
-
-
-def load_report(path: Path) -> dict:
-    opener = gzip.open if path.suffix == ".gz" else open
-    with opener(path, "rt") as fh:  # type: ignore[operator]
-        return json.load(fh)
 
 
 def build_records(report: dict) -> tuple[list[dict], int, dict[str, int]]:
@@ -92,8 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     if not report_path.is_file():
         print(f"error: report not found: {report_path}", file=sys.stderr)
         return 1
-    stem = report_path.name.removesuffix(".gz").removesuffix(".json")
-    run_id = stem.split("klt_report_", 1)[1]
+    run_id = report_run_id(report_path)
     out_path = Path(args.out) if args.out else RESULTS / f"yield_records_{run_id}.json"
     if out_path.exists():
         print(f"error: refusing to overwrite {out_path}", file=sys.stderr)

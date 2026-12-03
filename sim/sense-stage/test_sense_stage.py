@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -44,6 +45,28 @@ class Generated(unittest.TestCase):
         self.assertIn(f"XMWR_cell1_r100_0300_0 sn_cell1_r100_0300_0 0 0 0 {wm} {wp}", net)
         self.assertIn(f"{rm} {rp}", net)
         self.assertNotIn(".include", net.replace("* ", ""))
+
+    def test_design_cell_cards_passes_design_netlist_in_wr_rd_order(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "gain_cell_2t.spice"
+            p.write_text(
+                "XM_RD rbl sn rwl GND nfet_rd L=0.18\n+ nrs=0.35\n"
+                "XM_WR sn wl bl GND nfet_wr L=0.15\n+ nrs=0.69\n"
+            )
+            with (
+                mock.patch.object(G, "DESIGN_NETLIST", p),
+                mock.patch.object(G, "parse_bitcell_cards", wraps=G.parse_bitcell_cards) as spy,
+            ):
+                self.assertEqual(
+                    G.design_cell_cards(),
+                    (("nfet_wr", "L=0.15  nrs=0.69"), ("nfet_rd", "L=0.18  nrs=0.35")),
+                )
+                spy.assert_called_once_with(p)
+                spy.reset_mock()
+                p.write_text("XM_RD rbl sn rwl GND nfet_rd L=0.18\n")
+                with self.assertRaisesRegex(RuntimeError, r"^could not parse M_WR/M_RD from design/gain_cell_2t\.spice$"):
+                    G.design_cell_cards()
+                spy.assert_called_once_with(p)
 
     def test_body_has_no_control_or_end(self):
         for line in G.NETLIST_PATH.read_text().splitlines():
@@ -159,6 +182,18 @@ class Analysis(unittest.TestCase):
             self.assertEqual(A.main([str(p)]), 1)
             self.assertEqual(list(Path(td).glob("sense_*")), [])
 
+    def test_gzipped_report_reproduces_the_committed_summary(self):
+        import gzip
+        done = [p for p in sorted(RESULTS.glob("klt_report_*.json"))
+                if (RESULTS / f"sense_summary_{p.stem.split('klt_report_')[1]}.json").exists()]
+        rid = done[0].stem.split("klt_report_")[1]
+        with tempfile.TemporaryDirectory() as td:
+            gz = Path(td) / (done[0].name + ".gz")
+            gz.write_bytes(gzip.compress(done[0].read_bytes()))
+            self.assertEqual(A.main([str(gz)]), 0)
+            for name in (f"sense_summary_{rid}.json", f"sense_points_{rid}.csv"):
+                self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
+
     def test_summary_scope_and_claims(self):
         for s in RESULTS.glob("sense_summary_*.json"):
             d = json.loads(s.read_text())
@@ -181,7 +216,7 @@ class SharedDeckEmitters(unittest.TestCase):
         "sense-mismatch/gen_sense_mismatch.py", "column-periphery/gen_column_periphery.py",
         "column-periphery/gen_isolation_study.py", "refresh-op/gen_refresh_op.py",
         "refresh-replay/gen_refresh_replay.py", "aged-read/gen_aged_read.py",
-        "closed-loop-refresh/gen_closed_loop.py",
+        "closed-loop-refresh/gen_closed_loop.py", "sense-opstart/gen_sense_opstart.py",
     )
     SIGNATURES = ("XMWR_", "lmap = {", "vn})=0.45", "bdabs_", '"n%03d"', '".ic " +', "TRIG v(en) VAL=0.9")
 

@@ -60,6 +60,7 @@ from _evidence_common import (  # noqa: E402
     check_ngspice_available,
     first_below,
     interp_at,
+    parse_bitcell_cards,
     read_wrdata,
     ngspice_version,
     repo_git_sha,
@@ -128,15 +129,7 @@ def parse_params(tmpl: str) -> dict[str, float]:
 def parse_design_devices() -> dict[str, tuple[str, str]]:
     """{'M_WR': (model, trailing params), 'M_RD': ...} parsed from the
     committed bitcell netlist (continuation lines joined)."""
-    text = re.sub(r"\n\+", " ", DESIGN_NETLIST.read_text())
-    devs = {}
-    for line in text.splitlines():
-        m = re.match(r"^X(M_WR|M_RD)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$", line)
-        if m:
-            devs[m.group(1)] = (m.group(6), m.group(7).strip())
-    if set(devs) != {"M_WR", "M_RD"}:
-        raise RuntimeError("could not parse M_WR/M_RD from design/gain_cell_2t.spice")
-    return devs
+    return parse_bitcell_cards(DESIGN_NETLIST)
 
 
 def build_cells(wr_card: str | None = None, rd_card: str | None = None) -> str:

@@ -19,7 +19,6 @@ from unittest import mock
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # `python -I` drops the script dir from sys.path
 import analyze_loaded_column as A  # noqa: E402
-sys_path = None
 
 
 def synth(path, drop=None, sep=0.3):

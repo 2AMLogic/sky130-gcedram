@@ -36,15 +36,16 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime
-import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent.parent))
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE))
 import analyze_loaded_column as A  # noqa: E402  (Phase 2 analyzer: group_summary)
 import variants as V  # noqa: E402
+from _evidence_common import write_summary_json  # noqa: E402
 
 VARIANT_CSV = HERE / "results" / "variant_results.csv"
 REPRO_CSV = HERE / "results" / "phase2_reproduction.csv"
@@ -53,19 +54,10 @@ PHASE2_RUN_ID = "20261005T102906Z"
 PHASE2_ID = "phase2_baseline"
 NC_IDS = [v["id"] for v in V.VARIANTS if v["class"] == "negative_control"]
 PROVENANCE = A.PROVENANCE
-KEY = ("corner", "temp_c", "age_label", "sel_row", "pattern_rows3210")
+KEY = A.KEY
 # Every measured (non-provenance) field compared in the reproduction check.
-MEASURED = (
-    [f"v_sn_r{r}_{k}_v" for k in ("wl_off", "after_write", "preread") for r in range(4)]
-    + ["v_rbl_preread_float_v"] + [f"i_into_rbl_r{r}_preread_a" for r in range(4)]
-    + ["i_desel_sum_preread_a"] + [f"i_into_rbl_r{r}_sense_a" for r in range(4)]
-    + ["i_desel_sum_sense_a", "v_rbl_sense_v", "v_rbl_end_v", "dv_rbl_sense_v", "latency_s",
-       "dv_sn_sel_read_disturb_v", "dv_sn_unsel_worst_signed_v", "status"]
-)
-
-
-def f(x):
-    return A.f(x)
+MEASURED = A.MEASURED_FIELDS + ["status"]
+f = A.f
 
 
 def read_csv(path: Path):
@@ -330,7 +322,7 @@ def main(argv=None) -> int:
         if js.exists() or pc.exists():
             print(f"ERROR: refusing to overwrite existing evidence {js}", file=sys.stderr)
             return 1
-        js.write_text(json.dumps(summary, indent=1) + "\n")
+        write_summary_json(js, summary)
         cols = ["variant_id", "class", "corner", "temp_c", "age", "PASS", "complete", "separation_ok",
                 "latency_ok", "read_disturb_ok", "worst_case_separation_v", "stored1_highest_rbl_v",
                 "stored1_worst_sel_row", "stored1_worst_pattern_rows3210", "stored0_lowest_rbl_v",
