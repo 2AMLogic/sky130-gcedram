@@ -919,9 +919,11 @@ shows the local fits alongside the margins graded on the common basis.
 
 ### What the grade does not establish (the unresolved tail)
 
-* **Six-sigma extrapolation.** At a margin of six sigma, a zero-mean Gaussian
-  offset gives `Phi(-6)` = 9.87e-10 one-sided per decision. The fit uses
-  10,752 stored-'0' decisions per corner across 13 probe offsets. At the
+* **Six-sigma extrapolation.** Ruling #466 retains the conventional 6-sigma
+  multiplier to compare designs at one reference. The macro has no array-yield
+  target from which to derive that multiplier. At a margin of six sigma, a
+  zero-mean Gaussian offset gives `Phi(-6)` = 9.87e-10 one-sided per decision.
+  The fit uses 10,752 stored-'0' decisions per corner across 13 probe offsets. At the
   committed reference, 12 of 15 corners recorded zero stored-'0' errors in
   1,536 trials each, giving an exact one-sided 95 % upper error bound of
   `1 - 0.05^(1/1536)` = 1.95e-3 (rounded). At -40 C, tt and sf each recorded
@@ -948,10 +950,12 @@ shows the local fits alongside the margins graded on the common basis.
   with first-pass sizes.
 * `mu` is -4.32 .. +4.15 mV over the grid (its interval excludes zero at 13
   of 15 corners). The proposed criterion uses latch dispersion alone. A future
-  pass claim needs to account for the systematic offset as well.
-* The centred campaign has no mismatch-disabled negative control or dedicated
-  `klt yield` report. The earlier stage-only control exercises a different
-  deck.
+  pass claim needs to budget the fitted mean (for example, require
+  `m >= 6 sigma + abs(mu)` for the latch) and demonstrate correct end-to-end
+  reads for both stored states over the grid.
+* A yield claim also needs a mismatch-disabled control and a row-specific
+  `klt yield` report for the centred deck. The available stage-only control
+  exercises a different deck, and both items remain open for the centred campaign.
 
 ### Response (filed, not decided here)
 
@@ -962,11 +966,14 @@ target, and the -40 C read failures are design work (**#534**), not a spec
 relaxation. Row 2e at -40 C is therefore a **FAIL, not met**, linked to #534,
 never accepted or relaxed.
 The design work a pass would need is filed as **#507** with the figures above
-for the 10 fF schematic load. At fixed sigma the common window must
-widen from 147.22 mV to at least 323.14 mV (about +88.0 mV per state, x2.19); at
-fixed window the worst-corner sigma must fall from 26.928 mV to at most
-12.28 mV (x0.456); and fs/-40 C is a wrong-sign cell / read-path failure that
-a latch-offset reduction alone cannot repair. At fs/-40 C the Q6 wiring-only
+for the 10 fF schematic load. At the measured worst-corner sigma of 26.928 mV,
+the common window must extend at least 161.568 mV on each side of the reference
+(323.136 mV total). With the present sense levels and reference, the smallest
+of the 28 positive margins is 73.6117 mV at ff/-40 C, refresh-bound. For all
+28 to meet the criterion, the worst-corner sigma must be at most
+`73.6117 / 6` mV (about 12.2686167 mV, or 12.26 mV as a conservative design
+target). At fs/-40 C, both ages have negative margins and require a cell or
+read-path change. At fs/-40 C the Q6 wiring-only
 load gives 0.110545 V fresh and 0.102376 V aged separation. That case omits
 sense-input capacitance, so these design targets depend on the assumed load.
 [Q6 load comparison](../../spec/macro-pass-conditions-q6-fallback-decision.md#evidence-for-the-known-failure)

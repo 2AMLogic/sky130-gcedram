@@ -915,7 +915,8 @@ class Row2eGrade(unittest.TestCase):
             self.assertTrue(out.exists())
             d = json.loads(out.read_text())
             self.assertEqual((d["run_id"], d["study"], d["grade"]["point"]), ("20000101T000000Z", "row2e_grade", "FAIL"))
-            self.assertEqual(d["sources"]["centred_summary"]["path"], str(src))
+            recorded_source = M.REPO / d["sources"]["centred_summary"]["path"]
+            self.assertEqual(recorded_source.resolve(), src.resolve())
             self.assertEqual(d["sources"]["centred_summary"]["sha256"], hashlib.sha256(src.read_bytes()).hexdigest())
             self.assertEqual(d["sources"]["centred_summary"]["run_id"], "20261202T030351Z")
             # a committed input is cited by its repository-relative path, never by a machine's
