@@ -68,15 +68,7 @@ TOP = "gain_cell_2t_array_4x4_layout_0"
 
 # ---------------------------------------------------------------- GDS helpers
 def records(data: bytes) -> list[list]:
-    out = []
-    i = 0
-    while i < len(data):
-        length, rtype, dtype = struct.unpack(">HBB", data[i:i + 4])
-        out.append([rtype, dtype, bytearray(data[i + 4:i + length])])
-        i += length
-        if rtype == 0x04:
-            break
-    return out
+    return [[rtype, dtype, bytearray(body)] for rtype, dtype, body in gds_records(data)]
 
 
 def serialize(recs: list[list]) -> bytes:
