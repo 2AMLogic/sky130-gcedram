@@ -423,9 +423,10 @@ for the boosted variant; no mismatch.
 * Row 2e is ungraded (#507), and the boost cannot widen the stored-'0' side
   that binds it: per-state margin at the committed reference stays
   73.6-74.0 mV.
-* The 2.0 V write-gate stress has no public reliability basis; the peak
-  applied `V_GS` is 2.135 V, 0.185 V above the documented model-validity
-  bound.
+* The 2.0 V write-gate stress has no public reliability basis. Time-aligned
+  WL and SN samples at fs/-40 C reached 2.01426 V on the first write of zero
+  at the campaign timestep and 2.00004 V at a 10 ps maximum step. Both exceed
+  the 1.95 V documented model range.
 * The cold boundary is still not located (nothing between -40 C and 27 C was
   simulated), the supply is still 1.8 V only, and the proposed 27 C to 125 C
   interval of section 6 stands unchanged.

@@ -1039,14 +1039,14 @@
         "role": "testbench",
         "path": "sim/loaded-column/cold-read/rail-cost/klt/rail_cost_probe.spice",
         "passed": true,
-        "content_hash": "sha256:e85d605b184ac3c2dd6719800156fa93a9a5df16bfcef744d2a47f09539a0b8c"
+        "content_hash": "sha256:bf48e64ef28cc150397419c5a5942be7057a6dfd17bde54813f4509eb63e17b6"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/loaded-column/cold-read/rail-cost/klt/request_rail_cost.json",
         "passed": true,
-        "content_hash": "sha256:d24856604fd326c5c7f9117849420da3fce29deff858abdff5c60125f466d559"
+        "content_hash": "sha256:9b7b98ea438afb4f6ef53071a919c88705a6e9cc5dba0273fdf6714e0fafc928"
       },
       {
         "check": "present",

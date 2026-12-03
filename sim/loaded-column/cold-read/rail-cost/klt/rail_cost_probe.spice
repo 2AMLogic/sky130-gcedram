@@ -4,15 +4,15 @@
 *
 * Every device is a committed card: the bitcell write device (design/gain_cell_2t.spice, 0.42/0.15 um)
 * and the design NMOS / PMOS re-sized to W = 1 um by run_variants.device_card (the cold-corner
-* runner's rule, which reproduces the committed card at 0.42 um). Seven independent instances:
+* runner's rule, which reproduces the committed card at 0.42 um). Nine independent instances:
 *   gwr0  M_WR, drain = source = bulk = 0 ('0' over '0' write: channel forms, gate charge maximal)
 *   gwr1  M_WR, source 1.8 V, drain 1.0 V (mid '1'-write bias)
 *   gn1   NMOS 1 um, drain = source = bulk = 0 (a driver input gate)
 *   n18 / n20   NMOS 1 um on: VGS = VDS = 1.8 V / 2.0 V (2.0 V is OUTSIDE the model-validity range)
 *   p18 / p20   PMOS 1 um on: VSG = VSD = 1.8 V / 2.0 V (same flag)
 *   kn20 / kp20  NMOS / PMOS 1 um OFF at 2.0 V (drain-source leakage; 125 C is the point)
-* Gate charge: a current ramp charges the gate (no DC path) and .meas WHEN locates 0.05 / 1.75 /
-* 1.95 V; Q = I * dt. NO uic (operating point with the gate held at 0 V). ASSUMPTION: none of the
+* Gate charge: constant I from t=0, with .ic holding each gate at 0 V in the operating point.
+* Q = I * t_cross at 1.8 and 2.0 V, before the ramp current turns off. ASSUMPTION: none of the
 * bias values here is a spec value; the 2.0 V bias is the vwl_2p0 variant's write wordline.
 
 * ---- gwr0 ----

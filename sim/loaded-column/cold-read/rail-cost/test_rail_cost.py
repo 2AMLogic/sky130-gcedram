@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, str(HERE))
 import rail_cost as R  # noqa: E402
 
-RUN = "20261203T124544Z"
+RUN = "20261203T134650Z"
 RESULTS = HERE / "results"
 REPORT = RESULTS / f"klt_report_rail_cost_{RUN}.json.gz"
 FIGURES = RESULTS / f"rail_cost_figures_{RUN}.csv"
@@ -26,7 +26,7 @@ def committed_figures():
         return list(csv.DictReader(f))
 
 
-TEXT_FIELDS = ("process", "run_id", "job_id", "instance_type", "runner_klt_version",
+TEXT_FIELDS = ("process", "backend", "run_id", "job_id", "instance_type", "runner_klt_version",
                "pdk_open_pdks_commit", "ngspice_version", "netlist_sha256")
 
 
@@ -74,17 +74,18 @@ class Deck(unittest.TestCase):
         meas = R.measurements()
         names = [m["name"] for m in meas]
         self.assertEqual(len(names), len(set(names)))
-        self.assertEqual(len(meas), 3 * 4 + 6)
+        self.assertEqual(len(meas), 3 * 3 + 6)
         for name in R.RAMPED:
-            self.assertIn(f".meas tran {name}_t195 WHEN v(g_{name})={R.fmt_g6(R.V_HI_BOOST)} RISE=1",
-                          [m["spice"] for m in meas])
+            for crossing, rail in (("t180", 1.8), ("t200", 2.0)):
+                self.assertIn(f".meas tran {name}_{crossing} WHEN v(g_{name})={rail:g} RISE=1",
+                              [m["spice"] for m in meas])
             self.assertTrue(all(m["on_unreached"] == "null" for m in meas if m["name"].startswith(f"{name}_t")))
         self.assertIn(".meas tran p20_is FIND i(vs_p20) AT=1e-08", [m["spice"] for m in meas])
         self.assertEqual(sorted(R.BIASES), ["n18", "n20", "p18", "p20"])
         self.assertEqual(R.V_BOOST_V, 2.0)
         self.assertGreater(R.V_BOOST_V, R.V_MODEL_VALID_MAX_V)
-        # each ramp carries its gate past 1.95 V with margin: its charge exceeds 1.1 x the
-        # measured 0.05 -> 1.95 V charge of that device at the corner that needs the most
+        # each ramp carries its gate past 2.0 V with margin: its charge exceeds 1.1 x the
+        # measured 0 -> 2.0 V charge of that device at the corner that needs the most
         for name in R.RAMPED:
             need = max(r[f"qgate_{name}_0to2p0_c"] for r in numeric(committed_figures()))
             self.assertGreater(R.I_GATE_A[name] * R.T_RAMP_S, 1.1 * need, name)
@@ -92,11 +93,10 @@ class Deck(unittest.TestCase):
 
 class Evidence(unittest.TestCase):
     def test_report_gates(self):
-        for defect in ("hash", "corner", "status", "pdk", "engine"):
+        for defect in ("hash", "corner", "status", "pdk", "unstamped batch", "engine"):
             with self.subTest(defect=defect):
                 report = R.load_json(REPORT)
                 env = report["environment"]
-                worker = env["remote"]["worker_environment"]
                 if defect == "hash":
                     report["provenance"]["input"]["content_hash"] = "sha256:" + "0" * 64
                 elif defect == "corner":
@@ -104,7 +104,9 @@ class Evidence(unittest.TestCase):
                 elif defect == "status":
                     report["corners"][0]["status"] = "fail"
                 elif defect == "pdk":
-                    worker["pdk_stamp_comparison"]["status"] = "mismatch"
+                    report["provenance"]["pdk"]["version"] = "unknown"
+                elif defect == "unstamped batch":
+                    env["backend"]["resolved"] = "batch"
                 else:
                     env["engine_version"] = "46"
                 with self.assertRaises(R.GateError):
@@ -117,7 +119,7 @@ class Evidence(unittest.TestCase):
         rows = [R.figures(c) for c in report["corners"]]
         committed = numeric(committed_figures())
         self.assertEqual(len(rows), 3)
-        for a, b in zip(rows, committed):
+        for corner, a, b in zip(report["corners"], rows, committed):
             self.assertTrue(set(a) <= set(b), "the CSV carries the figures plus the run's provenance")
             for k, v in a.items():
                 if isinstance(v, str):
@@ -127,7 +129,12 @@ class Evidence(unittest.TestCase):
             self.assertEqual(b["run_id"], RUN)
             self.assertEqual(b["pdk_open_pdks_commit"], R.PDK_OPEN_PDKS_COMMIT)
             self.assertEqual(b["ngspice_version"], "ngspice-47")
-            self.assertEqual(b["job_id"], "klt-sim-78886c395b3d")
+            self.assertEqual(b["backend"], "local")
+            self.assertEqual(b["runner_klt_version"], report["provenance"]["klt_version"])
+            measurements = R.measurements_of(corner, strict=True)
+            for name in R.RAMPED:
+                for suffix, crossing in (("0to1p8_c", "t180"), ("0to2p0_c", "t200")):
+                    self.assertEqual(b[f"qgate_{name}_{suffix}"], R.I_GATE_A[name] * measurements[f"{name}_{crossing}"])
 
     def test_gate_charge_and_current_figures_are_sane(self):
         for r in numeric(committed_figures()):
@@ -140,7 +147,7 @@ class Evidence(unittest.TestCase):
             self.assertGreater(r["i_p18_a_per_um"], 0)
             self.assertLess(r["i_kn20_a_per_um"], r["i_n18_a_per_um"] * 1e-4)
             self.assertLess(r["i_kp20_a_per_um"], r["i_p20_a_per_um"] * 1e-3)
-            self.assertGreater(r["vgmax_gwr0_v"], R.V_HI_BOOST)
+            self.assertGreater(r["vgmax_gwr0_v"], R.V_BOOST_V)
         hot = {r["temp_c"]: r for r in numeric(committed_figures()) if r["process"] == "ss"}
         self.assertGreater(hot[125]["i_kp20_a_per_um"], 100 * hot[-40]["i_kp20_a_per_um"])
 
@@ -157,8 +164,6 @@ class Evidence(unittest.TestCase):
             self.assertAlmostEqual(r["energy_per_write_j"], r["q_total_c"] * r["v_wl_v"], delta=1e-30)
             self.assertAlmostEqual(r["q_total_c"], r["q_gate_total_c"] + r["c_wire_total_f"] * r["v_wl_v"], delta=1e-25)
         w = e["wordline_drive"]
-        self.assertAlmostEqual(w["rise_time_on_1p8_rail_s"], R.T_RISE_S, delta=R.T_RISE_S * 1e-6)
-        self.assertLess(w["rise_time_same_geometry_on_2p0_rail_s"], w["rise_time_on_1p8_rail_s"])
         self.assertEqual(w["incremental_width_um"], 0.0)
         self.assertGreater(e["incremental_width_um_per_row"], 0)
         self.assertEqual(e["incremental_width_um_per_row"], 8.0 - 0.84)   # shifter floor minus the two 0.42 um pre-stage pulls
@@ -166,7 +171,7 @@ class Evidence(unittest.TestCase):
         self.assertEqual(e["claims"], {"spec_changed": False, "boost_adopted": False, "circuit_simulated": False})
         self.assertAlmostEqual(e["measured"]["c_mos_f_per_um2_from_gate_charge"],
                                e["measured"]["c_ox_f_per_um2_from_model_toxe"], delta=0.1e-14)
-        sup = e["boosted_supply_per_macro"]
+        sup = e["boosted_supply_per_macro"]["4x1024"]
         self.assertEqual(sorted(sup["reservoir"]), ["ripple_100mv", "ripple_200mv", "ripple_50mv"])
         self.assertAlmostEqual(sup["reservoir"]["ripple_50mv"]["c_f"], 2 * sup["reservoir"]["ripple_100mv"]["c_f"], delta=1e-20)
         powers = e["power_increment_per_row"]
@@ -175,8 +180,53 @@ class Evidence(unittest.TestCase):
         self.assertAlmostEqual(powers["refresh_x10_per_row_hz"]["incremental_switching_w_from_1p8_supply"]["eta_80"],
                                10 * powers["refresh_only_per_row_hz"]["incremental_switching_w_from_1p8_supply"]["eta_80"],
                                delta=1e-18)
-        per_bit = e["incremental_area_um2_per_bit_whole_macro"]
-        self.assertGreater(per_bit["4x1024_compact_2t_cell"], per_bit["1024x1024_compact_2t_cell"])
+
+    def test_both_driver_edges_meet_target_at_all_three_corners(self):
+        e = json.loads(ESTIMATE.read_text())
+        w = e["wordline_drive"]
+        required = {"n": [], "p": []}
+        wire = e["rail"]["baseline"]["c_wire_total_f"]
+        for r in numeric(committed_figures()):
+            for rail, suffix, v in (("18", "1p8", R.V_BASELINE_V), ("20", "2p0", R.V_BOOST_V)):
+                q = R.N_COLS_EXAMPLE * r[f"qgate_gwr0_0to{suffix}_c"] + wire * v
+                for pol in ("n", "p"):
+                    current = r[f"i_{pol}{rail}_a_per_um"]
+                    time = q / (current * w[f"baseline_{pol}_pull_um"])
+                    self.assertLessEqual(time, R.T_RISE_S * (1 + 1e-12))
+                    if rail == "18":
+                        required[pol].append((q / current / R.T_RISE_S, r["temp_c"]))
+        for pol, limiting_temp in (("n", 125), ("p", -40)):
+            width, temp = max(required[pol])
+            self.assertAlmostEqual(w[f"baseline_{pol}_pull_um"], width)
+            self.assertEqual(temp, limiting_temp)
+
+    def test_pump_load_and_refresh_slots_scale_with_rows(self):
+        e = json.loads(ESTIMATE.read_text())
+        macros = e["boosted_supply_per_macro"]
+        q = e["energy_per_write_j"]["boost"]["total_j"] / R.V_BOOST_V
+        density = e["measured"]["c_mos_f_per_um2_from_gate_charge"]
+        for macro in macros.values():
+            n = macro["n_rows"]
+            static = macro["rail_static_current_a_at_125c"]
+            res = macro["reservoir"]["ripple_100mv"]
+            self.assertAlmostEqual(res["c_f"] * 0.1, q + static / R.PUMP_CLOCK_HZ, delta=1e-25)
+            for label, pump in macro["pump"].items():
+                hz = e["power_increment_per_row"][label]["activity_per_row_hz"]
+                current = q * hz * n + static
+                self.assertAlmostEqual(pump["rail_average_current_a"], current, delta=1e-16)
+                self.assertAlmostEqual(pump["flying_cap_f"], current / (R.PUMP_CLOCK_HZ * R.PUMP_DROP_V), delta=1e-22)
+                fits = 1 / (hz * n) >= R.WRITE_PULSE_S
+                self.assertEqual(pump["write_pulse_fits"], fits)
+                if fits:
+                    area = n * e["incremental_area_um2_per_row"]["compact_2t_cell"] + (res["c_f"] + pump["flying_cap_f"]) / density
+                    self.assertAlmostEqual(pump["incremental_area_um2_per_bit"], area / (n * R.N_COLS_EXAMPLE))
+                else:
+                    self.assertIsNone(pump["incremental_area_um2_per_bit"])
+        small = macros["4x1024"]["pump"]["refresh_only_per_row_hz"]
+        large = macros["1024x1024"]["pump"]["refresh_only_per_row_hz"]
+        self.assertAlmostEqual(large["flying_cap_f"] / small["flying_cap_f"], 256)
+        self.assertTrue(small["write_pulse_fits"])
+        self.assertFalse(large["write_pulse_fits"])
 
     def test_estimate_refuses_a_missing_figure(self):
         rows = numeric(committed_figures())
@@ -193,13 +243,8 @@ class Evidence(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             for name in (FIGURES.name, ESTIMATE.name):
                 (Path(d) / name).write_text("x")
-            saved = R.RESULTS
-            R.RESULTS = Path(d)
-            try:
-                with self.assertRaisesRegex(R.GateError, "refusing to overwrite"):
-                    R.cmd_reduce(argparse.Namespace(report=str(REPORT), run_id=RUN))
-            finally:
-                R.RESULTS = saved
+            with self.assertRaisesRegex(R.GateError, "refusing to overwrite"):
+                R.cmd_reduce(argparse.Namespace(report=str(REPORT), run_id=RUN, results_dir=Path(d)))
 
 
 if __name__ == "__main__":

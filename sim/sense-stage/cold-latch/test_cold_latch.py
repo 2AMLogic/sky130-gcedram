@@ -164,6 +164,31 @@ class Evidence(unittest.TestCase):
             self.assertIn("2 groups missing", summary.stderr)
             self.assertFalse(list(Path(directory).glob("grades_*.json")))
 
+    def test_summary_cli_prints_missing_measurements_and_continues(self):
+        rows = committed_rows(RUN)
+        for r in rows:
+            r["run_id"] = "replay"
+            if (r["corner"], r["temp_c"]) == ("ff", "125"):
+                r["din_v"] = r["vrbl_en_v"] = ""
+                if r["stored_value"] == ("1" if r["age"] == "fresh" else "0"):
+                    r["tdec_s"] = ""
+        with tempfile.TemporaryDirectory() as directory:
+            with (Path(directory) / C.POINTS_CSV.name).open("w", newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=rows[0])
+                writer.writeheader()
+                writer.writerows(rows)
+            result = run_cli(directory, "summarize")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            lines = [line for line in result.stdout.splitlines() if "resolves=" in line]
+            self.assertEqual(len(lines), 30)
+            failures = [line for line in lines if "2c=False" in line]
+            self.assertEqual(len(failures), 2)
+            for line, time in zip(failures, ("tdec1<=none", "tdec0<=none")):
+                for field in ("|din|0>=none", "|din|1>=none", time, "sep@en=none", "drift<=none", "32/64"):
+                    self.assertIn(field, line)
+            grades = C.load_json(Path(directory) / "grades_2c_replay.json")
+            self.assertEqual(grades["verdict"]["groups_pass_2c"], 28)
+
     def test_repeated_report_cannot_append(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / C.POINTS_CSV.name

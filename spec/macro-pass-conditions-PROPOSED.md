@@ -238,6 +238,8 @@ finding
 **Status of -40 C after this evidence: still not met.** Rows 2a to 2d pass
 only with a variant that is not adopted, whose 2.0 V gate stress is
 unresolved, with no extracted-load evidence, and row 2e is ungraded. The cost
-of the boost is an estimate (level shifter 11.9-87.1 um^2 per row, a shared
-2.0 V reservoir of 2670 um^2 per macro at 0.1 V ripple, +0.90 pJ per write
-and 0.4-1.1 uW per row at refresh-only activity), not a design.
+estimate for 4 × 1024 includes 11.9–87.1 µm² per row for the level shifter,
+2863 µm² for the shared reservoir at 0.1 V ripple and 30.2 µm² for the flying
+capacitor. Switching adds 0.919 pJ per write before conversion loss and
+0.413–1.105 µW per row at refresh-only activity. At 1024 rows the 4.91 ns
+row slot is shorter than the 20 ns write pulse.

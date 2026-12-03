@@ -165,8 +165,8 @@ edit the committed results (`sim/check_append_only.py`).
 * **Row 2e is not graded here** (#507 owns it, blocked on #485): no mismatch,
   no offset sigma, `offset_yield_validated` stays false. The latch's
   input-referred offset is the subject of `sim/sense-mismatch/`.
-* **The 2.0 V write-wordline boost is not adopted.** It puts up to 2.135 V on
-  a 1.8 V device gate; the stress assessment and the rail cost are in
+* **The 2.0 V write-wordline boost is not adopted.** The measured gate bias
+  exceeds the 1.95 V model range. The paired terminal samples and rail cost are in
   [`../../loaded-column/cold-read/COLD_READ_FINDING.md`](../../loaded-column/cold-read/COLD_READ_FINDING.md).
 * **Schematic load only.** 10 fF assumed `C_RBL`, ideal drivers, ideal
   precharge, ideal matched dummy reference load; the real column-periphery

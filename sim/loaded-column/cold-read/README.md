@@ -136,9 +136,9 @@ at 27 and 125 C.
 * **Reliability:** `vwl_2p0` puts 2.0 V on a 1.8 V `M_WR` gate; the shipped
   models carry no oxide-reliability limit, so this evidence cannot adopt it. It
   needs a boosted-WL supply and level shifter.
-  *Assessed 2026-12-03: the peak is 2.135 V (the stored '0' sits at -0.135 V),
-  0.185 V above the documented model-validity bound; no public limit exists, so
-  the boost stays blocked, not rejected,*
+  *At ss/27 C, WL − SN reached 2.00314 V during the first write of zero.
+  The −0.13519 V storage-node sample occurred later, with WL at 0 V.
+  The 1.95 V model-validity bound is exceeded and reliability remains unresolved.*
   [`COLD_READ_FINDING.md`](COLD_READ_FINDING.md) *section 2*.
 * **Not estimated:** the area and power cost of a boosted wordline supply or a
   negative read-wordline rail. Without it the "physical limit and cost"
@@ -156,8 +156,8 @@ the campaign as it stood and are left as written.
 | Item of the issue's test plan | Outcome | Evidence |
 |---|---|---|
 | Row 2c latch decision at the achieved levels | **pass, 30/30 groups, 1920/1920 cases**; stored '0' from \|d_in\| >= 74.2 mV in <= 0.315 ns, stored '1' from \|d_in\| >= 341 mV in <= 0.117 ns; latch-loaded separation at enable >= 419 mV | [`sim/sense-stage/cold-latch/`](../../sense-stage/cold-latch/README.md), run `20261203T122309Z` |
-| 2.0 V stress on the 1.8 V write-device gate | peak `V_GS` 2.135 V (0.185 V above the model-validity bound), peak simultaneous `V_GS` / `V_DS` 2.135 / 1.935 V; no public oxide or hot-carrier limit; the evidence needed is listed; **unresolved** | [`COLD_READ_FINDING.md`](COLD_READ_FINDING.md) section 2 |
-| Area and power of the boosted supply, shifter and drive | level shifter 11.9-87.1 um^2 per row; shared reservoir 2670 um^2 per macro at 0.1 V ripple; +0.90 pJ per write, 0.4-1.1 uW per row at refresh-only activity (eta 0.8-0.5); 0.665 um^2/bit for a 4 x 1024 macro, 0.014 for 1024 x 1024 | [`COLD_READ_FINDING.md`](COLD_READ_FINDING.md) section 3, [`rail-cost/`](rail-cost/rail_cost.py), run `20261203T124544Z` |
+| 2.0 V stress on the 1.8 V write-device gate | At ss/27 C, WL − SN reached 2.00314 V in the first write of zero. On a repeated 0→1 write the paired WL − SN and BL − SN at maximum WL − SN were 1.21773 and 1.01773 V. Reliability remains **unresolved**. | [Time-aligned terminal samples](results/write_stress_20261203T135052Z.csv) and [finding, section 2](COLD_READ_FINDING.md) |
+| Area and power of the boosted supply, shifter and drive | For 4 × 1024, 0.718 µm²/bit including the 2863 µm² reservoir and 30.2 µm² flying capacitor. Switching adds 0.919 pJ per write before conversion loss, or 0.413–1.105 µW per row at refresh-only activity. Serialized refresh is infeasible for 1024 rows. | [Finding, section 3](COLD_READ_FINDING.md) and [full-swing estimate](rail-cost/results/rail_cost_20261203T134650Z.json) |
 
 Net, unchanged: the -40 C read target is **still not met in the spec**. Rows
 2a-2d pass with the boosted wordline; row 2e is ungraded (#507), the 2.0 V

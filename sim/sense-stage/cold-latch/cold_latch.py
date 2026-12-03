@@ -471,6 +471,10 @@ def summarize(rows: list[dict], run_id: str) -> dict:
     }
 
 
+def display(value: float | None, scale: float, decimals: int, unit: str) -> str:
+    return "none" if value is None else f"{value * scale:.{decimals}f}{unit}"
+
+
 def cmd_summarize(a):
     with (a.results_dir / POINTS_CSV.name).open(newline="") as f:
         fcntl.flock(f, fcntl.LOCK_SH)
@@ -485,12 +489,13 @@ def cmd_summarize(a):
             raise GateError(f"existing grades differ at {path}")
     for g in summary["groups"]:
         s0, s1 = g["stored0"], g["stored1"]
-        f1 = (f"{s1['min_abs_din_v']*1e3:7.1f}mV" if s1["min_abs_din_v"] is not None else "    none")
-        sep = (f"{g['latch_loaded_separation_at_enable_v']*1e3:6.1f}mV"
-               if g["latch_loaded_separation_at_enable_v"] is not None else "  none")
-        print(f"{g['corner']}/{g['temp_c']:4d} {g['age']:13s} |din|0>={s0['min_abs_din_v']*1e3:6.1f}mV |din|1>={f1} "
-              f"tdec0<={s0['max_tdec_s']*1e9:.3f}ns tdec1<={s1['max_tdec_s']*1e9:.3f}ns "
-              f"sep@en={sep} drift<={g['max_abs_vrbl_drift_vs_source_v']*1e3:.2f}mV "
+        print(f"{g['corner']}/{g['temp_c']:4d} {g['age']:13s} "
+              f"|din|0>={display(s0['min_abs_din_v'], 1e3, 1, 'mV')} "
+              f"|din|1>={display(s1['min_abs_din_v'], 1e3, 1, 'mV')} "
+              f"tdec0<={display(s0['max_tdec_s'], 1e9, 3, 'ns')} "
+              f"tdec1<={display(s1['max_tdec_s'], 1e9, 3, 'ns')} "
+              f"sep@en={display(g['latch_loaded_separation_at_enable_v'], 1e3, 1, 'mV')} "
+              f"drift<={display(g['max_abs_vrbl_drift_vs_source_v'], 1e3, 2, 'mV')} "
               f"resolves={g['n_resolves']}/{g['n']} 2c={g['pass_2c']}")
     print(f"{summary['verdict']}")
     print(path)
