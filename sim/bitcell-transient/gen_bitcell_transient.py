@@ -37,7 +37,7 @@ sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM / "retention"))
 from _evidence_common import PDK_OPEN_PDKS_COMMIT, sha256_prefixed  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 from derive_retention import load_extracted_c_sn  # noqa: E402
 import run_bitcell_transient as R  # noqa: E402
 
@@ -185,15 +185,14 @@ def hold_measurements(stored: int, window: float) -> list[dict]:
     th = p["THOLD_START"]
     tstop = hold_tstop(window)
     window = tstop - th
-    t_pre = p["TRWL_ON"] - 5 * p["TEDGE"]
-    t_rend = p["TRWL_OFF"] - 5 * p["TEDGE"]
+    t_pre, t_rend = R.read_sample_instants(p)
     ms = [
-        _m("v_sn_end_wl_pulse_v", "V", f".meas tran v_sn_end_wl_pulse_v FIND v(sn) AT={g(p['TWL_OFF'])}"),
-        _m("v_sn_after_write_settled_v", "V", f".meas tran v_sn_after_write_settled_v FIND v(sn) AT={g(t_pre)}"),
-        _m("v_sn_read_gate_v", "V", f".meas tran v_sn_read_gate_v FIND v(sn) AT={g(t_rend)}"),
-        _m("v_sn_hold_start_v", "V", f".meas tran v_sn_hold_start_v FIND v(sn) AT={g(th)}"),
-        _m("v_sn_slope_end_v", "V", f".meas tran v_sn_slope_end_v FIND v(sn) AT={g(th + 0.02 * window)}"),
-        _m("v_sn_hold_end_v", "V", f".meas tran v_sn_hold_end_v FIND v(sn) AT={g(tstop - HOLD_END_BACKOFF_S)}"),
+        find_at("v_sn_end_wl_pulse_v", "sn", g(p['TWL_OFF'])),
+        find_at("v_sn_after_write_settled_v", "sn", g(t_pre)),
+        find_at("v_sn_read_gate_v", "sn", g(t_rend)),
+        find_at("v_sn_hold_start_v", "sn", g(th)),
+        find_at("v_sn_slope_end_v", "sn", g(th + 0.02 * window)),
+        find_at("v_sn_hold_end_v", "sn", g(tstop - HOLD_END_BACKOFF_S)),
     ]
     if stored == 1:
         # A .meas card cannot read another .meas result, so the data-dependent
@@ -207,10 +206,10 @@ def hold_measurements(stored: int, window: float) -> list[dict]:
 
 
 def read_measurements() -> list[dict]:
-    p = params()
+    t_pre, t_rend = R.read_sample_instants(params())
     return [
-        _m("i_rbl_deselect_raw_a", "A", f".meas tran i_rbl_deselect_raw_a FIND i(vrbl) AT={g(p['TRWL_ON'] - 5 * p['TEDGE'])}"),
-        _m("i_read_raw_a", "A", f".meas tran i_read_raw_a FIND i(vrbl) AT={g(p['TRWL_OFF'] - 5 * p['TEDGE'])}"),
+        _m("i_rbl_deselect_raw_a", "A", f".meas tran i_rbl_deselect_raw_a FIND i(vrbl) AT={g(t_pre)}"),
+        _m("i_read_raw_a", "A", f".meas tran i_read_raw_a FIND i(vrbl) AT={g(t_rend)}"),
     ]
 
 
@@ -229,7 +228,6 @@ def read_name(stored: int) -> str:
 
 
 def build_hold(stored: int, t: int, window: float, corner: str | None = None) -> dict:
-    th = params()["THOLD_START"]
     args = f"{R.TSTEP} {g(hold_tstop(window))} 0 {g(tmax_for(window))}"
     return klt_request(f"bitcell_d{stored}.spice", {"process": [corner] if corner else list(PROCESS_CORNERS), "temperature_c": [t]},
                        args, hold_measurements(stored, window), 3600, extra_options=MEAS_PRECISION)

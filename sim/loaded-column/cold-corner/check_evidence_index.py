@@ -221,6 +221,33 @@ ISSUE88_HASHES = {
 ARRAY_NETLIST_SHA = "dd2cca26de34d6b7cd39a0d794db64993d6440c5ca7f248cf4d657b6f6b88d33"
 
 
+def _check_run_summary(tag: int, s: dict, c_rbl: float) -> None:
+    """The summary.json invariants every extracted-`C_RBL` re-run shares."""
+    check(not s["errors"], f"#{tag} loaded-column summary has no errors")
+    check(s["reproduction"]["ok"] and s["reproduction"]["cases_compared"] == 1920,
+          f"#{tag} 10 fF harness reproduces committed Phase 2 (1920 cases)")
+    check(s["negative_control"]["behaves_as_expected"], f"#{tag} negative control fails as required")
+    check(not s["claims"]["spec_changed"] and not s["claims"]["n_rows_ratified"]
+          and not s["claims"]["real_periphery_used"], f"#{tag} claims: no spec change, N_rows not ratified, ideal periphery")
+    check(close(s["c_rbl_source"]["value_ff"], c_rbl, 1e-9), f"#{tag} run used the cited C_RBL")
+
+
+def _check_sense_stage(tag: int, sense_summary: str) -> dict:
+    """The paired sense-stage summary checks; returned for per-run corner checks."""
+    ss = json.loads((SS_RES / sense_summary).read_text())
+    td = [c["stage_tdec_at_1mv_ns_minus"] for c in ss["corners"]]
+    check(close(min(td), 0.11, 6e-3) and close(max(td), 0.23, 6e-3), f"#{tag} sense-stage t_dec at 1 mV 0.11-0.23 ns")
+    check({c["temp_c"] for c in ss["corners"]} == {27, 125}, f"#{tag} sense stage has no -40 C result")
+    return ss
+
+
+def _check_contract_quotes(tag: int, add: str, tokens: tuple) -> None:
+    """Every token the dated contract addendum must quote, and the index entry."""
+    for tok in tokens:
+        check(tok in add, f"#{tag} contract addendum quotes {tok}")
+    check(f"Issue #{tag} addendum" in (HERE / "EVIDENCE_INDEX.md").read_text(), f"index has the #{tag} addendum")
+
+
 def issue88() -> None:
     """Issue #88: extracted C_RBL re-run, contract addendum numbers, pins."""
     for p, h in ISSUE88_HASHES.items():
@@ -231,13 +258,7 @@ def issue88() -> None:
     c_rbl = s["c_rbl_source"]["value_ff"]
     check(close(c_rbl, 0.859179, 1e-6), "#88 extracted C_RBL is 0.859179 fF at the cited key")
     check(s["c_rbl_source"]["netlist_sha256"] == ARRAY_NETLIST_SHA, "#88 extracted netlist sha256 pinned")
-    check(not s["errors"], "#88 loaded-column summary has no errors")
-    check(s["reproduction"]["ok"] and s["reproduction"]["cases_compared"] == 1920,
-          "#88 10 fF harness reproduces committed Phase 2 (1920 cases)")
-    check(s["negative_control"]["behaves_as_expected"], "#88 negative control fails as required")
-    check(not s["claims"]["spec_changed"] and not s["claims"]["n_rows_ratified"]
-          and not s["claims"]["real_periphery_used"], "#88 claims: no spec change, N_rows not ratified, ideal periphery")
-    check(close(s["c_rbl_source"]["value_ff"], c_rbl, 1e-9), "#88 run used the cited C_RBL")
+    _check_run_summary(88, s, c_rbl)
     V = s["variants"]
 
     def pt(v, c, t, a):
@@ -258,19 +279,14 @@ def issue88() -> None:
     check(close(pt("crbl_2f", "ss", -40, "refresh_bound")["worst_case_separation_v"], 0.288, 6e-4), "#88 2 fF ss/-40 aged 0.288 V")
     check(V["crbl_ext4row_layoutcard"]["n_points_pass"] == 30
           and close(V["crbl_ext4row_layoutcard"]["min_point_separation_v"], 0.108, 6e-4), "#88 layout card 30/30, min 0.108 V")
-    ss = json.loads((SS_RES / "sense_summary_20261011T015836Z.json").read_text())
-    td = [c["stage_tdec_at_1mv_ns_minus"] for c in ss["corners"]]
-    check(close(min(td), 0.11, 6e-3) and close(max(td), 0.23, 6e-3), "#88 sense-stage t_dec at 1 mV 0.11-0.23 ns")
-    check({c["temp_c"] for c in ss["corners"]} == {27, 125}, "#88 sense stage has no -40 C result")
+    _check_sense_stage(88, "sense_summary_20261011T015836Z.json")
     con = (HERE / "SENSE_INPUT_CONTRACT.md").read_text()
     head, _, add = con.partition("## 2026-10-11 addendum: extracted `C_RBL` row (issue #88, PROPOSED)")
     check(bool(add), "#88 contract has the dated addendum")
     check("| `C_RBL` | 10 fF | same | same | ASSUMPTION (not extracted)" in head and "4. Any new multi-corner" in head,
           "#88 original contract row and rules preserved")
-    for tok in ("0.859179 fF", "EXTRACTED-4-ROW", "not ratified", ARRAY_NETLIST_SHA, "0.075 V", "0.370 V", "0.288 V",
-                "0.108 V", "12.97 ns", "0.11-0.23 ns", "comparison.c_rbl.extracted_4row_worst_total_ff", "**ideal**"):
-        check(tok in add, f"#88 contract addendum quotes {tok}")
-    check("Issue #88 addendum" in (HERE / "EVIDENCE_INDEX.md").read_text(), "index has the #88 addendum")
+    _check_contract_quotes(88, add, ("0.859179 fF", "EXTRACTED-4-ROW", "not ratified", ARRAY_NETLIST_SHA, "0.075 V", "0.370 V", "0.288 V",
+                                     "0.108 V", "12.97 ns", "0.11-0.23 ns", "comparison.c_rbl.extracted_4row_worst_total_ff", "**ideal**"))
 
 
 EXT_RUN261 = EXT_DIR / "results" / "20261029T203633Z"
@@ -293,13 +309,7 @@ def issue261() -> None:
     check(close(c_rbl, 0.955559, 1e-6), "#261 extracted C_RBL is 0.955559 fF at the cited key")
     check(par["source"]["netlist_sha256"] == ARRAY_NETLIST_SHA_P244, "#261 extracted netlist sha256 pinned")
     s = json.loads((EXT_RUN261 / "summary.json").read_text())
-    check(not s["errors"], "#261 loaded-column summary has no errors")
-    check(s["reproduction"]["ok"] and s["reproduction"]["cases_compared"] == 1920,
-          "#261 10 fF harness reproduces committed Phase 2 (1920 cases)")
-    check(s["negative_control"]["behaves_as_expected"], "#261 negative control fails as required")
-    check(not s["claims"]["spec_changed"] and not s["claims"]["n_rows_ratified"]
-          and not s["claims"]["real_periphery_used"], "#261 claims: no spec change, N_rows not ratified, ideal periphery")
-    check(close(s["c_rbl_source"]["value_ff"], c_rbl, 1e-9), "#261 run used the cited C_RBL")
+    _check_run_summary(261, s, c_rbl)
     V = s["variants"]
 
     def pt(v, c, t, a):
@@ -320,19 +330,14 @@ def issue261() -> None:
           "#261 2 fF 28/30, min 0.075 V")
     check(V["crbl_ext4row_layoutcard"]["n_points_pass"] == 30
           and close(V["crbl_ext4row_layoutcard"]["min_point_separation_v"], 0.138, 6e-4), "#261 layout card 30/30, min 0.138 V")
-    ss = json.loads((SS_RES / "sense_summary_20261029T194412Z.json").read_text())
-    td = [c["stage_tdec_at_1mv_ns_minus"] for c in ss["corners"]]
-    check(close(min(td), 0.11, 6e-3) and close(max(td), 0.23, 6e-3), "#261 sense-stage t_dec at 1 mV 0.11-0.23 ns")
-    check({c["temp_c"] for c in ss["corners"]} == {27, 125}, "#261 sense stage has no -40 C result")
+    ss = _check_sense_stage(261, "sense_summary_20261029T194412Z.json")
     sf = next(c for c in ss["corners"] if (c["corner"], c["temp_c"]) == ("sf", 125))
     check(sf["best_swept_reference"]["verdict"] == "met", "#261 sense-stage sf/125 C best-reference droop verdict is met")
     con = (HERE / "SENSE_INPUT_CONTRACT.md").read_text()
     head, _, add = con.partition("## 2026-10-29 addendum: post-#244 re-run of the extracted `C_RBL` row (issue #261, PROPOSED)")
     check(bool(add) and "## 2026-10-11 addendum" in head, "#261 contract has the dated addendum after the #88 one")
-    for tok in ("0.955559 fF", "EXTRACTED-4-ROW", "not ratified", ARRAY_NETLIST_SHA_P244, "0.102 V", "0.439 V", "0.075 V",
-                "0.138 V", "9.145 ns", "0.11-0.23 ns", "comparison.c_rbl.extracted_4row_worst_total_ff", "**ideal**"):
-        check(tok in add, f"#261 contract addendum quotes {tok}")
-    check("Issue #261 addendum" in (HERE / "EVIDENCE_INDEX.md").read_text(), "index has the #261 addendum")
+    _check_contract_quotes(261, add, ("0.955559 fF", "EXTRACTED-4-ROW", "not ratified", ARRAY_NETLIST_SHA_P244, "0.102 V", "0.439 V", "0.075 V",
+                                      "0.138 V", "9.145 ns", "0.11-0.23 ns", "comparison.c_rbl.extracted_4row_worst_total_ff", "**ideal**"))
 
 
 def issue51_online() -> None:

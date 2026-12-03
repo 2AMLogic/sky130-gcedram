@@ -166,6 +166,19 @@ class Analyzer(unittest.TestCase):
                 rows = list(csv.DictReader(fh))
             self.assertEqual(len(rows), 10 * len(G.instances()))
 
+    def test_gzipped_report_reduces_like_the_plain_one(self):
+        import gzip
+        text = json.dumps(synthetic_report())
+        outs = {}
+        for name in ("klt_report_T1.json", "klt_report_T1.json.gz"):
+            with tempfile.TemporaryDirectory() as d:
+                rep = Path(d) / name
+                rep.write_bytes(gzip.compress(text.encode()) if name.endswith(".gz") else text.encode())
+                self.assertEqual(A.main([str(rep)]), 0, name)
+                outs[name] = [(Path(d) / f"{stem}_T1.{ext}").read_text()
+                              for stem, ext in (("aged_points", "csv"), ("aged_summary", "json"))]
+        self.assertEqual(outs["klt_report_T1.json.gz"], outs["klt_report_T1.json"])
+
 
 class Committed(unittest.TestCase):
     def test_committed_summaries_reproduce_from_reports(self):

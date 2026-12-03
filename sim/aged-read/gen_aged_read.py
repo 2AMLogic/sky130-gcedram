@@ -26,8 +26,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
-from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from _evidence_common import VDD_V, fmt_g6, load_json, parse_cards  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 import gen_sense_stage as S  # noqa: E402
 
 NETLIST_PATH = HERE / "aged_read.spice"
@@ -81,7 +81,7 @@ def t_stop_s() -> float:
 
 
 def array_c_sn_ff() -> float:
-    return float(json.loads(SUMMARY.read_text())["comparison"]["c_sn"]["array_min_total_ff"])
+    return float(load_json(SUMMARY)["comparison"]["c_sn"]["array_min_total_ff"])
 
 
 def instances() -> list[dict]:
@@ -105,14 +105,14 @@ def instances() -> list[dict]:
     return pts
 
 
-def build_netlist(variant_label: str = "") -> str:
+def build_netlist() -> str:
     (wr_m, wr_p), (rd_m, rd_p) = S.design_cell_cards()
     wr_p, rd_p = S.layout_card(wr_p), S.layout_card(rd_p)   # drawn diffusion (issue #89 reconciliation)
     c_rbl_f = S.extracted_c_rbl_ff() * 1e-15
     c_sn_f = array_c_sn_ff() * 1e-15
     latch = parse_cards(LATCH_SPICE)
     pts = instances()
-    e, a_ = TEDGE_S, None
+    e = TEDGE_S
     L: list[str] = []
     a = L.append
     a("* aged_read.spice -- physical write -> hold -> loaded-read of the 2T gain cell (issue #94, Epic #24 item 2).")
@@ -198,11 +198,11 @@ def build_request() -> dict:
         sn = f"sn_{n}_{r}"
         # lower-case only (klayout-tools#2914)
         meas += [
-            {"name": f"wr_{n}", "unit": "V", "spice": f".meas tran wr_{n} FIND v({sn}) AT={fmt_g6((t_wl_off_s() + 0.5e-9) * 1e9)}n"},
-            {"name": f"pre_{n}", "unit": "V", "spice": f".meas tran pre_{n} FIND v({sn}) AT={fmt_g6((tr - 0.2e-9) * 1e9)}n"},
-            {"name": f"post_{n}", "unit": "V", "spice": f".meas tran post_{n} FIND v({sn}) AT={fmt_g6(te * 1e9)}n"},
-            {"name": f"din_{n}", "unit": "V", "spice": f".meas tran din_{n} FIND v(d_{n}) AT={fmt_g6(te * 1e9)}n"},
-            {"name": f"dend_{n}", "unit": "V", "spice": f".meas tran dend_{n} FIND v(d_{n}) AT={stop}n"},
+            find_at(f"wr_{n}", sn, f"{fmt_g6((t_wl_off_s() + 0.5e-9) * 1e9)}n"),
+            find_at(f"pre_{n}", sn, f"{fmt_g6((tr - 0.2e-9) * 1e9)}n"),
+            find_at(f"post_{n}", sn, f"{fmt_g6(te * 1e9)}n"),
+            find_at(f"din_{n}", f"d_{n}", f"{fmt_g6(te * 1e9)}n"),
+            find_at(f"dend_{n}", f"d_{n}", f"{stop}n"),
             {"name": f"tdec_{n}", "unit": "s",
              "spice": f".meas tran tdec_{n} TRIG v(en{age}) VAL=0.9 RISE=1 TARG v(dabs_{n}) VAL=0.9 RISE=1"},
         ]

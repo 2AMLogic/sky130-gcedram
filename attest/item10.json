@@ -130,6 +130,14 @@
       ]
     },
     {
+      "name": "Operating-point-start sense re-run (issue #501) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-opstart/test_sense_opstart.py"
+      ]
+    },
+    {
       "name": "Write-disturb checks",
       "argv": [
         "python3",

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reduce a `klt sim` report of sim/aged-read/ into per-point and per-corner findings (issue #94).
 
-Stdlib only. Reads ``results/klt_report_<RUN_ID>.json``; writes NEW files next to it
+Stdlib only. Reads ``results/klt_report_<RUN_ID>.json[.gz]``; writes NEW files next to it
 (never overwrites): ``aged_points_<RUN_ID>.csv`` and ``aged_summary_<RUN_ID>.json``.
 
 Per point the CSV links write -> aging -> decision: ``written_v`` (selected SN just after its
@@ -21,8 +21,6 @@ the zero-hold control (5 ns) of every corner must resolve, else the chain itself
 from __future__ import annotations
 
 import argparse
-import csv
-import json
 import sys
 from pathlib import Path
 
@@ -30,7 +28,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import DELTA_V_V, PROPOSED_RANGE_SCOPE, PROPOSED_RANGE_STATUS  # noqa: E402
-from _evidence_common import decided, klt_provenance, measurements_of, tdec_in_window  # noqa: E402
+from _evidence_common import batch_fleet_jobs, check_clean_report, check_new_outputs, decided, klt_provenance  # noqa: E402
+from _evidence_common import load_json, measurements_of, report_run_id, tdec_in_window, write_dict_csv, write_summary_json  # noqa: E402
 import gen_aged_read as G  # noqa: E402
 
 T_WINDOW_S = 5e-9
@@ -98,16 +97,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path)
     a = ap.parse_args(argv)
-    rep = json.loads(a.report.read_text())
-    run_id = a.report.stem.split("klt_report_", 1)[1]
+    run_id = report_run_id(a.report)
     pts_csv = a.report.with_name(f"aged_points_{run_id}.csv")
     sum_json = a.report.with_name(f"aged_summary_{run_id}.json")
-    for p in (pts_csv, sum_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    if rep.get("status") != "pass" or rep.get("errored"):
-        print(f"report status {rep.get('status')!r}, {rep.get('errored')} errored corners: results not produced", file=sys.stderr)
+    if not check_new_outputs(pts_csv, sum_json):
+        return 2
+    rep = load_json(a.report)
+    if not check_clean_report(rep):
         return 1
     pts = G.instances()
     rows, corners = [], []
@@ -115,13 +111,10 @@ def main(argv: list[str] | None = None) -> int:
         r, s = summarize_corner(c, pts)
         rows += r
         corners.append(s)
-    with pts_csv.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    write_dict_csv(pts_csv, rows)
     summary = dict(
         run_id=run_id, status=PROPOSED_RANGE_STATUS, scope=PROPOSED_RANGE_SCOPE, **klt_provenance(rep),
-        batch_fleet_jobs=sorted({f.get("job_id") for f in rep.get("environment", {}).get("remote", {}).get("fleet", []) if f.get("job_id")}),
+        batch_fleet_jobs=batch_fleet_jobs(rep),
         sources=dict(deck=G.NETLIST_PATH.name, latch="design/sense_latch.spice (corrected, issue #293 provenance)",
                      cell="design/gain_cell_2t.spice with layout-drawn AD/AS/PD/PS"),
         assumptions=dict(
@@ -138,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
         zero_hold_control_ok_all_corners=all(c["zero_hold_all_resolve"] for c in corners),
         all_corners_all_within_bound_resolve=all(c["all_within_bound_resolve"] for c in corners),
     )
-    sum_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(sum_json, summary)
     print(f"wrote {pts_csv.name} and {sum_json.name}")
     return 0
 

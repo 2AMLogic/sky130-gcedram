@@ -9,8 +9,9 @@ rewrites existing rows.
 
 Usage:
     python3 -I sim/bitcell-transient/reduce_bitcell_transient.py --reports-dir DIR [--dry-run]
-where DIR holds ``request_<...>.json`` -> ``<name>/report.json`` (klt's ``.klt/sim`` layout) or
-``klt_report_<request-stem>*.json`` files, i.e. the committed ``results/klt_report_*`` copies.
+DIR may contain ``<request-stem>/report.json`` (klt's ``.klt/sim`` layout),
+``klt_report_<request-stem>.json``, or a unique timestamped copy as in ``results/klt_report_*``.
+Each layout accepts a gzip-compressed report with the additional ``.gz`` suffix.
 
 ``t_ret_tran_s`` comes from the fixed level ladder (a `.meas` card cannot read another `.meas`
 result, so the data-dependent threshold ``v_sn_hold_start_v - delta_V`` cannot be a WHEN target):
@@ -27,7 +28,6 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import json
 import sys
 from pathlib import Path
 
@@ -39,6 +39,7 @@ sys.path.insert(0, str(SIM / "retention"))
 from _evidence_common import (  # noqa: E402
     PDK_OPEN_PDKS_COMMIT,
     append_result,
+    load_json,
     measurements_of,
     repo_git_sha,
     worker_pdk_stamp_problems,
@@ -75,6 +76,25 @@ def ladder_crossing(thr: float, ladder: dict[float, float | None]) -> float | No
     return lagrange([p[0] for p in sel], [p[1] for p in sel], thr)
 
 
+def resolve_ladder_t_ret(m: dict, delta_v: float = R.DEFAULT_DELTA_V) -> dict:
+    """The level-ladder retention reduction, the single copy shared with
+    sim/pex_bitcell_array (pex_bench.reduce_t_ret): the threshold is THIS
+    run's own `v_sn_hold_start_v` minus delta_v and `t_ret_tran_s` is
+    ladder_crossing() over the rungs named in `m` -- None when the threshold
+    sits at or below the driver's THRESHOLD_FLOOR_V (a write-margin failure,
+    never a crossing: `threshold_reachable` False) or when its rungs were not
+    crossed inside the window (reachable, but unresolved)."""
+    thr = m["v_sn_hold_start_v"] - delta_v
+    ladder = {mv / 1000: m.get(G.ladder_name(mv)) for mv in G.LADDER_MV}
+    reachable = thr > R.THRESHOLD_FLOOR_V
+    return {
+        "threshold_v": thr,
+        "threshold_reachable": reachable,
+        "ladder": ladder,
+        "t_ret_tran_s": ladder_crossing(thr, ladder) if reachable else None,
+    }
+
+
 def stamp_of(report: dict) -> tuple[str, str]:
     w = (report.get("environment", {}).get("remote") or {}).get("worker_environment") or {}
     status = (w.get("pdk_stamp_comparison") or {}).get("status", "unknown")
@@ -83,17 +103,19 @@ def stamp_of(report: dict) -> tuple[str, str]:
 
 
 def load_report(path: Path) -> dict:
-    rep = json.loads(Path(path).read_text())
+    rep = load_json(path)
     if rep.get("status") != "pass" or rep.get("errored") or rep.get("failed"):
         raise ReduceError(f"{path}: status={rep.get('status')!r} errored={rep.get('errored')} failed={rep.get('failed')}")
     return rep
 
 
 def find_report(root: Path, stem: str) -> Path:
-    for cand in (root / stem / "report.json", root / f"klt_report_{stem}.json"):
-        if cand.is_file():
-            return cand
-    hits = sorted(root.glob(f"klt_report_{stem.removeprefix('request_')}_*.json"))
+    for report in (root / stem / "report.json", root / f"klt_report_{stem}.json"):
+        for candidate in (report, report.with_suffix(".json.gz")):
+            if candidate.is_file():
+                return candidate
+    pattern = f"klt_report_{stem.removeprefix('request_')}_*.json"
+    hits = [*root.glob(pattern), *root.glob(pattern + ".gz")]
     if len(hits) == 1:
         return hits[0]
     raise ReduceError(f"no unique report for {stem} under {root}")
@@ -147,11 +169,8 @@ def build_rows(root: Path, delta_v: float = R.DEFAULT_DELTA_V) -> tuple[list[dic
             window0 = tstop0 - p["THOLD_START"]
             i_read1, i_read0 = abs(r1["i_read_raw_a"]), abs(r0["i_read_raw_a"])
             ratio = i_read1 / i_read0 if i_read0 > 0 else None
-            vhs = m1["v_sn_hold_start_v"]
-            thr = vhs - delta_v
-            ladder = {mv / 1000: m1.get(G.ladder_name(mv)) for mv in G.LADDER_MV}
-            reachable = thr > R.THRESHOLD_FLOOR_V
-            t_ret = ladder_crossing(thr, ladder) if reachable else None
+            res = resolve_ladder_t_ret(m1, delta_v)
+            thr, reachable, t_ret = res["threshold_v"], res["threshold_reachable"], res["t_ret_tran_s"]
             for d, m, w, tstop, nm in ((1, m1, window1, tstop1, n1), (0, m0, window0, tstop0, n0)):
                 rr = r1 if d == 1 else r0
                 ir = i_read1 if d == 1 else i_read0
@@ -176,27 +195,14 @@ def build_rows(root: Path, delta_v: float = R.DEFAULT_DELTA_V) -> tuple[list[dic
                 else:
                     notes.append("stored '0': hold window is the per-temperature maximum over corners (one request per temp); "
                                  "t_ret_* undefined for a cell written low")
-                rows.append({
-                    "timestamp_utc": ts, "repo_git_sha": sha, "pdk_open_pdks_commit": commit, "ngspice_version": ver,
-                    "corner": c, "temp_c": t, "stored_value": d,
-                    "c_sn_ff": f"{c_sn_ff:.6f}", "c_sn_source": "extracted", "vdd_v": p["VDD"], "vrbl_bias_v": p["VDD"] / 2.0,
-                    "t_edge_ns": round(p["TEDGE"] * 1e9, 6),
-                    "t_wl_pulse_ns": round((p["TWL_OFF"] - p["TWL_ON"]) * 1e9, 6),
-                    "t_rwl_pulse_ns": round((p["TRWL_OFF"] - p["TRWL_ON"]) * 1e9, 6),
-                    "tmax_s": f"{G.tmax_for(w):.6e}", "tstop_s": f"{tstop:.6e}",
-                    "v_sn_end_wl_pulse_v": f"{m['v_sn_end_wl_pulse_v']:.6f}",
-                    "v_sn_after_write_settled_v": f"{m['v_sn_after_write_settled_v']:.6f}",
-                    "v_sn_read_gate_v": f"{m['v_sn_read_gate_v']:.6f}",
-                    "i_read_a": f"{ir:.6e}", "i_rbl_deselect_a": f"{idesel:.6e}",
-                    "i_read_ratio_1_over_0": R.fmt(ratio),
-                    "v_sn_read_disturb_v": f"{vhs_d - m['v_sn_after_write_settled_v']:.6f}",
-                    "v_sn_hold_start_v": f"{vhs_d:.6f}", "v_sn_hold_end_v": f"{m['v_sn_hold_end_v']:.6f}",
-                    "hold_window_s": f"{w:.6e}", "dvdt_hold_start_v_per_s": f"{dvdt:.6e}",
-                    "delta_v_sense_margin_v_ASSUMPTION": delta_v,
-                    "t_ret_tran_s": f"{t_ret:.6e}" if (d == 1 and t_ret is not None) else "",
-                    "t_ret_linear_extrap_s": (f"{delta_v / abs(dvdt):.6e}" if d == 1 and abs(dvdt) > 1e-3 else ""),
-                    "notes": "; ".join(notes),
-                })
+                rows.append(R.build_csv_row(
+                    {"timestamp_utc": ts, "repo_git_sha": sha, "pdk_open_pdks_commit": commit, "ngspice_version": ver,
+                     "corner": c, "temp_c": t, "stored_value": d, "c_sn_ff": c_sn_ff, "c_sn_source": "extracted",
+                     "vdd_v": p["VDD"], "vrbl_bias_v": p["VDD"] / 2.0},
+                    p, {**m, "dvdt_hold_start_v_per_s": dvdt, "i_read_a": ir, "i_rbl_deselect_a": idesel,
+                        "t_ret_tran_s": t_ret if d == 1 else None},
+                    tmax=G.tmax_for(w), tstop=tstop, hold_window=w, delta_v=delta_v, ratio=ratio,
+                    notes="; ".join(notes)))
     return rows, warn
 
 

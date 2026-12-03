@@ -6,7 +6,7 @@ Stdlib only. Writes, next to this file:
 * ``refresh_energy.spice`` -- flat circuit body (no ``.control``/``.end``) for ``klt sim``.
   Every instance is the committed *extracted* 4x4 array
   (``layout/gain_cell_2t_array.extract.parasitics.spice``) re-emitted node-for-node with
-  an instance suffix (parser shared with ``sim/write-disturb/gen_write_disturb.py``),
+  an instance suffix (parser and instance emitter shared with ``sim/write-disturb/gen_write_disturb.py``),
   generic ``nfet`` -> ``sky130_fd_pr__nfet_01v8``. Every array port is driven by its OWN
   ideal independent source per instance (no shared drivers), so the currents of one
   instance can never contaminate another's.
@@ -47,7 +47,7 @@ import gen_refresh_op as G  # noqa: E402  (#110 operation reference)
 import gen_write_disturb as WD  # noqa: E402  (extracted-array parser)
 sys.path.insert(0, str(REPO / "sim"))
 from _evidence_common import VDD_V, fmt_g6  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "refresh_energy.spice"
 REQUEST_PATH = HERE / "request.json"
@@ -205,14 +205,6 @@ def node_name(node: str, inst: str) -> str:
     return f"{node.lower()}_{inst}"
 
 
-def mos_card(m, inst: str) -> str:
-    name, d, g, s, b, par = m
-    nm = "xm" + name[2:].lower() + "_" + inst
-    return (f"{nm} {node_name(d, inst)} {node_name(g, inst)} {node_name(s, inst)} {node_name(b, inst)} "
-            f"sky130_fd_pr__nfet_01v8 L={fmt_g6(par['L'])} W={fmt_g6(par['W'])} nf=1 ad={fmt_g6(par['AD'])} "
-            f"as={fmt_g6(par['AS'])} pd={fmt_g6(par['PD'])} ps={fmt_g6(par['PS'])} mult=1 m=1")
-
-
 def pwl(points: list[tuple[float, float]]) -> str:
     return "pwl(" + " ".join(f"{t:.6e} {fmt_g6(v)}" for t, v in points) + ")"
 
@@ -294,17 +286,11 @@ def build_netlist() -> str:
     a(f".model swpre sw(vt=0.9 vh=0.1 ron={R_PRE_SW} roff=1e12)")
     a("")
     ics: list[str] = []
+    nets = WD.array_nets(arr)
     for inst in instances():
         n = inst["name"]
         a(f"* ---- instance {n}: mode {inst['mode']}, pattern {inst['pattern']} ----")
-        for m in arr["mos"]:
-            a(mos_card(m, n))
-        for nm, n1, n2, ohm in arr["res"]:
-            if nm == "Rvsubs_dctie":
-                continue         # replaced by the vsub source below
-            a(f"{nm.lower()}_{n} {node_name(n1, n)} {node_name(n2, n)} {fmt_g6(ohm)}")
-        for nm, n1, n2, f in arr["cap"]:
-            a(f"{nm.lower()}_{n} {node_name(n1, n)} {node_name(n2, n)} {fmt_g6(f)}")
+        WD.emit_array_instance(a, arr, n, node_fn=node_name)
         # boundary sources (negative terminal = ground for every one of them)
         for stem, _role, _i in source_roles():
             a(f"{src_name(stem, n)} {src_pos_node(stem, n)} 0 {drive(inst, stem)}")
@@ -319,9 +305,7 @@ def build_netlist() -> str:
                 a(f"bpg_{s} pg_{s} 0 v=max({p},0)")
                 a(f"bpr_{s} pr_{s} 0 v=max(-{p},0)")
         # initial conditions: stored levels on SN hubs/terminals, driven nets at their t=0 value
-        nets = {x for (_nm, d, g, s, b, _p) in arr["mos"] for x in (d, g, s)} | {
-            x for (_nm, n1, n2, _o) in arr["res"] for x in (n1, n2)}
-        for net in sorted(nets):
+        for net in nets:
             kind = net.split("_")[0]
             if kind == "sn":
                 r, c = int(net.split("_")[1]), int(net.split("_")[2])
@@ -339,8 +323,7 @@ def build_netlist() -> str:
             ics.append(f"v({node_name(net, n)})={fmt_g6(val)}")
         a("")
     a("* initial conditions (tran uic)")
-    for k in range(0, len(ics), 6):
-        a(".ic " + " ".join(ics[k:k + 6]))
+    L += G.S.ic_lines(ics)
     a("")
     return "\n".join(L)
 
@@ -364,23 +347,20 @@ def build_measurements() -> list[dict]:
                 ]
             for r in range(N_ROWS):
                 for c in range(N_COLS):
-                    sn = f"v(sn_{r}_{c}_{n})"
+                    sn = f"sn_{r}_{c}_{n}"
                     meas += [
-                        {"name": f"sna_{n}_{r}{c}", "unit": "V", "spice": f".meas tran sna_{n}_{r}{c} FIND {sn} AT={_ns(T_START_S)}"},
-                        {"name": f"snb_{n}_{r}{c}", "unit": "V", "spice": f".meas tran snb_{n}_{r}{c} FIND {sn} AT={_ns(T_END_S)}"},
+                        find_at(f"sna_{n}_{r}{c}", sn, _ns(T_START_S)),
+                        find_at(f"snb_{n}_{r}{c}", sn, _ns(T_END_S)),
                     ]
             if inst["mode"] in ("active", "nop"):
                 for c in range(N_COLS):
                     meas += [
-                        {"name": f"rbs_{n}_{c}", "unit": "V",
-                         "spice": f".meas tran rbs_{n}_{c} FIND v(rbl_{c}_{n}) AT={_ns(T['t_en'])}"},
-                        {"name": f"snr_{n}_{c}", "unit": "V",
-                         "spice": f".meas tran snr_{n}_{c} FIND v(sn_{SEL_ROW}_{c}_{n}) AT={_ns(T['t_on'] - 0.1e-9)}"},
+                        find_at(f"rbs_{n}_{c}", f"rbl_{c}_{n}", _ns(T['t_en'])),
+                        find_at(f"snr_{n}_{c}", f"sn_{SEL_ROW}_{c}_{n}", _ns(T['t_on'] - 0.1e-9)),
                     ]
         else:  # reference write
             for c in range(N_COLS):
-                meas.append({"name": f"snref_{c}", "unit": "V",
-                             "spice": f".meas tran snref_{c} FIND v(sn_{SEL_ROW}_{c}_{n}) AT={_ns(T_REF['t_end'])}"})
+                meas.append(find_at(f"snref_{c}", f"sn_{SEL_ROW}_{c}_{n}", _ns(T_REF['t_end'])))
     return meas
 
 
