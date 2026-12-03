@@ -109,18 +109,13 @@ def read_time(P: dict, age: str) -> float:
 
 
 def instants(P: dict, knobs: dict, age: str) -> dict:
-    """Every measurement instant, derived exactly as run_loaded_column.measure()
-    derives it (one place, so the deck and the reducer cannot disagree)."""
+    """Every measurement instant: the shared run_loaded_column.sample_times()
+    at this generator's own read start and sense delay, plus the read start
+    and the stop time (one place, so the deck and the reducer cannot disagree)."""
     t_read = read_time(P, age)
     return {
         "t_read": t_read,
-        "t_wl_off": [P["TW0"] + r * P["TWSTEP"] + P["TWPULSE"] for r in range(N_ROWS)],
-        "t_after_write": P["THOLD0"] - 0.5e-9,
-        "t_preread": t_read - P["TPRE_GAP"] - 0.5e-9,
-        "t_rbl_preread": t_read - 0.2e-9,
-        "t_sense": t_read + knobs["t_sense_s"],
-        "t_rbl_end": t_read + P["TREAD_PULSE"] - 5 * P["TEDGE"],
-        "t_end": t_read + P["TREAD_PULSE"] + P["TTAIL"] - 0.5e-9,
+        **R.sample_times(P, t_read, knobs["t_sense_s"]),
         "tstop": t_read + P["TREAD_PULSE"] + P["TTAIL"],
     }
 

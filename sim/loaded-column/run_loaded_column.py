@@ -261,29 +261,45 @@ def render_deck(tmpl, lib, corner, temp, cases, c_sn_f, outdir, tmax, P, *,
     return tmpl
 
 
+def sample_times(P: dict[str, float], t_read: float, t_sense_s: float) -> dict:
+    """The seven sampling instants of one loaded-column case, defined once for
+    the waveform reader (measure) and both `klt sim` request generators.
+    `t_read` is the caller's resolved read start and `t_sense_s` its sense
+    delay after the read begins; age selection and the sense-delay default
+    stay with each caller."""
+    return {
+        "t_wl_off": [P["TW0"] + r * P["TWSTEP"] + P["TWPULSE"] for r in range(N_ROWS)],
+        "t_after_write": P["THOLD0"] - 0.5e-9,
+        "t_preread": t_read - P["TPRE_GAP"] - 0.5e-9,
+        "t_rbl_preread": t_read - 0.2e-9,
+        "t_sense": t_read + t_sense_s,
+        "t_rbl_end": t_read + P["TREAD_PULSE"] - 5 * P["TEDGE"],
+        "t_end": t_read + P["TREAD_PULSE"] + P["TTAIL"] - 0.5e-9,
+    }
+
+
 def measure(cols, P, t_read, sel, t_sense_s=None):
-    """One case's fields from its wrdata columns. The sense readings are taken
-    `t_sense_s` after the read begins: the module's T_SENSE_S when omitted."""
+    """One case's fields from its wrdata columns, each read at an instant of
+    sample_times(). The sense readings are taken `t_sense_s` after the read
+    begins: the module's T_SENSE_S when omitted."""
     t, sn, rbl = cols[0], cols[1:5], cols[5]
     irw = [[-x for x in c] for c in cols[6:10]]  # into rbl from rwl_r
+    T = sample_times(P, t_read, T_SENSE_S if t_sense_s is None else t_sense_s)
     m = {}
     for r in range(N_ROWS):
-        t_off = P["TW0"] + r * P["TWSTEP"] + P["TWPULSE"]
-        m[f"v_sn_r{r}_wl_off_v"] = interp_at(t, sn[r], t_off)
-        m[f"v_sn_r{r}_after_write_v"] = interp_at(t, sn[r], P["THOLD0"] - 0.5e-9)
-    t_pre = t_read - P["TPRE_GAP"] - 0.5e-9
+        m[f"v_sn_r{r}_wl_off_v"] = interp_at(t, sn[r], T["t_wl_off"][r])
+        m[f"v_sn_r{r}_after_write_v"] = interp_at(t, sn[r], T["t_after_write"])
     for r in range(N_ROWS):
-        m[f"v_sn_r{r}_preread_v"] = interp_at(t, sn[r], t_pre)
-        m[f"i_into_rbl_r{r}_preread_a"] = interp_at(t, irw[r], t_pre)
-    m["v_rbl_preread_float_v"] = interp_at(t, rbl, t_read - 0.2e-9)
+        m[f"v_sn_r{r}_preread_v"] = interp_at(t, sn[r], T["t_preread"])
+        m[f"i_into_rbl_r{r}_preread_a"] = interp_at(t, irw[r], T["t_preread"])
+    m["v_rbl_preread_float_v"] = interp_at(t, rbl, T["t_rbl_preread"])
     uns = [r for r in range(N_ROWS) if r != sel]
     m["i_desel_sum_preread_a"] = sum(m[f"i_into_rbl_r{r}_preread_a"] for r in uns)
-    t_s = t_read + (T_SENSE_S if t_sense_s is None else t_sense_s)
     for r in range(N_ROWS):
-        m[f"i_into_rbl_r{r}_sense_a"] = interp_at(t, irw[r], t_s)
+        m[f"i_into_rbl_r{r}_sense_a"] = interp_at(t, irw[r], T["t_sense"])
     m["i_desel_sum_sense_a"] = sum(m[f"i_into_rbl_r{r}_sense_a"] for r in uns)
-    m["v_rbl_sense_v"] = interp_at(t, rbl, t_s)
-    m["v_rbl_end_v"] = interp_at(t, rbl, t_read + P["TREAD_PULSE"] - 5 * P["TEDGE"])
+    m["v_rbl_sense_v"] = interp_at(t, rbl, T["t_sense"])
+    m["v_rbl_end_v"] = interp_at(t, rbl, T["t_rbl_end"])
     m["dv_rbl_sense_v"] = m["v_rbl_sense_v"] - m["v_rbl_preread_float_v"]
     lat = first_below(t, rbl, t_read, m["v_rbl_preread_float_v"] - DV_LATENCY_V)
     m["latency_s"] = lat
@@ -293,9 +309,8 @@ def measure(cols, P, t_read, sel, t_sense_s=None):
         else f"rbl_0 never fell {DV_LATENCY_V} V below its pre-read level within the "
         f"{P['TREAD_PULSE'] * 1e9:.0f} ns read window plus tail"
     )
-    t_end = t_read + P["TREAD_PULSE"] + P["TTAIL"] - 0.5e-9
-    m["dv_sn_sel_read_disturb_v"] = interp_at(t, sn[sel], t_end) - m[f"v_sn_r{sel}_preread_v"]
-    d = [interp_at(t, sn[r], t_end) - m[f"v_sn_r{r}_preread_v"] for r in uns]
+    m["dv_sn_sel_read_disturb_v"] = interp_at(t, sn[sel], T["t_end"]) - m[f"v_sn_r{sel}_preread_v"]
+    d = [interp_at(t, sn[r], T["t_end"]) - m[f"v_sn_r{r}_preread_v"] for r in uns]
     m["dv_sn_unsel_worst_signed_v"] = max(d, key=abs)
     return m
 
