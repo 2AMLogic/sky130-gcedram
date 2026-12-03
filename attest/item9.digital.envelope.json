@@ -136,7 +136,7 @@
         "role": "testbench",
         "path": "digital/refresh-scheduler/tb_refresh_sched.v",
         "passed": true,
-        "content_hash": "sha256:7f3a4ff90fb7dfd5db115aefd3f21595b8c89328e8471c2d96ff9b70269e4ba4"
+        "content_hash": "sha256:c7ae2e17b4767313aea4296ec86353e0442507391b240456d06e9ff46c0716c8"
       },
       {
         "check": "present",
