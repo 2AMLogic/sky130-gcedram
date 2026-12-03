@@ -12,9 +12,11 @@ Key order is the committed request-file order (dict insertion order is what
 
 from __future__ import annotations
 
+from _evidence_common import DEFAULT_NGSPICE_LIB_REL, DEFAULT_PDK_VARIANT
+
 ENGINE = "ngspice"
 BACKEND = "batch"
-MODELS = {"pdk": "sky130A", "lib": "libs.tech/combined/sky130.lib.spice"}
+MODELS = {"pdk": DEFAULT_PDK_VARIANT, "lib": DEFAULT_NGSPICE_LIB_REL}
 MC_QUANTILES = [2.5, 50, 97.5]
 
 
