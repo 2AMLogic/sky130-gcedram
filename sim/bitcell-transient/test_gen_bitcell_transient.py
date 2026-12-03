@@ -192,6 +192,53 @@ class DeltaVSingleSource(unittest.TestCase):
         self.assertEqual(G.hold_window_s.__defaults__[0], EC.DELTA_V_V)
 
 
+class HoldSlopeWindowSingleSource(unittest.TestCase):
+    """Issue #542: the hold-slope interval (the first 2 % of the hold window
+    the README defines t_ret_linear_extrap_s on) is one definition,
+    R.HOLD_SLOPE_WINDOW_FRACTION, behind the driver's measure(), the
+    generator's slope-end `.meas` card and the reducer's divisor. Patched to
+    another fraction, all three must follow."""
+
+    WINDOW = 1e-3
+    K = 1e6
+
+    def test_default_is_the_documented_two_percent(self):
+        self.assertEqual(R.HOLD_SLOPE_WINDOW_FRACTION, 0.02)
+        self.assertEqual(R.HOLD_SLOPE_WINDOW_FRACTION.hex(), (0.02).hex())
+
+    def test_generator_slope_end_instant_follows_the_runner_fraction(self):
+        th = G.params()["THOLD_START"]
+        window = G.hold_tstop(self.WINDOW) - th
+        with mock.patch.object(R, "HOLD_SLOPE_WINDOW_FRACTION", 0.05):
+            hold = {m["name"]: m["spice"] for m in G.hold_measurements(1, self.WINDOW)}
+        self.assertTrue(hold["v_sn_slope_end_v"].endswith(f"AT={G.g(th + 0.05 * window)}"))
+
+    def test_driver_secant_slope_follows_the_runner_fraction(self):
+        """On V(sn) = V0 - K (t - THOLD_START)^2 the secant slope over the
+        first f of the window is -K f W, so it tells the fraction apart (a
+        linear ramp's slope would not)."""
+        p = G.params()
+        th = p["THOLD_START"]
+        t = [0.0, th] + [th + (k / 1000) * self.WINDOW for k in range(1, 1001)]
+        vsn = [1.2 if ti <= th else 1.2 - self.K * (ti - th) ** 2 for ti in t]
+        with mock.patch.object(R, "HOLD_SLOPE_WINDOW_FRACTION", 0.05):
+            m = R.measure(t, vsn, p, self.WINDOW, 0.9)
+        self.assertAlmostEqual(m["dvdt_hold_start_v_per_s"], -self.K * 0.05 * self.WINDOW, delta=1e-9)
+
+    def test_reducer_divisor_follows_the_runner_fraction(self):
+        """Every row's dvdt is (v_sn_slope_end_v - v_sn_hold_start_v) over
+        fraction x hold window, with the fraction taken from the runner."""
+        with (mock.patch.object(R, "HOLD_SLOPE_WINDOW_FRACTION", 0.05),
+              mock.patch.object(R, "build_csv_row", wraps=R.build_csv_row) as spy):
+            rows, _ = RED.build_rows(HERE / "results")
+        self.assertEqual(len(rows), 30)
+        self.assertEqual(spy.call_count, 30)
+        for call in spy.call_args_list:
+            m, w = call.args[2], call.kwargs["hold_window"]
+            self.assertEqual(m["dvdt_hold_start_v_per_s"],
+                             (m["v_sn_slope_end_v"] - m["v_sn_hold_start_v"]) / (0.05 * w))
+
+
 class Reducer(unittest.TestCase):
     def test_ladder_crossing_cubic_exact_on_cubic(self):
         f = lambda v: 3e-3 - 2e-3 * v + 1e-3 * v * v - 5e-4 * v ** 3
