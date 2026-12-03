@@ -176,7 +176,7 @@ def build_rows(root: Path, delta_v: float = R.DEFAULT_DELTA_V) -> tuple[list[dic
                 ir = i_read1 if d == 1 else i_read0
                 idesel = abs(rr["i_rbl_deselect_raw_a"])
                 vhs_d = m["v_sn_hold_start_v"]
-                dvdt = (m["v_sn_slope_end_v"] - vhs_d) / (0.02 * w)
+                dvdt = (m["v_sn_slope_end_v"] - vhs_d) / (R.HOLD_SLOPE_WINDOW_FRACTION * w)
                 notes = [f"extracted C_SN {c_sn_ff:.6f} fF (layout/gain_cell_2t.extract.parasitics.json)",
                          f"klt sim batch jobs: hold {nm} ; read {G.read_name(d)[:-5]}",
                          f"run under the fleet's stamped PDK ({text}); pdk_stamp_comparison={status}"

@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 59/59 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 60/60 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 59,
-    "passed_count": 59,
+    "check_count": 60,
+    "passed_count": 60,
     "checks": [
       {
         "check": "present",
@@ -136,6 +136,19 @@
           "python3",
           "-I",
           "sim/loaded-column/cold-corner/check_evidence_index.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Cold-read variant campaign tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/loaded-column/cold-read/test_cold_read.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -732,7 +745,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:59680c3171a4698474593b824e53a78f7125650567db02e921456added15219e"
+      "content_hash": "sha256:f1abaa8db1d691f22387d28a31c7dd71116df06a8375e510471225f51d937ff7"
     }
   }
 }

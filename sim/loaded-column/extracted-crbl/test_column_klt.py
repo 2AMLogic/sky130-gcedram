@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -146,6 +147,35 @@ class Generator(unittest.TestCase):
                 self.assertAlmostEqual(m["aw"][2], P["THOLD0"] - 0.5e-9, delta=1e-15)
                 self.assertAlmostEqual(m["wo"][2], P["TW0"] + sel * P["TWSTEP"] + P["TWPULSE"], delta=1e-15)
             self.assertLess(G.t_late(P, age), G.t_stop(P, age))
+
+    def test_measurement_instants_come_from_the_shared_sample_times(self):
+        P = G.timing()
+        for age in G.AGES:
+            T = R.sample_times(P, R.read_time(P, age), R.T_SENSE_S)
+            for sel in range(4):
+                m = G.meas_points(P, age, sel)
+                self.assertEqual(m["wo"][2], T["t_wl_off"][sel])
+                self.assertEqual(m["aw"][2], T["t_after_write"])
+                self.assertEqual(m["ss"][2], T["t_sense"])
+                self.assertEqual(m["rf"][2], T["t_rbl_preread"])
+                self.assertEqual(m["rs"][2], T["t_sense"])
+                self.assertEqual(m["re"][2], T["t_rbl_end"])
+                for r in range(4):
+                    self.assertEqual(m[f"pr{r}"][2], T["t_preread"])
+                    self.assertEqual(m[f"en{r}"][2], T["t_end"])
+        real = R.sample_times
+
+        def shifted(P_, t_read, t_sense_s):
+            T = real(P_, t_read, t_sense_s)
+            T["t_rbl_end"] += 1e-9
+            return T
+
+        with mock.patch.object(R, "sample_times", shifted):
+            req = G.build_request("crbl_ext4row", "fresh", "grid")
+        t_end = real(P, R.read_time(P, "fresh"), R.T_SENSE_S)["t_rbl_end"] + 1e-9
+        cards = {m["spice"] for m in req["measurements"] if m["name"].startswith("re_")}
+        self.assertEqual(len(cards), 64)
+        self.assertTrue(all(c.endswith(f"AT={t_end:.9e}") for c in cards), cards)
 
     def test_requests_are_batch_lowercase_and_scoped(self):
         for vid, age, scope in G.REQUESTS:

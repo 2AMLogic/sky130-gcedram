@@ -123,6 +123,28 @@ class Generator(unittest.TestCase):
         self.assertAlmostEqual(G.read_time(P, "refresh_bound"),
                                P["TW0"] + P["TWPULSE"] + R.T_REFRESH_S, places=15)
 
+    def test_instants_come_from_the_shared_sample_times(self):
+        knobs = dict(G.BASELINE_KNOBS)
+        P = G.params(knobs)
+        for age in G.AGES:
+            T = G.instants(P, knobs, age)
+            self.assertEqual(T["t_read"], G.read_time(P, age))
+            shared = R.sample_times(P, T["t_read"], knobs["t_sense_s"])
+            self.assertEqual({k: T[k] for k in shared}, shared)
+        real = R.sample_times
+
+        def shifted(P_, t_read, t_sense_s):
+            T = real(P_, t_read, t_sense_s)
+            T["t_sense"] += 1e-9
+            return T
+
+        with mock.patch.object(R, "sample_times", shifted):
+            meas = G.measurements(knobs, "fresh", 0)
+        t_sense = real(P, G.read_time(P, "fresh"), knobs["t_sense_s"])["t_sense"] + 1e-9
+        g = G.tag(0)
+        card = next(m["spice"] for m in meas if m["name"] == f"{g}__v_rbl_sense_v")
+        self.assertEqual(card, f".meas tran {g}__v_rbl_sense_v FIND v(rbl_{g}) AT={t_sense:.9e}")
+
     def test_every_pvt_point_is_covered_once_per_age_and_row(self):
         jobs = G.phase2_jobs()
         self.assertEqual(len(jobs), len(R.AGE_LABELS) * R.N_ROWS)

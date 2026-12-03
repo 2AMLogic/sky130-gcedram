@@ -9,6 +9,8 @@ reduction on synthetic corner data. Stdlib only.
 """
 from __future__ import annotations
 
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -236,6 +238,162 @@ def test_check_pdk_root_fails_closed() -> None:
                       str(result))
 
 
+# Distinctive exit the recording klt stand-in returns on --version. The
+# runner's `set -e` turns it into the script's own status, so a scratch run
+# stops at the version invocation, before extraction or simulation.
+KLT_STUB_EXIT = 86
+# Every klt on the path -- the GCEDRAM_KLT_BIN override, a cached
+# study-local venv binary, and the one the uv stand-in "installs" -- is
+# this stand-in, logging "its path, argv, GCEDRAM_KLT_BIN=value".
+KLT_STUB_BODY = (
+    """printf '%s %s GCEDRAM_KLT_BIN=%s\\n' "$0" "$*" "${GCEDRAM_KLT_BIN-UNSET}" >>"$KLT_LOG"
+[ "${1:-}" = --version ] && exit """
+    + str(KLT_STUB_EXIT)
+    + "\nexit 0\n"
+)
+PINNED_INSTALL = "pip install --quiet --python {venv}/bin/python klayout-tools==0.9.1"
+
+
+def _run_pex_scratch(tools: dict[str, str], klt_env: str | None,
+                     cached: bool, with_uv: bool) -> dict[str, object]:
+    """Run a copy of run_pex.sh in a scratch git checkout (issue #546).
+
+    PATH holds only git, date and mkdir plus, when ``with_uv``, a recording
+    uv stand-in -- so uv is genuinely absent otherwise. ``klt_env`` is the
+    GCEDRAM_KLT_BIN the runner sees: "override" names a stand-in outside
+    the study, "" is an empty override, None leaves it unset. ``cached``
+    seeds work/klt-0.9.1/bin/klt. Returns the exit status, stderr, each
+    stand-in's logged calls, and the paths it used.
+    """
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        scratch = root / "repo"
+        study = scratch / "sim" / "pex_bitcell_array"
+        study.mkdir(parents=True)
+        shutil.copy2(STUDY_DIR / "run_pex.sh", study / "run_pex.sh")
+        # run_pex.sh names the venv relative to the toplevel, so that is how
+        # the stand-ins see it too.
+        venv_rel = "sim/pex_bitcell_array/work/klt-0.9.1"
+        venv = scratch / venv_rel
+        venv_klt = venv / "bin" / "klt"
+        override = root / "override-klt"
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        for name in ("git", "date", "mkdir"):
+            (bin_dir / name).symlink_to(tools[name])
+
+        def write_executable(path: Path, body: str) -> None:
+            path.write_text(f"#!{tools['bash']}\n{body}")
+            path.chmod(0o755)
+
+        write_executable(root / "klt-stub", KLT_STUB_BODY)
+        write_executable(override, KLT_STUB_BODY)
+        if cached:
+            venv_klt.parent.mkdir(parents=True)
+            write_executable(venv_klt, KLT_STUB_BODY)
+        if with_uv:
+            write_executable(
+                bin_dir / "uv",
+                'printf \'%s\\n\' "$*" >>"$UV_LOG"\n'
+                'if [ "${1:-}" = venv ]; then\n'
+                f'    "{tools["mkdir"]}" -p "$2/bin"\n'
+                f'    "{tools["cp"]}" "$KLT_STUB_SRC" "$2/bin/klt"\n'
+                "fi\n"
+                "exit 0\n",
+            )
+        env = {
+            "PATH": str(bin_dir),
+            "HOME": str(root),
+            "KLT_LOG": str(root / "klt.log"),
+            "UV_LOG": str(root / "uv.log"),
+            "KLT_STUB_SRC": str(root / "klt-stub"),
+        }
+        subprocess.run([tools["git"], "init", "-q", str(scratch)], env=env, check=True)
+        if klt_env == "override":
+            env["GCEDRAM_KLT_BIN"] = str(override)
+        elif klt_env is not None:
+            env["GCEDRAM_KLT_BIN"] = klt_env
+        proc = subprocess.run(
+            [tools["bash"], str(study / "run_pex.sh")],
+            cwd=scratch, env=env, capture_output=True, text=True, timeout=120,
+        )
+
+        def logged(name: str) -> list[str]:
+            path = root / name
+            return path.read_text().splitlines() if path.exists() else []
+
+        return {
+            "rc": proc.returncode,
+            "stderr": proc.stderr,
+            "klt_calls": logged("klt.log"),
+            "uv_calls": logged("uv.log"),
+            "venv_exists": venv.exists(),
+            "override": str(override),
+            "venv_klt": f"{venv_rel}/bin/klt",
+            "venv_dir": venv_rel,
+        }
+
+
+def test_run_pex_klt_resolution() -> None:
+    """Issue #546: run_pex.sh resolves GCEDRAM_KLT_BIN first and requires
+    uv only when the study-local klt needs installing, so an override or a
+    cached venv reaches klt's --version with uv absent; a missing default
+    still runs the pinned 0.9.1 bootstrap, or fails closed without uv."""
+    tools = {name: shutil.which(name) for name in ("bash", "git", "date", "mkdir", "cp")}
+    missing = sorted(name for name, found in tools.items() if found is None)
+    if missing:
+        check("run_pex scratch checkout prerequisites", False, f"not on PATH: {missing}")
+        return
+
+    # An explicit override, no cached venv: the override runs whether uv is
+    # absent or present -- never a download of a second copy.
+    for with_uv in (False, True):
+        r = _run_pex_scratch(tools, "override", cached=False, with_uv=with_uv)
+        label = "uv present" if with_uv else "uv absent"
+        check(f"override reaches --version with {label}",
+              r["rc"] == KLT_STUB_EXIT
+              and r["klt_calls"] == [f"{r['override']} --version GCEDRAM_KLT_BIN={r['override']}"],
+              f"rc={r['rc']} calls={r['klt_calls']} stderr={r['stderr']!r}")
+        check(f"override with {label} bootstraps no study-local venv",
+              not r["venv_exists"] and r["uv_calls"] == [],
+              f"venv_exists={r['venv_exists']} uv_calls={r['uv_calls']}")
+
+    # The override still wins when a cached venv is present.
+    r = _run_pex_scratch(tools, "override", cached=True, with_uv=False)
+    check("override takes precedence over a cached venv",
+          r["rc"] == KLT_STUB_EXIT
+          and r["klt_calls"] == [f"{r['override']} --version GCEDRAM_KLT_BIN={r['override']}"],
+          f"rc={r['rc']} calls={r['klt_calls']}")
+
+    # No override, uv absent, cached venv: the cached klt runs and is the
+    # one exported to the harness.
+    r = _run_pex_scratch(tools, None, cached=True, with_uv=False)
+    check("cached venv reaches --version with uv absent",
+          r["rc"] == KLT_STUB_EXIT
+          and r["klt_calls"] == [f"{r['venv_klt']} --version GCEDRAM_KLT_BIN={r['venv_klt']}"],
+          f"rc={r['rc']} calls={r['klt_calls']} stderr={r['stderr']!r}")
+    check("cached venv is not rebuilt", r["uv_calls"] == [], str(r["uv_calls"]))
+
+    # Empty override, no cache: the pinned bootstrap runs, then the
+    # installed klt's --version.
+    r = _run_pex_scratch(tools, "", cached=False, with_uv=True)
+    check("missing default runs the pinned 0.9.1 bootstrap",
+          r["uv_calls"] == [f"venv {r['venv_dir']}",
+                            PINNED_INSTALL.format(venv=r["venv_dir"])],
+          str(r["uv_calls"]))
+    check("bootstrapped klt reaches --version",
+          r["rc"] == KLT_STUB_EXIT and r["venv_exists"]
+          and r["klt_calls"] == [f"{r['venv_klt']} --version GCEDRAM_KLT_BIN={r['venv_klt']}"],
+          f"rc={r['rc']} calls={r['klt_calls']}")
+
+    # No override, no cache, uv absent: still fails closed before klt.
+    r = _run_pex_scratch(tools, None, cached=False, with_uv=False)
+    check("missing default without uv fails closed",
+          r["rc"] == 1 and "uv is required to build the pinned klt" in r["stderr"]
+          and r["klt_calls"] == [] and not r["venv_exists"],
+          f"rc={r['rc']} stderr={r['stderr']!r} calls={r['klt_calls']}")
+
+
 def main() -> int:
     test_references_fresh()
     test_bitcell_reference()
@@ -246,6 +404,7 @@ def main() -> int:
     test_param_block_tracks_vdd()
     test_check_pdk_root_fails_closed()
     test_reduce_t_ret()
+    test_run_pex_klt_resolution()
     if FAILURES:
         print(f"\n{len(FAILURES)} failure(s)")
         return 1
