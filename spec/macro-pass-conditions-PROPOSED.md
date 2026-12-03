@@ -101,8 +101,9 @@ both benches measured from the start of the selected write wordline's fall
 to the start of read select. The ages were **5.029945, 5.004945, 4.979945 and
 4.954945 µs** for rows 0–3, respectively. Only row 0 reached the campaign
 bound on that convention. Measured from wordline fully low, its dwell was
-**5.029845 µs** (100 ps shorter). Use the same timing edges when comparing
-a dwell with the refresh deadline. The two 10 fF runs used different
+**5.029845 µs** (100 ps shorter). On these equal 100 ps linear ramps,
+the two falling half-supply crossings used for row 6b give row 0 a dwell
+of 5.029945 µs. The two 10 fF runs used different
 storage-node capacitances.
 [Row 2b latency definition](../sim/loaded-column/README.md) ·
 [November timers and node samples](../sim/loaded-column/klt/request_lc_refresh_bound_sel0.json) ·
@@ -367,6 +368,13 @@ From [`retention-refresh-budget.md`](retention-refresh-budget.md) (RATIFIED):
 `VDD`/2 = 0.9 V remains an ASSUMPTION (section 8). Not ratified, and so not
 fixed here either: `N_rows`, `t_row_refresh_op`, sense-derived margin.
 
+For grading, use the unrounded `refresh_interval` from the August 20
+`2T-min`, `sf`/125 °C retention row selected by `params.py ratified`.
+Half of its `retention_time_s` is `1.005989e−5 s / 2 = 5029.945 ns`.
+The 5.03 µs figure is rounded for display. Only the controller's integer
+cycle limit is floored. [Retention CSV](../sim/retention/results/retention_results.csv) ·
+[Scheduler conversion](../digital/refresh-scheduler/params.py)
+
 ## 3. Pass conditions, one row per item
 
 Legend. **Status**: `RATIFIED-CITED (file section)` or `ASSUMPTION`.
@@ -434,16 +442,16 @@ leaves this gap open.
 | 2c | Sense amplifier | Correct-sign latch decision, full swing, with a stored-level at the *achievable* written level (not an idealized level) aged to the refresh bound | Q6 15-point grid (−40/27/125 °C) | `\|d\|` >= 0.9 V at full swing, correct sign, within 5 ns of enable, every point; negative control (stored '0' never read as '1') passes | ASSUMPTION (decision criterion as stated in [`sim/sense-stage/README.md`](../sim/sense-stage/README.md) "Inputs") | **Ungraded.** After the write and hold, time the signed differential from latch enable to +0.9 V for a stored '0' or −0.9 V for a stored '1'. Section 4 gives the warm bench's final decisions and absolute crossing times. The operating-point sweep is a diagnostic for the selected voltage. Grading requires the column's neighbour pattern and write history, or evidence of a conservative bound. [Aged-read bench](../sim/aged-read/README.md) · [Operating-point sweeps](../sim/sense-opstart/README.md) |
 | 2d | Sense amplifier | Stored-'1' level after write and before read | Q6 15-point grid (−40/27/125 °C) | >= 0.9 V at both samples | ASSUMPTION (absolute stored-node floor retained by Q4, `operating-range-decision-PROPOSED.md` section 3). Changing the retention budget’s `delta_V` assumption requires a separate decision under section 6. | For 2d and 6a, sample the selected node after the last write of the full pattern, with all write wordlines low, 0.5 ns before the scheduled start of the hold. Record the sampling time and grade both the post-write voltage and the independent pre-read voltage against the floor. Usable retention droop requires a separate resolution test under the relevant write and neighbour history. At `fs`/27 °C and 100 mV reference offset, the four-row sweep with all four nodes initialized alike failed at 0.80 V and first resolved at 0.85 V. Combining those levels with the October 5 `phase2_baseline` (10 fF) write minimum of 0.9323276 V gives a cross-bench estimate of 0.0823–0.1323 V (section 1). [Baseline write minima](../sim/loaded-column/cold-corner/results/pass_fail_20261005T145658Z.csv) · [Column cases](../sim/loaded-column/results/loaded_column_results.csv) · [Operating-point summary](../sim/sense-opstart/results/opstart_crbl_ext4row_p244_l293_summary_20261202T050123Z.json) |
 | 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | Q6 15-point grid (−40/27/125 °C), mismatch Monte Carlo, worst corners | Smallest passing separation (2a) >= 6 x input-referred offset sigma; sample count and the confidence interval on sigma reported, an unresolved tail stated | ASSUMPTION (full-separation placeholder, #391. At equality a midpoint reference gives 3σ of geometric margin per state. For a zero-mean Gaussian offset, the illustrative one-sided errors are about 1.35 × 10⁻³ at 3σ per state and 10⁻⁹ at 6σ per state. For the stored-'0' probe near 0.90 V common mode, section 1 uses the measured bitline-minus-reference differential at enable (`probit_fit_din`, μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C). No array yield target has been set) | The historical November comparison at 1.8 V on the 10 fF baseline had offset fits at **four sampled corners**. The other six warm points lacked offset fits. The minimum full separation across all ten warm points was 328.8502 mV (`fs`/27 °C, aged group) versus 6 × 19.149 = 114.894 mV from the corrected-latch stage fit (`probit_fit_nominal_d`, `sf_mm`/125 °C, 95% CI 18.0904–20.2901 mV). The midpoint half-window for that group is 164.4251 mV. The November fit used 40 draws at each of tt_mm/27, fs_mm/27, ss_mm/125 and sf_mm/125 °C, seed 2026100981. The separate end-to-end cell study covered fs_mm/27 °C only. Both raw reports carry worker stamp `open_pdks f6eeac7` (#81/#249). The later November stage-only fit used 64 draws at each of those four corners and peaked at 20.19 mV at `sf_mm`/125 °C (section 1). On the **Q6 grid the proxy fails**. Of 30 November corner-age groups, 28 cleared 100 mV on the staggered schedule. Only row 0 reached the campaign bound measured from the start of wordline fall. The smallest separation among those 28 (147.4769 mV, `ss`/−40 °C aged) falls below 6 × 26.928 = 161.568 mV from the December stored-'0' nominal precharge-minus-reference fit (`probit_fit_nominal_d`, `sf_mm`/−40 °C, μ = −4.3228 mV, 95% CI on σ 25.9328–27.9763 mV, 128 draws at each of 15 corners). The latch-free column lumps wire and sense input into 10 fF. The December deck adds the latch to a 10 fF bitline capacitor. An illustrative local debug probe at `ss`/−40 °C gave nominal stored-'1' margins of 74 mV latch-free and 36 mV with the latch attached. At `ss_mm`/−40 °C the December mismatch run measured **519/1536 stored-'1' errors** with all four nodes initialized high at 0.8989448 V. Only the selected-node voltage was taken from the November row-0 `0001` window edge. The latch-free column's maximum stored-'1' bitline levels give signed margins to the 0.825097 V reference at `fs`/−40 °C of −47.1181 mV fresh and −49.3402 mV aged. **Yield remains ungraded.** The tail remains unresolved, capacitor mismatch is unconfirmed, and latch σ excludes stored-'1' read-device spread. `offset_yield_validated: false`. Section 1 gives the direct stored-'1' error counts at both fixed pre-read voltages at `fs_mm`/−40 °C, alongside the column groups and fits. Section 4 links the cell study. The #384 yield report and seeded control cover November only (see Statistical coverage above). PR #429 owns the formal Q2 grade, and #485 tracks the per-decision re-grade. |
-| 3a | Refresh controller | Maximum time since last write or refresh of any row, in wall-clock time (clock cycles x clock period) | Behavioral: idle, saturating foreground traffic, seeded random traffic; clock period chosen so cycles map to time at the declared frequency | <= 5.03 us (about 5.029945 us) for every row under every scenario, including reset-to-first-refresh | **RATIFIED-CITED** ([`retention-refresh-budget.md`](retention-refresh-budget.md) section 7) | `digital/refresh-scheduler/` (`tb_refresh_sched.v` scenarios and scheduler mutation tests). Check reset to first refresh and each row’s elapsed time from its actual preload write or last completion. Compare before crediting a completion. Row 6c specifies the independent controls. |
+| 3a | Refresh controller | Maximum time since last write or refresh of any row, in wall-clock time (clock cycles x clock period) | Behavioral: idle, saturating foreground traffic, seeded random traffic; clock period chosen so cycles map to time at the declared frequency | <= `refresh_interval` (5029.945 ns, section 2) for every row under every scenario, including reset-to-first-refresh | **RATIFIED-CITED** ([`retention-refresh-budget.md`](retention-refresh-budget.md) section 7) | `digital/refresh-scheduler/` (`tb_refresh_sched.v` scenarios and scheduler mutation tests). Check reset to first refresh and each row’s elapsed time from its actual preload write or last completion. Compare before crediting a completion. Row 6c specifies the independent controls. |
 | 3b | Refresh controller | Foreground starvation: any request waiting while refresh is deferred, and refresh deferred by foreground | Same as 3a | Zero starved refreshes; the worst-case foreground stall is **measured and reported** (in clock cycles; no operating clock is declared, so a wall-clock figure is given only at the repo's 1 ns/cycle time base, an ASSUMPTION that is not a clock-rate claim, and is restated once an operating clock exists) for the design's own `N_rows` and `t_row_refresh_op`. The reported quantity is `max_stall`, the **maximum request-to-accept wait over every request issued in each declared scenario**, including the request outstanding when traffic stops: the bench stops issuing and drains it, or, if it is still unserved after the drain bound, reports its elapsed wait as a **lower bound** and the run is **INCOMPLETE and fails** (foreground service unresolved). An accepted-only maximum is not a pass. **No numeric latency bound is set** | ASSUMPTION (operator ruling 2026-11-23, option a, #392: report the measured bound; a numeric bound is deferred, see Q3) | `digital/refresh-scheduler/` |
-| 3c | Refresh controller | Refresh bandwidth overhead `(N_rows * t_row_refresh_op) / refresh_interval`, evaluated with the *design's own* `N_rows` and the full occupied time from refresh start through write-back and final guard | Standalone 3c uses the slowest-read corner of the ten RESTRICTED points and the unrounded refresh interval (about 5.03 µs) | <= 50 % | ASSUMPTION (rationale: leaves at least half of the bandwidth to foreground access; the formula is ratified, the limit is not; this is the cost the macro pays for density and is not hidden; the 50 % ceiling is kept per operator ruling 2026-11-23, option a, #392) | `sim/refresh-overhead/` (envelope, committed) fed by the macro's `t_row_refresh_op` once measured |
+| 3c | Refresh controller | Budgeted refresh bandwidth for one sweep per interval, `(N_rows * t_row_refresh_op) / refresh_interval`, evaluated with the *design's own* `N_rows` and the full occupied time from refresh start through write-back and final guard | Standalone 3c uses the slowest-read corner of the ten RESTRICTED points and the unrounded refresh interval (about 5.03 µs) | <= 50 % | ASSUMPTION (the ratified formula budgets one sweep. The 50 % ceiling reserves at least half the budget for foreground access under operator ruling 2026-11-23, option a, #392) | `sim/refresh-overhead/` (envelope, committed) fed by the macro's `t_row_refresh_op` once measured. Report observed refresh-busy cycles per traffic scenario alongside the budget. |
 | 4a | SPI control | Function: single-address read, write, refresh-status read; first and last valid address; invalid opcode and invalid address rejected with a status/error; interrupted frame and reset recovery | Digital, behavioral (no temperature dependence) | Every self-checking test passes, and the deliberately-broken mutant fails | ASSUMPTION (command set, mode, clock limit, framing are provisional until checked against the published Challenge #4 brief) | Committed: #83 (closed), [`digital/spi-control/`](../digital/spi-control/README.md) — SPI-slave behavioral model and self-checking testbench; latest dated run 2026-11-11 (issue #273): 78 checks / 0 errors at both the `ratified` and `extracted` parameter bases and 8/8 mutation-check mutants killed; row remains **ungraded**: the ASSUMPTION (command set, mode, clock limit, framing versus the published Challenge #4 brief) is unresolved, and per-clause coverage of the quantity (interrupted frame, reset recovery, first/last valid address, invalid opcode and address rejection) is not assessed here |
-| 4b | SPI control | Data preservation and refresh deadline during SPI traffic at the maximum SCK | Digital, behavioral, with the 3a scenarios overlapped | Zero corrupted data; 3a threshold (<= 5.03 us) still met while SPI is active | **RATIFIED-CITED** for the 5.03 us bound (section 7), ASSUMPTION for the SCK limit | #83 testbench combined with `digital/refresh-scheduler/` |
+| 4b | SPI control | Data preservation and refresh deadline during SPI traffic at the maximum SCK | Digital, behavioral, with the 3a scenarios overlapped | Zero corrupted data; 3a deadline (`refresh_interval`, section 2) still met while SPI is active | **RATIFIED-CITED** for the 5.03 us bound (section 7), ASSUMPTION for the SCK limit | #83 testbench combined with `digital/refresh-scheduler/` |
 | 5a | Macro layout | Full-macro DRC | Corner-independent | `status: clean`, `violation_count: 0`, with the rule-deck coverage (layers checked, rules skipped) reported next to the result; a "clean" over a partial deck is reported as *informal*, not as a pass of this row | ASSUMPTION (the committed 4x4-array DRC report `layout/gain_cell_2t_array.drc.result.json` is `clean` but its `coverage` fields record `layers_checked` 10 of `deck_layers` 41, `rules_checked` 47, `rules_skipped` 106 and `unmodeled_rules` 347, so it is a partial-deck result; these counts are as produced by `klt` 0.9.2 with deck `sha256:36027b82...` (the report's `provenance`) and are tool- and deck-dependent: a later `klt` returns different totals, e.g. `deck_layers` 43 and `unmodeled_rules` 348 at `klt` 0.9.3.dev, so the report, not this cell, is the record; which deck counts as "full" is not settled here, and no deck is named as the full one. The pinned PDK (`docs/pdk-pin.md`, `open_pdks` `f6eeac7`) ships two sky130A KLayout DRC runsets that differ on gate rules: `sky130A_mr.drc` implements `poly.1a`, `poly.2`, `poly.3`, `licon.1`, `licon.6`, `licon.13` and `licon.17` but none of `poly.4`, `poly.7`, `licon.2`, `licon.5`, `licon.8`, `licon.11` or `licon.14`, while `sky130A.lydrc` implements all seven of those, and these rules bear on the floating storage-node gate; the report also records `layers_in_stream_without_rules` `67/5,68/5` (two layers present in the layout stream that the deck has no rules for) and `provenance.pdk` `null` (no PDK stamp on the record); choosing between the runsets is part of what is not settled here, and section 4 keeps the choice open; see the Q5 ruling in section 7) | Planned: committed macro GDS plus fresh `klt drc` result JSON under `layout/` (same format as `layout/gain_cell_2t_array.drc.result.json`) |
 | 5b | Macro layout | Full-macro LVS and ERC | Corner-independent | LVS `match`, zero error-severity mismatches, 100 % of devices and nets matched; ERC clean; any warning-severity entries enumerated | ASSUMPTION (same reasoning; format as `layout/gain_cell_2t_array.lvs.result.json`, `layout/gain_cell_2t_array.erc.result.json`) | Planned: fresh LVS and ERC results for the macro GDS |
 | 6a | Post-layout PVT | Write/read functional margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), with mismatch for 6d; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Items 2a, 2b, 2c, 2d thresholds met on extracted views, every point; no "informal" substitution of ideal drivers | ASSUMPTION (inherits 2a-2d) | Use the [extracted-column coverage below](#extracted-column-coverage-for-row-6a). The extracted-netlist `klt sim` request under `sim/` is still planned. |
-| 6b | Post-layout PVT | Retention/refresh margin: stored data survives a dwell equal to the ratified refresh interval, and the sense margin 6a still holds after that dwell | Q6 15-point grid (−40/27/125 °C), including the ratified worst retention corner `sf`/125 °C (section 2); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Hold-and-read passes at dwell = 5.03 us at every point; the dwell at which the first failure occurs is reported and must be >= 5.03 us at `sf`/125 C | **RATIFIED-CITED** for 5.03 us (section 7); ASSUMPTION for "must hold at exactly the interval, i.e. no extra margin demanded here" (see Q1 on the 2x margin) | Report each row’s readback at the deadline and the first failing dwell under matched write, hold and read conditions. Q1’s margin depends on both capacitance and usable droop (section 1). |
-| 6c | Post-layout PVT | Refresh closure on the extracted macro | Q6 15-point grid (−40/27/125 °C); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 3a and 3c thresholds re-evaluated with extracted `t_row_refresh_op` | **RATIFIED-CITED** (5.03 us) / ASSUMPTION (50 %) | Run the [shared-column refresh test](#shared-column-refresh-test-for-row-6c) at all 15 points. Check both per-row deadlines. Grade extracted 6c overhead with the longest full refresh occupancy across all 15 points. Every case must pass. |
+| 6b | Post-layout PVT | Retention/refresh margin: stored data survives a dwell equal to the ratified refresh interval, and the sense margin 6a still holds after that dwell | Q6 15-point grid (−40/27/125 °C), including the ratified worst retention corner `sf`/125 °C (section 2); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Hold-and-read passes at the unrounded `refresh_interval` at every point. At `sf`/125 °C the first failing tested dwell must be at least that interval | **RATIFIED-CITED** for the interval (section 2). ASSUMPTION for requiring a pass at the interval with no extra margin (Q1) | Report each row’s readback at the deadline and its last passing and first failing tested dwells under matched write, hold and read conditions. Q1’s margin depends on both capacitance and usable droop (section 1). |
+| 6c | Post-layout PVT | Refresh closure on the extracted macro | Q6 15-point grid (−40/27/125 °C); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 3a and 3c thresholds re-evaluated with extracted `t_row_refresh_op` | **RATIFIED-CITED** (5.03 us) / ASSUMPTION (50 %) | Run the [shared-column refresh test](#shared-column-refresh-test-for-row-6c) at all 15 points. Use extracted foreground read, write and refresh service times for the deadline replay. Check both per-row deadlines. Grade the 6c budget with the longest full refresh occupancy across all 15 points. Every case must pass. |
 | 6d | Post-layout PVT | Sense-offset margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), mismatch Monte Carlo; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 2e threshold on extracted bitline loading | ASSUMPTION (inherits 2e) | **Statistical row.** Row 6d inherits the 2e full-separation proxy. With a midpoint reference and zero-mean Gaussian offset, the illustrative one-sided error at equality is about 1.35 × 10⁻³ (3σ per state). An error near 10⁻⁹ requires 6σ per state under that model. Row 2e uses the nominal precharge-minus-reference σ for the proxy. Its conditional error formula uses the measured enable-time differential (μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C) for the stored-'0' probe near 0.90 V common mode. The committed-reference results are direct decision counts (section 1). The stored-'0' fit omits stored-'1' read-device spread. The December campaign still needs its own yield report and seeded control. Grading awaits mismatch Monte Carlo at the extracted-macro bitline load. The deterministic four-row runs used the design card [`sense_summary_20261118T194931Z.json`](../sim/sense-stage/results/sense_summary_20261118T194931Z.json) and layout card [`sense_summary_20261118T194901Z.json`](../sim/sense-stage/results/sense_summary_20261118T194901Z.json) at 0.955559 fF. The December mismatch deck attaches the latch to an assumed 10 fF bitline capacitor (2e, Q2 #391). |
 
 ### Extracted-column coverage for row 6a
@@ -503,8 +511,11 @@ sequence. [Paired measurements](../sim/closed-loop-refresh/results/closed_loop_s
 
 Record the row addresses and both edges of the controller's precharge,
 read-select, sense-enable, write-wordline and bitline-drive strobes. For
-each row, report the actual dwell from the fall of its last write-wordline
-pulse to its next read-select assertion. The scheduler can refresh early.
+each row, measure dwell between the falling half-supply crossings at its
+cell terminals, from the last write-wordline deassertion (preload, foreground
+write or refresh write-back) to the next active-low read-wordline assertion.
+Record both timestamps at 0.9 V on the 1.8 V supply. Row 6b uses the same
+edges. The scheduler can refresh early.
 Apply the deadline independently to both elapsed times for every row.
 
 - **Reset to first refresh.** Start at reset release and check elapsed time
@@ -534,29 +545,59 @@ on time. [Scheduler parameters and traffic](../digital/refresh-scheduler/README.
 Measure `t_row_refresh_op` from operation start through write-back and the
 final guard, when the controller can issue the next operation. A wrong
 decision, inadequate restoration, wrong readback, incomplete operation or
-missed deadline fails 6c. Report two separately labelled overhead results,
-each using `N_rows × t_row_refresh_op / refresh_interval`, the implemented
-row count, the unrounded interval (about 5029.945 ns) and the 50% ceiling.
+missed deadline fails 6c. Grade the one-sweep bandwidth budget for 3c and
+6c separately. For each, report the governing corner and case, implemented
+row count, full refresh time, budgeted overhead
+`B = N_rows × t_row_refresh_op / refresh_interval`, budgeted foreground
+fraction `1 − B`, and the verdict against `B ≤ 50%`.
 
 - **Standalone 3c.** Identify the slowest-read corner among the ten
   RESTRICTED points. Use the longest complete refresh occupancy measured at
   that corner, including write-back and guard. If read times tie, use the
   longest occupancy among the tied corners.
-- **Extracted 6c.** Require passing operations and deadline checks for
-  every case at all 15 Q6 points. Use the longest complete occupancy across
-  that entire grid to re-evaluate the 3a traffic scenarios and the overhead.
+- **Extracted 6c.** Require passing operations and both deadline checks for
+  every case at all 15 Q6 points. Use the longest complete refresh across
+  that grid for the budget. For the deadline replay, also measure foreground
+  reads and writes separately from acceptance through data completion and
+  the final guard that releases the macro for another operation.
 
-For each result report the governing corner and case, occupied time, row
-count, overhead percentage, remaining bandwidth fraction and verdict.
-Keep failed or incomplete cases visible in the grade.
+For the fixed-duration scheduler, take the maximum extracted service time
+for each operation across the full 6c grid and patterns. At the implemented
+clock period `T_clk`, set `T_ROW = ceil(t_refresh_max / T_clk)` and
+`T_ACC = ceil(max(t_read_max, t_write_max) / T_clk)`. Use those cycle
+counts for arbitration **and** service in the idle, saturating-read and
+seeded-mixed replays. Verify each bound against the extracted traces. Fail
+a replay if the controller signals completion before read data are valid
+or a write has completed, starts another operation before release, or
+exceeds a service bound. Keep failed and incomplete cases visible. Report
+all three measured maxima and their governing cases.
+[Scheduler timing inputs](../digital/refresh-scheduler/refresh_sched.v)
 
-**Exact-dwell stress case.** In a separate shared-column run, impose exactly
-5.03 µs from the selected row's write-wordline fall to its next read-select.
-Use the same starting words, row order and ten sweeps with foreground traffic
-idle. Preserve the intervening neighbour refreshes and check the sensed bit,
-restoration and subsequent readback as above. Report the hold-and-read at
-the 6b bound separately from the controller-timed 6c result. Exclude the
-imposed wait from `t_row_refresh_op`.
+Report observed occupancy for each traffic scenario at the implemented row
+count and clock. Over the 12-interval traffic window count refresh-busy
+cycles (including write-back and guard) and total observed cycles. Give
+both counts and their ratio. Use the same window for both counts, including
+the initial sweep and excluding the post-traffic drain. Identify whether
+the counts came from the bounded RTL replay or the extracted controller
+trace. The non-refresh fraction includes idle cycles. Report
+the maximum foreground request-to-accept wait separately in cycles and time
+as specified in 3b.
+
+**Row 6b hold-and-read.** At every Q6 point, repeat the shared-column run
+with each row in turn as the selected row. Impose exactly `refresh_interval`
+(5029.945 ns) between its two 0.9 V crossings defined above. Adjust read-select timing
+and verify the achieved dwell on the waveform. Use the same starting words,
+row order and ten sweeps with foreground traffic idle. Preserve intervening
+neighbour refreshes. Check the sensed bit, 6a margins, restoration and
+subsequent readback. Exclude the imposed wait from `t_row_refresh_op`.
+
+Report each row's result at the exact endpoint. Sweep dwell under matched
+conditions and report the last passing and first failing tested dwells,
+with the governing pattern and corner. If either was not observed, state
+the tested range and which limit remains open. Keep the November 5030 ns
+stress results at their recorded timing convention (section 1). Even with
+identical edges, 5030 ns is 55 ps beyond the endpoint. A failure there
+alone leaves the endpoint ungraded.
 
 ## 4. Which conditions depend on outstanding evidence
 
@@ -582,9 +623,8 @@ PROPOSED statement and any report against it is labelled provisional.
 
 #74 (refresh scheduler behavioral model) owns the *scheduler-level deadline
 invariant* "no row's time-since-last-write exceeds `refresh_interval`".
-Condition 3a only *grades* that invariant at the ratified 5.03 us; it adds no
-new refresh model, and the invariant's definition and mutation check live with
-#74's testbench. The rows that go beyond #74 are 3b (measured foreground stall, reported with the pending request accounted for; no numeric bound), 3c
+Condition 3a grades that invariant at the interval in section 2. Its definition
+and mutation check live with #74's testbench. The rows that go beyond #74 are 3b (measured foreground stall, reported with the pending request accounted for; no numeric bound), 3c
 (overhead limit), 4b (SPI overlap) and 6c (extracted timing).
 
 ## 6. Ratification path (the only route to RATIFIED)
@@ -614,8 +654,8 @@ operator rulings on Q2 through Q7 are recorded below. PR #429 carries the
 formal Q2 grade. Q1's refresh budget
 remains with the operator in #208 and PR #223.
 
-- **Q1. Refresh margin versus extracted `C_SN` and usable droop.** The ratified 5.03 us
-  interval is half of 10.06 us, which rests on the ASSUMED 1.106463 fF. The
+- **Q1. Refresh margin versus extracted `C_SN` and usable droop.** The section 2
+  interval is half of the 10.05989 µs retention estimate, which rests on the ASSUMED 1.106463 fF. The
   original question used the August single-cell extraction (1.09× modelled
   dwell). With wiring capacitance alone, 0.9 V assumed droop and fixed
   leakage from a bench omitting drawn diffusion geometry, the regenerated
@@ -625,7 +665,7 @@ remains with the operator in #208 and PR #223.
   does each row of the extracted macro retain its data after a matched
   write and hold, while meeting the pre-read floor and resolving correctly?
   Section 1 gives the waveform evidence and row 6b specifies the dwell sweep.
-  Rows 3a and 6b retain 5.03 µs pending Q1. *With the operator: #208, PR #223.*
+  Rows 3a and 6b use the unrounded section 2 interval pending Q1. *With the operator: #208, PR #223.*
 - **Q2. Offset yield target.** Is 6 sigma (row 2e) the intended proxy, or is a
   different yield or bit-error target to be set? On 2026-11-23 the operator
   retained 6σ on full separation (#391). On 2026-12-01 the operator directed
