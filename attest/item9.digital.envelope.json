@@ -129,7 +129,7 @@
         "role": "testbench",
         "path": "digital/refresh-scheduler/run_tests.sh",
         "passed": true,
-        "content_hash": "sha256:1a73b978a2d27b15162aafb7a6e0cc7f9a73372eda7475d96bf177e8ba3f5388"
+        "content_hash": "sha256:739753f98eb562c7eac282ae591b5d29317d196549b5eef854216ec6fcca4757"
       },
       {
         "check": "present",
