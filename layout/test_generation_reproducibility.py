@@ -1132,7 +1132,7 @@ class _KDB:
     Region = _Region
 
 
-class XorEnumerationVerdict(Tmp):
+class XorEnumerationVerdict(unittest.TestCase):
     """`measure()`'s enumeration verdict must be scoped to the enumeration's
     own findings, not the shared `problems` list (issue #306): the dbu check
     appends to `problems` before the enumeration block, so a dbu mismatch
