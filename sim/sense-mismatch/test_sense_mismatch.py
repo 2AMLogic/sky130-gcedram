@@ -689,27 +689,35 @@ class Row2eGrade(unittest.TestCase):
                 c["window_2a_at_reference"] = {age: cls._window(s1_v, s0_v, vref) for age in cls.AGES}
 
     def test_at_the_midpoint_the_per_state_margin_is_the_half_window(self):
-        # where V_REF is the point's own midpoint, m = S/2 and the two wordings of the
-        # ruling are one criterion: half-window >= 6 sigma <=> separation >= 12 sigma
-        for sigma in (10.0, 20.1864, 26.928, 40.0):
-            s1 = 0.75
-            for k in [0.98 + 0.001 * i for i in range(41)] + [1.0, 1.0000001, 0.9999999]:
-                sep_v = k * 12 * sigma * 1e-3
-                s0 = s1 + sep_v
-                g = A.grade_row2e_point(s0, s1, (s0 + s1) / 2, sigma, [0.9 * sigma, 1.1 * sigma])
+        # Build exact decimal midpoints from integer nanovolts. Include equality,
+        # adjacent input increments and the campaign's measured worst sigma.
+        reference_nv = 825_097_000
+        for sigma, threshold_nv in ((10, 60_000_000), (12, 72_000_000), (20.1864, 121_118_400),
+                                    (26.928, 161_568_000), (40, 240_000_000)):
+            for delta_nv in (-1_000_000, -100, -1, 0, 1, 100, 1_000_000):
+                margin_nv = threshold_nv + delta_nv
+                s0 = (reference_nv + margin_nv) / 1e9
+                s1 = (reference_nv - margin_nv) / 1e9
+                g = A.grade_row2e_point(s0, s1, reference_nv / 1e9, sigma, [sigma, sigma])
                 self.assertAlmostEqual(g["per_state_margin_mv"], g["half_window_mv"], places=9)
-                self.assertEqual(g["reference_offset_from_midpoint_mv"], 0.0)
-                self.assertEqual(g["separation_pass"], g["half_window_pass"], (sigma, k))
-                self.assertEqual(g["half_window_pass"], g["half_window_mv"] >= 6 * sigma)
-                self.assertEqual(g["separation_pass"], g["separation_mv"] >= 12 * sigma)
-                self.assertEqual(g["per_state_margin_pass_ci_upper"], g["half_window_mv"] >= 6 * 1.1 * sigma)
-                self.assertEqual(g["per_state_margin_pass_ci_lower"], g["half_window_mv"] >= 6 * 0.9 * sigma)
-                # m and S/2 agree to float rounding only, so the flags are compared away from
-                # the exact boundary (within 1e-9 mV of the threshold the comparison is a coin flip)
-                if abs(g["half_window_mv"] - 6 * sigma) > 1e-9:
-                    self.assertEqual(g["per_state_margin_pass"], g["half_window_pass"], (sigma, k))
-                if abs(k - 1.0) > 1e-6:
-                    self.assertEqual(g["per_state_margin_pass"], k > 1.0, (sigma, k))
+                self.assertAlmostEqual(g["reference_offset_from_midpoint_mv"], 0.0, places=9)
+                for q in ("half_window", "separation", "per_state_margin"):
+                    for suffix in ("", "_ci_upper", "_ci_lower"):
+                        self.assertIs(g[q + "_pass" + suffix], delta_nv >= 0, (sigma, delta_nv, q, suffix))
+
+    def test_full_separation_and_row_2a_include_equality(self):
+        for s0, reaches_6sigma in ((0.961568, True), (0.9615679, False)):
+            p = A.grade_row2e_point(s0, 0.8, 0.825097, 26.928, [26.928, 26.928])
+            for suffix in ("", "_ci_upper", "_ci_lower"):
+                self.assertIs(p["full_separation_6sigma_pass" + suffix], reaches_6sigma)
+        summary, groups = self._grid_inputs(0.6, 1.1, 20)
+        for s0, passes_2a in ((0.9, True), (0.8999999, False)):
+            self._set_window(summary, groups, "fs_mm", -40, 0.8, s0)
+            d = A.grade_row2e_centred(summary, groups, run_id="R")
+            p = next(c for c in d["corners"] if (c["corner"], c["temp_c"]) == ("fs_mm", -40))["points"]["fresh"]
+            self.assertIs(p["passes_2a"], passes_2a)
+            # Only a 2a member can fail the earlier 6-sigma full-separation rule.
+            self.assertEqual(d["grade"]["smallest_2a_passing_separation_vs_6sigma"], "FAIL" if passes_2a else "PASS")
 
     def test_one_committed_reference_leaves_less_than_the_half_window(self):
         # the per-group half-window is what a reference at THAT group's midpoint would
@@ -879,6 +887,55 @@ class Row2eGrade(unittest.TestCase):
         summary["corners"][3]["n_no_definite_polarity"] = 3
         g = A.grade_row2e_centred(summary, groups, run_id="R")
         self.assertEqual((g["grade"]["n_points_fail"], g["grade"]["n_points_not_gradable"]), (2, 28))
+
+    def test_unusable_local_fit_preserves_failures_from_the_known_sigma(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        c = next(c for c in summary["corners"] if (c["corner"], c["temp_c"]) == ("fs_mm", -40))
+        c["n_no_definite_polarity"] = 1
+        # Both 110 mV windows pass 2a but fail the earlier 120 mV requirement.
+        # Check a wrong-sign margin and an inside-window margin below the known bound.
+        for s1, s0 in ((0.84, 0.95), (0.78, 0.89)):
+            self._set_window(summary, groups, "fs_mm", -40, s1, s0)
+            d = A.grade_row2e_centred(summary, groups, run_id="R")
+            grade = d["grade"]
+            for basis in ("point", "ci_upper", "ci_lower", "smallest_2a_passing_separation_vs_6sigma"):
+                self.assertEqual(grade[basis], "FAIL", basis)
+            self.assertEqual((grade["n_points_pass"], grade["n_points_fail"], grade["n_points_not_gradable"]), (0, 2, 28))
+            self.assertEqual([(p["corner"], p["age"]) for p in grade["failing_points"]],
+                             [("fs_mm", age) for age in self.AGES])
+            self.assertEqual(d["operator_disposition"]["n_points_fail_at_target_temp"], 2)
+            corner = next(c for c in d["corners"] if (c["corner"], c["temp_c"]) == ("fs_mm", -40))
+            self.assertFalse(corner["fit_gradeable"])
+            self.assertEqual(corner["corner_grade"], "fail")
+            self.assertTrue(corner["gradeable"])
+            for p in corner["points"].values():
+                self.assertEqual(p["threshold_6sigma_mv"], 120)
+                for q in ("per_state_margin", "separation", "half_window", "full_separation_6sigma"):
+                    for suffix in ("", "_ci_upper", "_ci_lower"):
+                        self.assertIs(p[q + "_pass" + suffix], False)
+            for key in ("per_state_margin", "half_window", "half_window_passing_2a"):
+                self.assertEqual(d["worst_case"][key]["corner"], "fs_mm", key)
+            if s1 < summary["reference"]["reference_v"]:
+                self.assertEqual(d["worst_case"]["per_state_margin_ratio_inside_window"]["corner"], "fs_mm")
+
+    def test_measured_extrema_survive_an_entirely_unusable_sigma_grid(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        self._set_window(summary, groups, "fs_mm", -40, 0.78, 0.89)
+        for c in summary["corners"]:
+            c["n_failed_samples"] = 1
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(d["grade"]["n_points_not_gradable"], 30)
+        worst = d["worst_case"]
+        for key in ("per_state_margin", "half_window", "half_window_passing_2a"):
+            self.assertEqual(worst[key]["corner"], "fs_mm")
+            self.assertIsNone(worst[key]["sigma_mv"])
+        for key in ("sigma", "per_state_margin_ratio_best", "per_state_margin_ratio_inside_window"):
+            self.assertIsNone(worst[key])
+        # A negative margin fails even the zero lower bound on any sigma.
+        self._set_window(summary, groups, "fs_mm", -40, 0.84, 0.95)
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual((d["grade"]["n_points_fail"], d["grade"]["n_points_not_gradable"]), (2, 28))
+        self.assertIsNone(d["worst_case"]["per_state_margin"]["shortfall_mv"])
 
     def test_grade_refuses_a_reference_or_a_grid_that_is_not_the_committed_one(self):
         summary, groups = self._grid_inputs(0.60, 1.10, 20.0)

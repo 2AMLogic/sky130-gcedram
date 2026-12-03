@@ -64,6 +64,7 @@ import os
 import sys
 import tempfile
 from datetime import datetime, timezone
+from decimal import Decimal
 from pathlib import Path
 from statistics import NormalDist
 
@@ -658,49 +659,53 @@ def grade_row2e_point(stored0_rbl_min_v: float, stored1_rbl_max_v: float, refere
     ``V_REF`` is this point's midpoint, and NEGATIVE when the reference lies outside the
     window (reported as such, never clamped). Each quantity is compared with its multiple of
     sigma on the point estimate, on the sigma upper 95 % bound (conservative: the larger
-    requirement) and on the lower bound (optimistic). Sigma-dependent fields are None when
-    the fit gave no sigma: nothing then passes."""
+    requirement) and on the lower bound (optimistic). On an incomplete grid each available
+    estimate bounds the corresponding grid maximum from below. Even without a usable fit,
+    a negative measured quantity fails for every nonnegative sigma."""
     s0, s1, vref = stored0_rbl_min_v, stored1_rbl_max_v, reference_v
     k, kk = ROW2E_SIGMA_PER_DECISION, ROW2E_SEPARATION_SIGMA
     sep_mv = (s0 - s1) * 1e3
     half_mv = sep_mv / 2
     m0, m1 = (s0 - vref) * 1e3, (vref - s1) * 1e3
     m = min(m0, m1)
-    quantities = (("separation", sep_mv, kk), ("half_window", half_mv, k),
-                  ("per_state_margin", m, k), ("full_separation_6sigma", sep_mv, k))
+    # Compare the recorded decimal voltages before any binary-float subtraction.
+    # Keep the historical float representation of the measurements in the JSON.
+    d0, d1, ref = (Decimal(str(v)) for v in (s0, s1, vref))
+    span = d0 - d1
+    margin = min(d0 - ref, ref - d1)
+    quantities = (("separation", span * 1000, kk), ("half_window", span * 500, k),
+                  ("per_state_margin", margin * 1000, k), ("full_separation_6sigma", span * 1000, k))
+    ci = sigma_ci95_mv or [None, None]
     res: dict = dict(
         stored0_rbl_min_v=s0, stored1_rbl_max_v=s1, reference_v=vref,
         separation_mv=sep_mv, half_window_mv=half_mv,
         group_midpoint_v=(s0 + s1) / 2,
         reference_offset_from_midpoint_mv=(vref - (s0 + s1) / 2) * 1e3,
         stored0_margin_mv=m0, stored1_margin_mv=m1, per_state_margin_mv=m,
-        limiting_state="stored0" if m0 <= m1 else "stored1",
+        limiting_state="stored0" if d0 - ref <= ref - d1 else "stored1",
         reference_inside_window=bool(m0 > 0 and m1 > 0),
-        passes_2a=bool((s0 - s1) >= M.ROW2A_MIN_SEPARATION_V),
+        passes_2a=span >= Decimal(str(M.ROW2A_MIN_SEPARATION_V)),
         sigma_mv=sigma_mv, sigma_ci95_mv=sigma_ci95_mv,
         threshold_6sigma_mv=None, threshold_12sigma_mv=None,
-        threshold_6sigma_ci95_mv=[None, None], threshold_12sigma_ci95_mv=[None, None],
+        threshold_6sigma_ci95_mv=[None if s is None else k * s for s in ci],
+        threshold_12sigma_ci95_mv=[None if s is None else kk * s for s in ci],
         half_window_ratio=None, per_state_margin_ratio=None,
     )
-    for q, _value, _mult in quantities:
-        for suffix in ("", "_ci_upper", "_ci_lower"):
-            res[f"{q}_pass{suffix}"] = None
+    for q, measured_mv, mult in quantities:
+        for suffix, sigma in (("", sigma_mv), ("_ci_upper", ci[1]), ("_ci_lower", ci[0])):
+            lower_bound_mv = Decimal(mult) * Decimal(str(sigma)) if sigma is not None else 0
+            if measured_mv < lower_bound_mv:
+                passed = False
+            elif complete_sigma_grid and sigma is not None:
+                passed = True
+            else:
+                passed = None
+            res[f"{q}_pass{suffix}"] = passed
     if sigma_mv is None:
         return res
-    ci = list(sigma_ci95_mv) if sigma_ci95_mv else [None, None]
     res["threshold_6sigma_mv"], res["threshold_12sigma_mv"] = k * sigma_mv, kk * sigma_mv
-    res["threshold_6sigma_ci95_mv"] = [None if s is None else k * s for s in ci]
-    res["threshold_12sigma_ci95_mv"] = [None if s is None else kk * s for s in ci]
     res["half_window_ratio"] = half_mv / (k * sigma_mv)
     res["per_state_margin_ratio"] = m / (k * sigma_mv)
-    for q, value, mult in quantities:
-        # [point estimate, sigma lower bound, sigma upper bound]: the upper bound is the larger
-        # requirement, so _ci_upper is the conservative flag
-        thresholds = [mult * sigma_mv] + res[f"threshold_{int(mult)}sigma_ci95_mv"]
-        for suffix, t in zip(("", "_ci_lower", "_ci_upper"), thresholds):
-            # A missing fit can only raise the maximum over known sigmas.
-            if t is not None and (complete_sigma_grid or value < t):
-                res[f"{q}_pass{suffix}"] = value >= t
     return res
 
 
@@ -771,8 +776,8 @@ def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float, fi
             if w.get(name) is None or abs(w[name] - value) > ROW2E_CONSISTENCY_V:
                 raise ValueError(f"centred summary and the loaded-column summary disagree at {key[0]}/{temp} C "
                                  f"{age}: {name} {w.get(name)} vs {value}")
-        points[age] = grade_row2e_point(s0, s1, vref, None if fit_problem else worst_sigma,
-                                        None if fit_problem else worst_bounds, complete_sigma_grid=complete_sigma_grid)
+        points[age] = grade_row2e_point(s0, s1, vref, worst_sigma, worst_bounds,
+                                        complete_sigma_grid=complete_sigma_grid)
 
     def decisions(x: dict) -> dict:
         result = {k: x[k] for k in ("trials", "correct", "errors", "p_correct", "p_correct_ci95",
@@ -799,7 +804,7 @@ def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float, fi
         end_to_end_at_reference=dict(stored0=decisions(cr.get("stored0") or {}),
                                      stored1={lvl: decisions(v) for lvl, v in (cr.get("stored1") or {}).items()}),
         fit_gradeable=fit_problem is None, gradeable=None not in flags,
-        not_gradeable_reason=fit_problem or ("worst_corner_unknown" if None in flags else None),
+        not_gradeable_reason=(fit_problem or "worst_corner_unknown") if None in flags else None,
         points=points,
         corner_grade=("fail" if False in flags else "not_gradable" if None in flags else "pass"),
     )
@@ -834,7 +839,7 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
            for key in M.CENTRED_CORNERS]
     pts = [(c, age, p) for c in out for age, p in c["points"].items()]
     fitted = [c for c in out if c["fit_gradeable"]]
-    fpts = [(c, age, p) for c in fitted for age, p in c["points"].items()]
+    ratio_points = [x for x in pts if x[2]["per_state_margin_ratio"] is not None]
 
     def verdict(flag: str, points: list) -> str:
         flags = {p[flag] for _, _, p in points}
@@ -882,6 +887,11 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
                "the largest lower bound. An incomplete set of usable fits leaves the row NOT_GRADABLE "
                "unless some other point already fails it"),
     )
+    if not complete:
+        grade["basis"] = ("Each available maximum (sigma estimate, lower endpoint, upper endpoint) bounds the "
+                          "corresponding full-grid maximum from below. Every measured point below its known "
+                          "requirement fails. With no usable fit, a negative margin still fails. Other points "
+                          "are ungraded until the full-grid requirement is known.")
     sig = max(fitted, key=lambda c: c["latch_offset"]["sigma_mv"]) if fitted else None
     sig_u = max(fitted, key=lambda c: c["latch_offset"]["sigma_ci95_mv"][1]) if fitted else None
 
@@ -938,12 +948,12 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
             sigma=corner_of(sig) if sig else None, sigma_by_ci_upper=corner_of(sig_u) if sig_u else None,
             temperature_c=sig["temp_c"] if sig else None,
             sigma_range_by_temperature_c_mv={str(t): sigma_range(t) for t in M.CENTRED_TEMPS_C},
-            per_state_margin=at(fpts, lambda p: p["per_state_margin_mv"]),
-            per_state_margin_ratio_inside_window=at([x for x in fpts if x[2]["reference_inside_window"]],
+            per_state_margin=at(pts, lambda p: p["per_state_margin_mv"]),
+            per_state_margin_ratio_inside_window=at([x for x in ratio_points if x[2]["reference_inside_window"]],
                                                     lambda p: p["per_state_margin_ratio"]),
-            per_state_margin_ratio_best=at(fpts, lambda p: -p["per_state_margin_ratio"]),
-            half_window=at(fpts, lambda p: p["half_window_mv"]),
-            half_window_passing_2a=at([x for x in fpts if x[2]["passes_2a"]], lambda p: p["half_window_mv"]),
+            per_state_margin_ratio_best=at(ratio_points, lambda p: -p["per_state_margin_ratio"]),
+            half_window=at(pts, lambda p: p["half_window_mv"]),
+            half_window_passing_2a=at([x for x in pts if x[2]["passes_2a"]], lambda p: p["half_window_mv"]),
             end_to_end_at_reference=dict(
                 stored0=worst_decisions(lambda c: {"stored0": c["end_to_end_at_reference"]["stored0"]}),
                 stored1=worst_decisions(lambda c: c["end_to_end_at_reference"]["stored1"])),

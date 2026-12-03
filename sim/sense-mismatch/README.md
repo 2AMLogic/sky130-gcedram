@@ -866,9 +866,17 @@ take the largest lower and largest upper endpoint of the individual fits'
 95 % intervals separately. These are per-fit intervals. One failing point
 fails the row. If a fit is unidentifiable, has an open interval, or has
 failed samples, missing values or unresolved trials, the full-grid maximum
-is unknown. A point below the requirement from a usable fit can still fail.
-All 15 fits in this campaign are usable, with 128 samples and 10752 stored-'0'
-decisions apiece.
+is unknown. Six times the largest usable sigma gives a lower bound on the
+required margin at every point, including corners with an unusable fit.
+Falling below this bound proves failure. Meeting it leaves the point
+ungraded until all fits are usable. A wrong-sign margin fails even without a fitted bound.
+The extrema of the measured margins and half-windows include all 30 points.
+
+All 15 fits in this campaign are usable. At each of 128 seeds the deck
+instantiates 12 stored-'0' latches at the reference and six separate latches
+at each of 12 probe offsets. This gives 84 distinct latch instances per seed
+and 10,752 instance/seed observations per corner. The profile interval assumes
+independent per-instance mismatch draws. [Centred deck](sense_mismatch_centred_ref.spice)
 
 ### Result: FAIL, 0 of 30 points
 
@@ -921,10 +929,12 @@ shows the local fits alongside the margins graded on the common basis.
 
 * **Six-sigma extrapolation.** Ruling #466 retains the conventional 6-sigma
   multiplier to compare designs at one reference. The macro has no array-yield
-  target from which to derive that multiplier. At a margin of six sigma, a
-  zero-mean Gaussian offset gives `Phi(-6)` = 9.87e-10 one-sided per decision.
-  The fit uses 10,752 stored-'0' decisions per corner across 13 probe offsets. At the
-  committed reference, 12 of 15 corners recorded zero stored-'0' errors in
+  target from which to derive that multiplier. The gf180 SRAM decision reports
+  statistical margins and empirical yield bounds without a numeric yield target.
+  Here six sigma grades the proposed latch margin. [SRAM yield decision](https://github.com/2AMLogic/gf180-sram/blob/41f5f337d7548373e1792aa8b64db2c4ccfe5a2b/spec/target-yield-decision.md)
+
+  At a margin of six sigma, a zero-mean Gaussian offset gives `Phi(-6)` = 9.87e-10 one-sided per decision.
+  At the committed reference, 12 of 15 corners recorded zero stored-'0' errors in
   1,536 trials each, giving an exact one-sided 95 % upper error bound of
   `1 - 0.05^(1/1536)` = 1.95e-3 (rounded). At -40 C, tt and sf each recorded
   2/1,536 errors (two-sided 95 % Wilson error-rate interval 0.000357 to
@@ -949,13 +959,18 @@ shows the local fits alongside the margins graded on the common basis.
   an extracted `C_RBL` (10 fF ASSUMPTION), a supply axis, more than one latch
   with first-pass sizes.
 * `mu` is -4.32 .. +4.15 mV over the grid (its interval excludes zero at 13
-  of 15 corners). The proposed criterion uses latch dispersion alone. A future
+  of 15 corners). At sf/-40 C, budgeting the measured 4.3228 mV mean offset
+  against a hypothetical margin of six times 26.928 mV leaves 5.84 sigma on
+  the adverse side (Gaussian one-sided error of about 2.6e-9). The proposed
+  criterion uses latch dispersion alone. A future
   pass claim needs to budget the fitted mean (for example, require
   `m >= 6 sigma + abs(mu)` for the latch) and demonstrate correct end-to-end
   reads for both stored states over the grid.
-* A yield claim also needs a mismatch-disabled control and a row-specific
-  `klt yield` report for the centred deck. The available stage-only control
-  exercises a different deck, and both items remain open for the centred campaign.
+* The centred deck has no declared seeded-defect negative control or row-specific
+  `klt yield` report. A pass or yield claim needs those records and a
+  mismatch-disabled control. Item 6.analog in the block manifest cites the
+  four-corner stage-only yield report and its control for that earlier deck.
+  The centred campaign supplies the cold offset fits used in this grade.
 
 ### Response (filed, not decided here)
 
