@@ -107,7 +107,8 @@ module tb_refresh_sched;
         for (j = 0; j < N_ROWS; j = j + 1) age[j] = 0;   // array assumed initialised at reset
         #5.2 rst_n = 1;
         repeat (SIM_CYCLES) @(posedge clk);
-        #1;
+        // step past the negedge monitor without landing on the next posedge clk
+        @(negedge clk); #0.25;
         // end of the traffic window: snapshot the window statistics, stop issuing,
         // then drain the outstanding request so its wait counts toward max_stall
         snap_cyc = cyc; snap_ref = n_ref; snap_ext = n_ext; snap_busy = busy_ref;
