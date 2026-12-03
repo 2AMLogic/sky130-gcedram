@@ -58,7 +58,9 @@ Decision criterion, from [`../README.md`](../README.md) "Inputs" and
 `t_dec` from the enable edge crossing 0.9 V to `|d|` crossing 0.9 V. The
 grade is **derived from the raw `dend_v` / `tdec_s` columns** on every replay
 (`test_cold_latch.py` edits a raw value and checks the verdict moves), never
-read from a stored flag.
+read from a stored flag. Each state or group bound requires every measurement
+it uses. A missing input, swing, time or bitline sample gives a null for its
+dependent extrema. Row 2c still uses its own decision swing and time.
 
 ## Results (run `20261203T122309Z`)
 
@@ -153,7 +155,7 @@ python3 -I sim/sense-stage/cold-latch/cold_latch.py reduce --results-dir "$out" 
     sim/sense-stage/cold-latch/results/klt_report_latch_*_20261203T122309Z.json.gz
 python3 -I sim/sense-stage/cold-latch/cold_latch.py summarize --results-dir "$out" --run-id 20261203T122309Z
 cmp sim/sense-stage/cold-latch/results/grades_2c_20261203T122309Z.json "$out/grades_2c_20261203T122309Z.json"
-python3 -I sim/sense-stage/cold-latch/test_cold_latch.py           # 15 checks, stdlib only
+python3 -I sim/sense-stage/cold-latch/test_cold_latch.py           # stdlib only
 ```
 
 To run new simulations, regenerate the requests with `cold_latch.py gen` and

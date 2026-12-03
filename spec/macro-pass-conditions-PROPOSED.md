@@ -223,7 +223,20 @@ the boosted-write results are model extrapolations outside the documented
 | 2b | pass, 30/30: maximum stored-'1' latency 1.24 ns, maximum read disturb 59.0 mV (sampled 24.5 ns after select) | fs/-40 C: 32/32 stored-'1' cases never reach the droop |
 | 2c | pass, 30/30 groups, 1920/1920 cases at the achieved pre-read levels: stored '0' from \|`d_in`\| >= 74.2 mV in <= 0.315 ns, stored '1' from \|`d_in`\| >= 341 mV in <= 0.117 ns; negative control 30/30 | not graded (the baseline's cold levels are the failing input) |
 | 2d | pass, 30/30: minimum pre-read stored '1' 1.0269 V (fs/-40 C, refresh bound) | fs/-40 C 0.8697 / 0.8665 V; ss/-40 C aged 0.8989 V: below 0.9 V |
-| 2e | **NOT graded; #507 owns it (blocked on #485).** The boost does not widen the stored-'0' side: per-state margin at the committed 0.825097 V reference stays 73.6-74.0 mV, below the 161.6 mV the per-decision form needs | #507: 0 of 30 grid points pass 6 sigma |
+| 2e | **Boosted mismatch ungraded.** The row specifies the smallest passing bitline separation (2a) versus six offset sigmas. The minimum boosted latch-free separation is 432.3 mV. | #507 separately evaluates margin per decision at the committed reference. |
+
+For #507's per-decision diagnostic, the 30 boosted groups have latch-free
+stored-zero minima of 73.61–74.02 mV (`V0_min − 0.825097 V`). With the
+latch attached, group minima of stored-zero `V(rbl) − V(ref)` at enable
+span 74.19–94.02 mV. The 161.6 mV comparison is six times the baseline
+worst-corner offset sigma of 26.93 mV. The boosted path needs its own offset
+characterization. [Baseline offset evidence](../sim/sense-mismatch/README.md)
+
+Row 2d grades the absolute 0.9 V floor after write and before read. At
+sf/125 °C the minimum after-write headroom to that floor is 0.3232 V in the
+baseline and 0.4835 V with the boost. A voltage-floor pass supplies no
+independent validation of the retention model’s assumed 0.9 V allowable
+decay from a 1.8 V write. [Retention derivation](../sim/retention/README.md)
 
 Runs (ngspice-47, open_pdks `f6eeac7`, worker PDK stamp `match` on every
 unit): rows 2a, 2b, 2d
@@ -238,7 +251,8 @@ finding
 **Status of -40 C after this evidence: still not met.** Rows 2a to 2d pass
 only with a variant that is not adopted, whose 2.0 V gate stress is
 unresolved, with no extracted-load evidence, and row 2e is ungraded. The cost
-estimate for 4 × 1024 includes 11.9–87.1 µm² per row for the level shifter,
+estimate assumes the same 5.859/14.788 µm NMOS/PMOS driver on both rails.
+The 1 ns loaded-edge target is unverified. For 4 × 1024 the estimate includes 11.9–87.1 µm² per row for the level shifter,
 2863 µm² for the shared reservoir at 0.1 V ripple and 30.2 µm² for the flying
 capacitor. Switching adds 0.919 pJ per write before conversion loss and
 0.413–1.105 µW per row at refresh-only activity. At 1024 rows the 4.91 ns

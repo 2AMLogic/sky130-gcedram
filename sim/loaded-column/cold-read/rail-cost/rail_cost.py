@@ -68,7 +68,7 @@ EXAMPLE_ROWS = (4, 1024)                  # example wordline counts per macro: t
 CELL_PITCH_UM = 2.98                      # drawn x pitch of the committed 4x4 array (spec/density-vs-sram.md (a))
 WL_WIRE_SOURCE = REPO / "layout" / "gain_cell_2t_array.parasitics.summary.json"
 WRITE_PULSE_S = 20e-9                     # loaded-column deck TWPULSE; serialize writes on the shared rail
-T_RISE_S = 1e-9                           # driver output rise-time target (5 % of the 20 ns write pulse; ASSUMPTION)
+T_RISE_S = 1e-9                           # assumed 10–90% rise / 90–10% fall design target
 SHIFTER_MIN_W_PER_DEVICE_UM = 2.0         # ASSUMPTION: functionality floor per device of a cross-coupled shifter
 RIPPLE_V = (0.05, 0.1, 0.2)               # ASSUMPTION: allowed droop of the 2.0 V rail during one write pulse
 PUMP_CLOCK_HZ = 50e6                      # ASSUMPTION: charge-pump clock (no operating clock is declared)
@@ -78,6 +78,9 @@ TOXE_M = 4.148e-9                         # sky130_fd_pr__nfet_01v8 model card `
 REFRESH_INTERVAL_S = 5.029945e-6          # ratified refresh bound: one write-back per row per interval
 AREA_UM2_PER_UM_W = {"compact_2t_cell": 1.399 / 0.84, "sense_latch_generator": 146.0262 / 12.0}
 DIFFUSION_UM = 0.29                       # design card convention: ad = as = 0.29 um * W
+
+# High-side supply connections. The PMOS rail feeds its source and well.
+RAIL_TERMINALS = {"n18": "d", "n20": "d", "p18": "s", "p20": "s", "kn20": "d", "kp20": "s"}
 
 # ---- the estimate's device figures, keyed by the measurement names ----
 BIASES = {"n18": ("nfet", V_BASELINE_V), "n20": ("nfet", V_BOOST_V),
@@ -133,7 +136,7 @@ def build_netlist() -> str:
         "*   gn1   NMOS 1 um, drain = source = bulk = 0 (a driver input gate)",
         "*   n18 / n20   NMOS 1 um on: VGS = VDS = 1.8 V / 2.0 V (2.0 V is OUTSIDE the model-validity range)",
         "*   p18 / p20   PMOS 1 um on: VSG = VSD = 1.8 V / 2.0 V (same flag)",
-        "*   kn20 / kp20  NMOS / PMOS 1 um OFF at 2.0 V (drain-source leakage; 125 C is the point)",
+        "*   kn20 / kp20  NMOS / PMOS 1 um OFF at 2.0 V (current drawn from the high rail, including bulk leakage)",
         "* Gate charge: constant I from t=0, with .ic holding each gate at 0 V in the operating point.",
         "* Q = I * t_cross at 1.8 and 2.0 V, before the ramp current turns off. ASSUMPTION: none of the",
         "* bias values here is a spec value; the 2.0 V bias is the vwl_2p0 variant's write wordline.",
@@ -158,7 +161,7 @@ def build_netlist() -> str:
               f"*      gate and drain at 0 for the PMOS: |VGS| = |VDS| = {v} V) ----"]
         if kind == "nfet":
             L += [f"vd_{name} d_{name} 0 dc {fmt_g6(v)}", f"vg_{name} g_{name} 0 dc {fmt_g6(v)}",
-                  f"XM_{name} d_{name} g_{name} s_{name} 0 {card}", f"vs_{name} s_{name} 0 dc 0"]
+                  f"XM_{name} d_{name} g_{name} 0 0 {card}"]
         else:
             L += [f"vs_{name} s_{name} 0 dc {fmt_g6(v)}", f"XM_{name} 0 0 s_{name} s_{name} {card}"]
         L.append("")
@@ -166,8 +169,7 @@ def build_netlist() -> str:
         card = c["n1"] if kind == "nfet" else c["p1"]
         L += [f"* ---- {name}: {kind} 1 um off with 2.0 V across drain-source ----"]
         if kind == "nfet":
-            L += [f"vd_{name} d_{name} 0 dc {fmt_g6(V_BOOST_V)}", f"XM_{name} d_{name} 0 s_{name} 0 {card}",
-                  f"vs_{name} s_{name} 0 dc 0"]
+            L += [f"vd_{name} d_{name} 0 dc {fmt_g6(V_BOOST_V)}", f"XM_{name} d_{name} 0 0 0 {card}"]
         else:
             L += [f"vs_{name} s_{name} 0 dc {fmt_g6(V_BOOST_V)}", f"vg_{name} g_{name} 0 dc {fmt_g6(V_BOOST_V)}",
                   f"XM_{name} 0 g_{name} s_{name} s_{name} {card}"]
@@ -186,10 +188,10 @@ def measurements() -> list[dict]:
                         "spice": f".meas tran {name}_{tag} WHEN v(g_{name})={fmt_g6(lvl)} RISE=1"})
         out.append({"name": f"{name}_vgmax", "unit": "V",
                     "spice": f".meas tran {name}_vgmax MAX v(g_{name}) FROM=0 TO={fmt_g6(T_STOP_S)}"})
-    for name in ("n18", "n20", "p18", "p20", "kn20", "kp20"):
+    for name, terminal in RAIL_TERMINALS.items():
         # a current, so not `find_at` (which wraps its node in v()): the loaded-column decks' spelling
-        out.append({"name": f"{name}_is", "unit": "A",
-                    "spice": f".meas tran {name}_is FIND i(vs_{name}) AT={fmt_g6(T_SETTLE_S)}"})
+        out.append({"name": f"{name}_i{terminal}", "unit": "A",
+                    "spice": f".meas tran {name}_i{terminal} FIND i(v{terminal}_{name}) AT={fmt_g6(T_SETTLE_S)}"})
     return out
 
 
@@ -259,8 +261,8 @@ def figures(corner: dict) -> dict:
         out[f"qgate_{name}_0to1p8_c"] = _q(meas, name, "t180")
         out[f"qgate_{name}_0to2p0_c"] = _q(meas, name, "t200")
         out[f"vgmax_{name}_v"] = meas.get(f"{name}_vgmax")
-    for name in ("n18", "n20", "p18", "p20", "kn20", "kp20"):
-        v = meas.get(f"{name}_is")
+    for name, terminal in RAIL_TERMINALS.items():
+        v = meas.get(f"{name}_i{terminal}")
         out[f"i_{name}_a_per_um"] = None if v is None else abs(v)
     return out
 
@@ -348,9 +350,11 @@ def estimate(rows: list[dict], run_id: str, wire_ff: float, wire_src: str) -> di
     w = {k: max(e[k] for e in edges) for k in ("baseline_n_pull_um", "baseline_p_pull_um")}
     w["total_um"] = w["baseline_n_pull_um"] + w["baseline_p_pull_um"]
     w["width_required_at_each_corner"] = edges
+    w["geometry_assumption"] = ("The same final-stage widths are assumed at both rails for all area, energy, "
+                                "leakage and pump estimates. Meeting the edge target requires a loaded transient.")
     for polarity in ("n", "p"):
         if max(e[f"boost_{polarity}_pull_um"] for e in edges) > w[f"baseline_{polarity}_pull_um"]:
-            raise GateError(f"reused baseline {polarity}-pull is undersized for the boosted rail")
+            raise GateError(f"reused baseline {polarity}-pull fails the constant-current sizing approximation at the boosted rail")
     w["incremental_width_um"] = 0.0
 
     # Size the baseline pre-stage across the same corners. The measured 1 um
@@ -425,8 +429,8 @@ def estimate(rows: list[dict], run_id: str, wire_ff: float, wire_src: str) -> di
                                            "model-validity range (STRESS_LIMIT_INVENTORY.md section 1)"},
         "assumptions": {"n_cols": n, "n_cols_source": "ASSUMPTION: 1024 cells per wordline, gate count and wire length proportional to columns",
                         "wl_wire_ff_per_cell": wire_ff, "wl_wire_source": wire_src,
-                        "t_rise_s": T_RISE_S, "t_rise_source": "ASSUMPTION: 5 % of the 20 ns write pulse",
-                        "sizing_rule": "W = max over measured corners of Q_corner / edge_time / Id_corner_per_um for each pull, floored at 0.42 um",
+                        "t_rise_s": T_RISE_S, "t_rise_source": "ASSUMPTION: 10–90% rise and 90–10% fall, 5% of the 20 ns pulse",
+                        "sizing_rule": "W = max over measured corners of Q_corner / edge_time / Id_corner_per_um for each pull, floored at 0.42 um. Full-swing Q and full-bias current give a sizing proxy; current falls as the output approaches the rail",
                         "shifter_min_w_per_device_um": SHIFTER_MIN_W_PER_DEVICE_UM,
                         "ripple_v": list(RIPPLE_V), "ripple_source": "ASSUMPTION: allowed droop of the 2.0 V rail during one write",
                         "pump_clock_hz": PUMP_CLOCK_HZ, "pump_drop_v": PUMP_DROP_V,

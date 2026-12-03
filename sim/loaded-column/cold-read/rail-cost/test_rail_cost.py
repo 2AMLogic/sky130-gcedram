@@ -14,7 +14,7 @@ import sys
 sys.path.insert(0, str(HERE))
 import rail_cost as R  # noqa: E402
 
-RUN = "20261203T134650Z"
+RUN = "20261203T143509Z"
 RESULTS = HERE / "results"
 REPORT = RESULTS / f"klt_report_rail_cost_{RUN}.json.gz"
 FIGURES = RESULTS / f"rail_cost_figures_{RUN}.csv"
@@ -80,7 +80,10 @@ class Deck(unittest.TestCase):
                 self.assertIn(f".meas tran {name}_{crossing} WHEN v(g_{name})={rail:g} RISE=1",
                               [m["spice"] for m in meas])
             self.assertTrue(all(m["on_unreached"] == "null" for m in meas if m["name"].startswith(f"{name}_t")))
-        self.assertIn(".meas tran p20_is FIND i(vs_p20) AT=1e-08", [m["spice"] for m in meas])
+        for name in ("n18", "n20", "kn20"):
+            self.assertIn(f".meas tran {name}_id FIND i(vd_{name}) AT=1e-08", [m["spice"] for m in meas])
+        for name in ("p18", "p20", "kp20"):
+            self.assertIn(f".meas tran {name}_is FIND i(vs_{name}) AT=1e-08", [m["spice"] for m in meas])
         self.assertEqual(sorted(R.BIASES), ["n18", "n20", "p18", "p20"])
         self.assertEqual(R.V_BOOST_V, 2.0)
         self.assertGreater(R.V_BOOST_V, R.V_MODEL_VALID_MAX_V)
@@ -181,7 +184,7 @@ class Evidence(unittest.TestCase):
                                10 * powers["refresh_only_per_row_hz"]["incremental_switching_w_from_1p8_supply"]["eta_80"],
                                delta=1e-18)
 
-    def test_both_driver_edges_meet_target_at_all_three_corners(self):
+    def test_reused_geometry_satisfies_constant_current_rule_at_all_three_corners(self):
         e = json.loads(ESTIMATE.read_text())
         w = e["wordline_drive"]
         required = {"n": [], "p": []}

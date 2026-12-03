@@ -1,0 +1,279 @@
+{
+  "run_id": "20261203T143509Z",
+  "kind": "boosted-write-wordline-rail-cost-estimate",
+  "status": "ESTIMATE (ASSUMPTION-DRIVEN; no driver, shifter or pump circuit simulated)",
+  "purpose": "operator finding for issue #534: incremental area and power of the 2.0 V write-wordline path",
+  "measured": {
+    "source_csv": "results/rail_cost_figures_20261203T143509Z.csv",
+    "switched_charge_corner": [
+      "tt",
+      27
+    ],
+    "c_mos_f_per_um2_from_gate_charge": 8.145022222222223e-15,
+    "c_ox_f_per_um2_from_model_toxe": 8.324814963818709e-15,
+    "pdk_open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "ngspice_version": "ngspice-47",
+    "model_validity_note": "the 2.0 V biased figures lie outside the documented 0..1.95 V model-validity range (STRESS_LIMIT_INVENTORY.md section 1)"
+  },
+  "assumptions": {
+    "n_cols": 1024,
+    "n_cols_source": "ASSUMPTION: 1024 cells per wordline, gate count and wire length proportional to columns",
+    "wl_wire_ff_per_cell": 0.5681785,
+    "wl_wire_source": "layout/gain_cell_2t_array.parasitics.summary.json per_row.wl.wl_0 (total 2.272714 fF over 4 cells: ground 2.124706 + coupling 0.148008; wiring only, device gates excluded)",
+    "t_rise_s": 1e-09,
+    "t_rise_source": "ASSUMPTION: 10\u201390% rise and 90\u201310% fall, 5% of the 20 ns pulse",
+    "sizing_rule": "W = max over measured corners of Q_corner / edge_time / Id_corner_per_um for each pull, floored at 0.42 um. Full-swing Q and full-bias current give a sizing proxy; current falls as the output approaches the rail",
+    "shifter_min_w_per_device_um": 2.0,
+    "ripple_v": [
+      0.05,
+      0.1,
+      0.2
+    ],
+    "ripple_source": "ASSUMPTION: allowed droop of the 2.0 V rail during one write",
+    "pump_clock_hz": 50000000.0,
+    "pump_drop_v": 0.2,
+    "pump_eta": [
+      0.5,
+      0.8
+    ],
+    "pump_eta_source": "ASSUMPTION bounds; no boost circuit simulated",
+    "sharing": "one 2.0 V rail, reservoir and pump per macro; one shifter + driver per row; one row written at a time",
+    "refresh_interval_s": 5.029945e-06,
+    "write_pulse_s": 2e-08,
+    "refresh_interval_source": "spec/retention-refresh-budget.md section 7 (one write-back per row per interval)",
+    "area_um2_per_um_w": {
+      "compact_2t_cell": 1.6654761904761906,
+      "sense_latch_generator": 12.168849999999999
+    },
+    "area_source": "this repo's own layouts: the compact 2T cell (spec/density-vs-sram.md) and the sense_latch.gds bbox (146.0262 um^2) over its 12 um of device width",
+    "not_modelled": [
+      "charge-pump / bootstrap circuit and its own device stress",
+      "decoder changes",
+      "IR drop and routing of the 2.0 V rail",
+      "driver layout parasitics",
+      "mismatch",
+      "wordline wire beyond the 4x4 array's extracted wl",
+      "a per-row bootstrap alternative"
+    ]
+  },
+  "rail": {
+    "baseline": {
+      "v_wl_v": 1.8,
+      "q_gate_per_cell_c": 9.494232e-16,
+      "q_gate_total_c": 9.722093568e-13,
+      "c_wire_total_f": 5.818147840000001e-13,
+      "q_total_c": 2.019475968e-12,
+      "energy_per_write_j": 3.6350567424000004e-12
+    },
+    "boost": {
+      "v_wl_v": 2.0,
+      "q_gate_per_cell_c": 1.0768451999999998e-15,
+      "q_gate_total_c": 1.1026894847999998e-12,
+      "c_wire_total_f": 5.818147840000001e-13,
+      "q_total_c": 2.2663190528e-12,
+      "energy_per_write_j": 4.5326381056e-12
+    }
+  },
+  "wordline_drive": {
+    "baseline_n_pull_um": 5.8588219625225495,
+    "baseline_p_pull_um": 14.787657510787184,
+    "total_um": 20.646479473309732,
+    "width_required_at_each_corner": [
+      {
+        "process": "ss",
+        "temp_c": -40,
+        "baseline_n_pull_um": 4.589000611462375,
+        "baseline_p_pull_um": 14.787657510787184,
+        "boost_n_pull_um": 4.132111755561113,
+        "boost_p_pull_um": 12.460266034910486
+      },
+      {
+        "process": "ss",
+        "temp_c": 125,
+        "baseline_n_pull_um": 5.8588219625225495,
+        "baseline_p_pull_um": 12.473720953163516,
+        "boost_n_pull_um": 5.325841507217267,
+        "boost_p_pull_um": 11.177431220608266
+      },
+      {
+        "process": "tt",
+        "temp_c": 27,
+        "baseline_n_pull_um": 4.476830751837196,
+        "baseline_p_pull_um": 12.011967309453848,
+        "boost_n_pull_um": 4.075072648352399,
+        "boost_p_pull_um": 10.59324601664018
+      }
+    ],
+    "geometry_assumption": "The same final-stage widths are assumed at both rails for all area, energy, leakage and pump estimates. Meeting the edge target requires a loaded transient.",
+    "incremental_width_um": 0.0
+  },
+  "level_shifter_per_row": {
+    "devices": 4,
+    "w_per_device_um": 2.0,
+    "total_um": 8.0,
+    "floor_source": "ASSUMPTION (functionality floor of a cross-coupled shifter; not simulated)"
+  },
+  "baseline_prestage_width_um": {
+    "n_um": 0.42,
+    "p_um": 0.42
+  },
+  "incremental_width_um_per_row": 7.16,
+  "incremental_area_um2_per_row": {
+    "compact_2t_cell": 11.924809523809525,
+    "sense_latch_generator": 87.12896599999999
+  },
+  "incremental_area_um2_per_bit_at_n_cols": {
+    "compact_2t_cell": 0.01164532180059524,
+    "sense_latch_generator": 0.08508688085937499
+  },
+  "boosted_supply_per_macro": {
+    "4x1024": {
+      "n_rows": 4,
+      "rail_static_current_a_at_125c": 6.190977341955383e-07,
+      "reservoir": {
+        "ripple_50mv": {
+          "c_f": 4.663397489389325e-11,
+          "area_um2": 5725.457048681938
+        },
+        "ripple_100mv": {
+          "c_f": 2.3316987446946625e-11,
+          "area_um2": 2862.728524340969
+        },
+        "ripple_200mv": {
+          "c_f": 1.1658493723473313e-11,
+          "area_um2": 1431.3642621704846
+        }
+      },
+      "pump": {
+        "refresh_only_per_row_hz": {
+          "row_slot_s": 1.25748625e-06,
+          "write_pulse_fits": true,
+          "switching_current_a": 1.8444072768276804e-06,
+          "rail_average_current_a": 2.4635050110232187e-06,
+          "flying_cap_f": 2.4635050110232186e-13,
+          "flying_cap_area_um2": 30.245528419824193,
+          "incremental_area_um2_per_bit": 0.7179378151503982
+        },
+        "refresh_x10_per_row_hz": {
+          "row_slot_s": 1.2574862499999999e-07,
+          "write_pulse_fits": true,
+          "switching_current_a": 1.8444072768276805e-05,
+          "rail_average_current_a": 1.9063170502472343e-05,
+          "flying_cap_f": 1.9063170502472343e-12,
+          "flying_cap_area_um2": 234.04688142485264,
+          "incremental_area_um2_per_bit": 0.7676940048488915
+        },
+        "refresh_x100_per_row_hz": {
+          "row_slot_s": 1.25748625e-08,
+          "write_pulse_fits": false,
+          "switching_current_a": 0.00018444072768276804,
+          "rail_average_current_a": 0.00018505982541696357,
+          "flying_cap_f": 1.8505982541696356e-11,
+          "flying_cap_area_um2": 2272.060411475137,
+          "incremental_area_um2_per_bit": null
+        }
+      }
+    },
+    "1024x1024": {
+      "n_rows": 1024,
+      "rail_static_current_a_at_125c": 0.0001584890199540578,
+      "reservoir": {
+        "ripple_50mv": {
+          "c_f": 1.0978194378183814e-10,
+          "area_um2": 13478.409362999393
+        },
+        "ripple_100mv": {
+          "c_f": 5.489097189091907e-11,
+          "area_um2": 6739.204681499697
+        },
+        "ripple_200mv": {
+          "c_f": 2.7445485945459534e-11,
+          "area_um2": 3369.6023407498483
+        }
+      },
+      "pump": {
+        "refresh_only_per_row_hz": {
+          "row_slot_s": 4.9120556640625e-09,
+          "write_pulse_fits": false,
+          "switching_current_a": 0.0004721682628678862,
+          "rail_average_current_a": 0.000630657282821944,
+          "flying_cap_f": 6.30657282821944e-11,
+          "flying_cap_area_um2": 7742.8552754749935,
+          "incremental_area_um2_per_bit": null
+        },
+        "refresh_x10_per_row_hz": {
+          "row_slot_s": 4.912055664062499e-10,
+          "write_pulse_fits": false,
+          "switching_current_a": 0.004721682628678862,
+          "rail_average_current_a": 0.00488017164863292,
+          "flying_cap_f": 4.88017164863292e-10,
+          "flying_cap_area_um2": 59916.00164476228,
+          "incremental_area_um2_per_bit": null
+        },
+        "refresh_x100_per_row_hz": {
+          "row_slot_s": 4.9120556640625e-11,
+          "write_pulse_fits": false,
+          "switching_current_a": 0.04721682628678862,
+          "rail_average_current_a": 0.047375315306742674,
+          "flying_cap_f": 4.737531530674267e-09,
+          "flying_cap_area_um2": 581647.465337635,
+          "incremental_area_um2_per_bit": null
+        }
+      }
+    }
+  },
+  "boosted_rail_charge_per_write_c": 2.3193167900107517e-12,
+  "energy_per_write_j": {
+    "baseline": {
+      "final_stage_j": 3.6350567424000004e-12,
+      "prestage_output_j": 8.412028579107332e-14,
+      "total_j": 3.719177028191074e-12
+    },
+    "boost": {
+      "final_stage_j": 4.5326381056e-12,
+      "shifter_output_j": 1.0599547442150274e-13,
+      "total_j": 4.638633580021503e-12
+    },
+    "increment": 9.194565518304294e-13
+  },
+  "power_increment_per_row": {
+    "refresh_only_per_row_hz": {
+      "activity_per_row_hz": 198809.33091713727,
+      "incremental_switching_w_from_1p8_supply": {
+        "eta_50": 1.105000180290626e-06,
+        "eta_80": 4.1334745148024587e-07
+      },
+      "incremental_leakage_w_from_1p8_supply_at_125c": {
+        "eta_50": 3.9366769785354606e-07,
+        "eta_80": 1.6150604753021917e-07
+      }
+    },
+    "refresh_x10_per_row_hz": {
+      "activity_per_row_hz": 1988093.3091713728,
+      "incremental_switching_w_from_1p8_supply": {
+        "eta_50": 1.1050001802906261e-05,
+        "eta_80": 4.133474514802459e-06
+      },
+      "incremental_leakage_w_from_1p8_supply_at_125c": {
+        "eta_50": 3.9366769785354606e-07,
+        "eta_80": 1.6150604753021917e-07
+      }
+    },
+    "refresh_x100_per_row_hz": {
+      "activity_per_row_hz": 19880933.091713727,
+      "incremental_switching_w_from_1p8_supply": {
+        "eta_50": 0.0001105000180290626,
+        "eta_80": 4.133474514802458e-05
+      },
+      "incremental_leakage_w_from_1p8_supply_at_125c": {
+        "eta_50": 3.9366769785354606e-07,
+        "eta_80": 1.6150604753021917e-07
+      }
+    }
+  },
+  "claims": {
+    "spec_changed": false,
+    "boost_adopted": false,
+    "circuit_simulated": false
+  }
+}

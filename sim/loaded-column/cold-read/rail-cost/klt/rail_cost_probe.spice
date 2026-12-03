@@ -10,7 +10,7 @@
 *   gn1   NMOS 1 um, drain = source = bulk = 0 (a driver input gate)
 *   n18 / n20   NMOS 1 um on: VGS = VDS = 1.8 V / 2.0 V (2.0 V is OUTSIDE the model-validity range)
 *   p18 / p20   PMOS 1 um on: VSG = VSD = 1.8 V / 2.0 V (same flag)
-*   kn20 / kp20  NMOS / PMOS 1 um OFF at 2.0 V (drain-source leakage; 125 C is the point)
+*   kn20 / kp20  NMOS / PMOS 1 um OFF at 2.0 V (current drawn from the high rail, including bulk leakage)
 * Gate charge: constant I from t=0, with .ic holding each gate at 0 V in the operating point.
 * Q = I * t_cross at 1.8 and 2.0 V, before the ramp current turns off. ASSUMPTION: none of the
 * bias values here is a spec value; the 2.0 V bias is the vwl_2p0 variant's write wordline.
@@ -33,15 +33,13 @@ ig_gn1 0 g_gn1 pwl(0 3e-07 1e-08 3e-07 1.01e-08 0)
 *      gate and drain at 0 for the PMOS: |VGS| = |VDS| = 1.8 V) ----
 vd_n18 d_n18 0 dc 1.8
 vg_n18 g_n18 0 dc 1.8
-XM_n18 d_n18 g_n18 s_n18 0 sky130_fd_pr__nfet_01v8 L=0.15 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29  nrs=0.29 sa=0 sb=0 sd=0 mult=1 m=1
-vs_n18 s_n18 0 dc 0
+XM_n18 d_n18 g_n18 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29  nrs=0.29 sa=0 sb=0 sd=0 mult=1 m=1
 
 * ---- n20: nfet 1 um on at 2.0 V (gate and drain at the rail for the NMOS; source at the rail,
 *      gate and drain at 0 for the PMOS: |VGS| = |VDS| = 2.0 V) ----
 vd_n20 d_n20 0 dc 2
 vg_n20 g_n20 0 dc 2
-XM_n20 d_n20 g_n20 s_n20 0 sky130_fd_pr__nfet_01v8 L=0.15 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29  nrs=0.29 sa=0 sb=0 sd=0 mult=1 m=1
-vs_n20 s_n20 0 dc 0
+XM_n20 d_n20 g_n20 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29  nrs=0.29 sa=0 sb=0 sd=0 mult=1 m=1
 
 * ---- p18: pfet 1 um on at 1.8 V (gate and drain at the rail for the NMOS; source at the rail,
 *      gate and drain at 0 for the PMOS: |VGS| = |VDS| = 1.8 V) ----
@@ -55,8 +53,7 @@ XM_p20 0 0 s_p20 s_p20 sky130_fd_pr__pfet_01v8 L=0.15 W=1 nf=1 ad=0.29 as=0.29 p
 
 * ---- kn20: nfet 1 um off with 2.0 V across drain-source ----
 vd_kn20 d_kn20 0 dc 2
-XM_kn20 d_kn20 0 s_kn20 0 sky130_fd_pr__nfet_01v8 L=0.15 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29  nrs=0.29 sa=0 sb=0 sd=0 mult=1 m=1
-vs_kn20 s_kn20 0 dc 0
+XM_kn20 d_kn20 0 0 0 sky130_fd_pr__nfet_01v8 L=0.15 W=1 nf=1 ad=0.29 as=0.29 pd=2.58 ps=2.58 nrd=0.29  nrs=0.29 sa=0 sb=0 sd=0 mult=1 m=1
 
 * ---- kp20: pfet 1 um off with 2.0 V across drain-source ----
 vs_kp20 s_kp20 0 dc 2

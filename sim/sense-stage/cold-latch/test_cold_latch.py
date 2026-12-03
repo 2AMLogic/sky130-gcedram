@@ -278,6 +278,29 @@ class Evidence(unittest.TestCase):
             self.assertEqual(group["stored0"]["wrong_sign"], [zero["instance"]])
         self.assertTrue(C.grade_group(rows)["pass_2c"])
 
+    def test_partial_measurement_loss_invalidates_only_dependent_bounds(self):
+        rows = [r for r in committed_rows(RUN)
+                if (r["corner"], r["temp_c"], r["age"]) == ("sf", "125", "fresh")]
+        original = C.grade_group(rows)
+        self.assertTrue(original["pass_2c"])
+        ones = [r for r in rows if r["stored_value"] == "1"]
+        victim = max(ones, key=lambda r: float(r["vrbl_en_v"]))
+        self.assertEqual(victim["instance"], "fr_s0p15")
+        for field, group_fields, state_field in (
+                ("vrbl_en_v", {"latch_loaded_separation_at_enable_v", "max_abs_vrbl_drift_vs_source_v"}, None),
+                ("source_v_rbl_sense_v", {"max_abs_vrbl_drift_vs_source_v"}, None),
+                ("din_v", set(), "min_abs_din_v"),
+                ("dend_v", set(), "min_abs_dend_v"),
+                ("tdec_s", set(), "max_tdec_s")):
+            with self.subTest(field=field):
+                group = C.grade_group([dict(r, **{field: ""}) if r is victim else r for r in rows])
+                for key in ("latch_loaded_separation_at_enable_v", "max_abs_vrbl_drift_vs_source_v"):
+                    self.assertEqual(group[key], None if key in group_fields else original[key])
+                for key in ("min_abs_din_v", "min_abs_dend_v", "max_tdec_s"):
+                    self.assertEqual(group["stored1"][key], None if key == state_field else original["stored1"][key])
+                self.assertEqual(group["stored0"], original["stored0"])
+                self.assertEqual(group["pass_2c"], field not in ("dend_v", "tdec_s"))
+
     def test_in_memory_rows_and_csv_rows_grade_identically(self):
         """The reducer's in-memory rows (bool ``resolves``, ``None`` for a missing value) and the
         rows read back from the CSV (``"True"``/``"False"``, ``""``) must grade the same."""

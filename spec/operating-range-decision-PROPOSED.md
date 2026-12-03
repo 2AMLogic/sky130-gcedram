@@ -420,16 +420,25 @@ for the boosted variant; no mismatch.
   0.32 ns. The two failures of section 5 item 2 (fs/-40 C, both ages) and the
   ss/-40 C conflict of item 3 are thereby addressed **on the schematic deck
   only**.
-* Row 2e is ungraded (#507), and the boost cannot widen the stored-'0' side
-  that binds it: per-state margin at the committed reference stays
-  73.6-74.0 mV.
+  Row 2d tests the absolute 0.9 V stored-level floor at the sampled ages.
+  At sf/125 °C the achieved writes leave 0.3232 V baseline and 0.4835 V
+  boosted above that floor. The retention derivation separately assumes
+  0.9 V of allowable decay from 1.8 V.
+* Row 2e specifies bitline separation versus offset sigma. The separate
+  #507 per-decision diagnostic uses the fixed 0.825097 V reference. Across
+  the 30 boosted groups the latch-free stored-zero minima
+  (`V0_min − 0.825097 V`) span 73.61–74.02 mV. With the latch attached,
+  the group minima of stored-zero `V(rbl) − V(ref)` at enable span
+  74.19–94.02 mV. The 161.6 mV comparison uses six times the baseline
+  worst-corner offset sigma of 26.93 mV. Boosted mismatch remains ungraded.
+  [Baseline offset evidence](../sim/sense-mismatch/README.md)
 * The 2.0 V write-gate stress has no public reliability basis. Time-aligned
   WL and SN samples at fs/-40 C reached 2.01426 V on the first write of zero
   at the campaign timestep and 2.00004 V at a 10 ps maximum step. Both exceed
   the 1.95 V documented model range.
 * The cold boundary is still not located (nothing between -40 C and 27 C was
-  simulated), the supply is still 1.8 V only, and the proposed 27 C to 125 C
-  interval of section 6 stands unchanged.
+  simulated), the supply is still 1.8 V only, and the proposed 27 °C to 125 °C
+  junction-temperature interval rests on simulations at its two endpoints.
 
 The written finding for the operator, with the physical limit, the separate
 stress assessment and the area/power estimate of the boost, is

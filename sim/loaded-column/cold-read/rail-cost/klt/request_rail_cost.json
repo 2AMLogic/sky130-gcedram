@@ -88,14 +88,14 @@
    "spice": ".meas tran gn1_vgmax MAX v(g_gn1) FROM=0 TO=2e-08"
   },
   {
-   "name": "n18_is",
+   "name": "n18_id",
    "unit": "A",
-   "spice": ".meas tran n18_is FIND i(vs_n18) AT=1e-08"
+   "spice": ".meas tran n18_id FIND i(vd_n18) AT=1e-08"
   },
   {
-   "name": "n20_is",
+   "name": "n20_id",
    "unit": "A",
-   "spice": ".meas tran n20_is FIND i(vs_n20) AT=1e-08"
+   "spice": ".meas tran n20_id FIND i(vd_n20) AT=1e-08"
   },
   {
    "name": "p18_is",
@@ -108,9 +108,9 @@
    "spice": ".meas tran p20_is FIND i(vs_p20) AT=1e-08"
   },
   {
-   "name": "kn20_is",
+   "name": "kn20_id",
    "unit": "A",
-   "spice": ".meas tran kn20_is FIND i(vs_kn20) AT=1e-08"
+   "spice": ".meas tran kn20_id FIND i(vd_kn20) AT=1e-08"
   },
   {
    "name": "kp20_is",

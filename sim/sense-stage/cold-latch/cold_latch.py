@@ -379,14 +379,14 @@ def _decided(r: dict) -> str:
 
 
 def _state(rows: list[dict]) -> dict:
-    din = [abs(_num(r, "din_v")) for r in rows if _num(r, "din_v") is not None]
-    dend = [abs(_num(r, "dend_v")) for r in rows if _num(r, "dend_v") is not None]
-    tdec = [_num(r, "tdec_s") for r in rows if _num(r, "tdec_s") is not None]
+    din = [_num(r, "din_v") for r in rows]
+    dend = [_num(r, "dend_v") for r in rows]
+    tdec = [_num(r, "tdec_s") for r in rows]
     return dict(
         n=len(rows), n_resolves=sum(_resolves(r) for r in rows),
-        min_abs_din_v=min(din) if din else None,
-        min_abs_dend_v=min(dend) if dend else None,
-        max_tdec_s=max(tdec) if tdec else None,
+        min_abs_din_v=min(map(abs, din)) if din and None not in din else None,
+        min_abs_dend_v=min(map(abs, dend)) if dend and None not in dend else None,
+        max_tdec_s=max(tdec) if tdec and None not in tdec else None,
         missing_tdec=[r["instance"] for r in rows if _num(r, "tdec_s") is None],
         wrong_sign=[r["instance"] for r in rows if _decided(r) in ("0", "1") and _decided(r) != r["stored_value"]],
         unresolved=[r["instance"] for r in rows if _decided(r) == "unresolved"],
@@ -399,17 +399,19 @@ def grade_group(rs: list[dict]) -> dict:
     s0 = [r for r in rs if r["stored_value"] == "0"]
     s1 = [r for r in rs if r["stored_value"] == "1"]
     x0, x1 = _state(s0), _state(s1)
-    drift = [abs(_num(r, "vrbl_en_v") - float(r["source_v_rbl_sense_v"])) for r in rs if _num(r, "vrbl_en_v") is not None]
-    v0 = [_num(r, "vrbl_en_v") for r in s0 if _num(r, "vrbl_en_v") is not None]
-    v1 = [_num(r, "vrbl_en_v") for r in s1 if _num(r, "vrbl_en_v") is not None]
+    v0 = [_num(r, "vrbl_en_v") for r in s0]
+    v1 = [_num(r, "vrbl_en_v") for r in s1]
+    separation = min(v0) - max(v1) if v0 and v1 and None not in v0 and None not in v1 else None
+    pairs = [(_num(r, "vrbl_en_v"), _num(r, "source_v_rbl_sense_v")) for r in rs]
+    drift = [abs(loaded - source) for loaded, source in pairs if loaded is not None and source is not None]
     return {
         "n": len(rs), "n_resolves": sum(_resolves(r) for r in rs),
         "stored0": x0, "stored1": x1,
         "negative_control_pass": not x0["wrong_sign"],
-        "max_abs_vrbl_drift_vs_source_v": max(drift) if drift else None,
+        "max_abs_vrbl_drift_vs_source_v": max(drift) if drift and len(drift) == len(rs) else None,
         # the column's separation AT THE ENABLE INSTANT with the real latch loaded (row 2a's own
         # caveat is "re-run with the real sense cell loaded"); None if a level is missing
-        "latch_loaded_separation_at_enable_v": (min(v0) - max(v1)) if v0 and v1 else None,
+        "latch_loaded_separation_at_enable_v": separation,
         "pass_2c": (all(_resolves(r) for r in rs) and not x0["wrong_sign"] and not x1["wrong_sign"]),
     }
 
