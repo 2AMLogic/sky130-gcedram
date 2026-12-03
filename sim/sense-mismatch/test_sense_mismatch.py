@@ -5,15 +5,18 @@ Run: python3 -I sim/sense-mismatch/test_sense_mismatch.py
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import gzip
 import hashlib
+import io
 import json
 import random
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -638,6 +641,7 @@ class Row2eGrade(unittest.TestCase):
     are untouched; the grade is a new append-only JSON derived from them."""
 
     AGES = ("fresh", "refresh_bound")
+    CENTRED_SUMMARY = RESULTS / "centred_summary_20261202T030351Z.json"
     ORIGINAL_GRADE = RESULTS / "row2e_grade_20261202T063939Z.json"
     BASELINE_GRADE = RESULTS / "row2e_grade_20261203T191734Z.json"
     DISCLOSURE_GRADE = RESULTS / "row2e_grade_20261203T195415Z.json"   # adds C_SN identification and negative-control status
@@ -964,7 +968,7 @@ class Row2eGrade(unittest.TestCase):
             A.grade_row2e_centred(inconsistent, groups2, run_id="R")
 
     def test_grade_main_writes_a_new_timestamped_file_and_refuses_to_overwrite(self):
-        committed = sorted(RESULTS.glob("centred_summary_[0-9]*.json"))[-1]
+        committed = self.CENTRED_SUMMARY
         with tempfile.TemporaryDirectory() as td:
             src = Path(td) / committed.name                      # the committed campaign, graded into a scratch dir
             src.write_bytes(committed.read_bytes())
@@ -996,12 +1000,36 @@ class Row2eGrade(unittest.TestCase):
             self.assertEqual(A.main(["grade-row2e", str(Path(td) / "mismatch_summary_W.json"), "--run-id", "W"]), 1)
             self.assertEqual(list(Path(td).glob("row2e_grade_*")), [out])        # the refusals wrote nothing
         # the default mode is untouched: its usage still takes the report path
-        import contextlib, io
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as cm:
             A.main(["--help"])
         self.assertEqual(cm.exception.code, 0)
         self.assertIn("klt_report_[cell_]<RUN_ID>.json[.gz]", buf.getvalue())
+
+    def test_grade_main_refuses_other_campaigns_before_publication(self):
+        grade = json.loads(self.DISCLOSURE_GRADE.read_text())
+        centred = M.REPO / grade["sources"]["centred_summary"]["path"]
+        loaded = M.REPO / grade["sources"]["loaded_column_summary"]["path"]
+        for source, section, field, changed in (
+            (centred, "monte_carlo", "seed", 12345),
+            (centred, "assumptions", "c_rbl_f", 2e-14),
+            (centred, "assumptions", "vrbl_v", 0.95),
+            (loaded, "assumptions", "c_sn_ff", "1.106463"),
+        ):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as td:
+                doc = json.loads(source.read_bytes())
+                doc[section][field] = changed
+                altered = Path(td) / source.name
+                altered.write_text(json.dumps(doc))
+                out = Path(td) / "grades"
+                centred_input = altered if source == centred else centred
+                loaded_input = altered if source == loaded else loaded
+                error = io.StringIO()
+                with patch.object(M, "LOADED_COLUMN_SUMMARY", loaded_input), contextlib.redirect_stderr(error):
+                    status = A.main(["grade-row2e", str(centred_input), "--run-id", "other", "--out-dir", str(out)])
+                self.assertEqual(status, 1)
+                self.assertIn(f"{source.name}: expected committed SHA-256", error.getvalue())
+                self.assertFalse(out.exists())
 
     def test_committed_grade_reproduces_from_the_committed_inputs(self):
         docs = sorted(RESULTS.glob("row2e_grade_[0-9]*.json"))
@@ -1013,9 +1041,7 @@ class Row2eGrade(unittest.TestCase):
                 d = json.loads(doc.read_text())
                 centred = M.REPO / d["sources"]["centred_summary"]["path"]
                 loaded = M.REPO / d["sources"]["loaded_column_summary"]["path"]
-                groups = [g for g in json.loads(loaded.read_text())["groups"] if g["scope"] == "column_all_rows"]
-                got = A.grade_row2e_centred(json.loads(centred.read_text()), groups,
-                                            run_id=d["run_id"], sources=A.row2e_sources(centred, loaded))
+                got = A.grade_row2e_from_files(centred, loaded, run_id=d["run_id"])
                 if doc == self.ORIGINAL_GRADE:
                     # The original grade predates the probe-sweep operating-point description.
                     del got["criterion"]["sigma_basis"]
@@ -1041,7 +1067,7 @@ class Row2eGrade(unittest.TestCase):
         self.assertTrue(od["url"].endswith("/issues/534"))
         self.assertEqual((od["n_points_at_target_temp"], od["n_points_fail_at_target_temp"]), (10, 10))
         # a fresh reproduction (a scratch run id) emits the same link, not just the committed bytes
-        committed = sorted(RESULTS.glob("centred_summary_[0-9]*.json"))[-1]
+        committed = self.CENTRED_SUMMARY
         with tempfile.TemporaryDirectory() as td:
             src = Path(td) / committed.name
             src.write_bytes(committed.read_bytes())
@@ -1051,7 +1077,7 @@ class Row2eGrade(unittest.TestCase):
 
     def test_concurrent_grade_writers_publish_exactly_one_file(self):
         import concurrent.futures
-        committed = sorted(RESULTS.glob("centred_summary_[0-9]*.json"))[-1]
+        committed = self.CENTRED_SUMMARY
         with tempfile.TemporaryDirectory() as td:
             srcs = []
             for i in range(6):                                  # separately named copies, one shared run id

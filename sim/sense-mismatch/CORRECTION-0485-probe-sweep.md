@@ -31,20 +31,43 @@ Commit `c2f46046568b3d5fb33c130cb0636eba0def0c50` adds blob
 `f2e5f433739f8779cf811f4369d8b6e876a64b63`. The correction adds
 `criterion.sigma_basis` and assigns a new run ID. [Corrected grade](results/row2e_grade_20261203T191734Z.json)
 
-## Reproduction command
+The grade cited in the proposed spec adds the storage-node capacitance and
+the centred campaign's control status. Commit
+`522419c0bf1014d5a01355690cc265dcc89b0b03` introduced that version.
+[Grade cited in row 2e](results/row2e_grade_20261203T195415Z.json)
 
-Run from the repository root with Python 3.12.3. This reduction reads the
-committed centred and loaded-column summaries for tt, ss, ff, sf and fs at
--40, 27 and 125 C, 1.8 V, fresh and refresh-bound. The input hashes and
-original simulator and PDK provenance are in the grade.
+## Reproduce the grade cited in the spec
+
+Run from the PR checkout root with Python 3.12.3. Both grades use the same
+centred and loaded-column summaries for tt, ss, ff, sf and fs at -40, 27 and
+125 C, 1.8 V, fresh and refresh-bound. Each grade records both input hashes.
 
 ```sh
 out=$(mktemp -d)
-python3 -I sim/sense-mismatch/analyze_sense_mismatch.py grade-row2e \
-  sim/sense-mismatch/results/centred_summary_20261202T030351Z.json \
-  --run-id 20261203T191734Z --out-dir "$out"
+bench=sim/sense-mismatch
+python3 -I "$bench/analyze_sense_mismatch.py" grade-row2e \
+  "$bench/results/centred_summary_20261202T030351Z.json" \
+  --run-id 20261203T195415Z --out-dir "$out" &&
+cmp "$out/row2e_grade_20261203T195415Z.json" \
+  "$bench/results/row2e_grade_20261203T195415Z.json"
+```
+
+## Reproduce the historical probe-sweep correction
+
+Run from the repository root. Extracting the recording revision gives the
+reducer, its imports, its input summaries and the archived grade from the
+same commit.
+
+```sh
+out=$(mktemp -d)
+rev=c2f46046568b3d5fb33c130cb0636eba0def0c50
+git archive "$rev" | tar -x -C "$out"
+bench="$out/sim/sense-mismatch"
+python3 -I "$bench/analyze_sense_mismatch.py" grade-row2e \
+  "$bench/results/centred_summary_20261202T030351Z.json" \
+  --run-id 20261203T191734Z --out-dir "$out" &&
 cmp "$out/row2e_grade_20261203T191734Z.json" \
-  sim/sense-mismatch/results/row2e_grade_20261203T191734Z.json
+  "$bench/results/row2e_grade_20261203T191734Z.json"
 ```
 
 ## Consequences for dependent claims

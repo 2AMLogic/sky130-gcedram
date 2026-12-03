@@ -58,6 +58,7 @@ Definitions (ASSUMPTIONS unless stated; parameters at the top):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -77,7 +78,7 @@ from _evidence_common import measurements_of  # noqa: E402
 from _evidence_common import tdec_in_window  # noqa: E402
 from _evidence_common import PROPOSED_RANGE_STATUS  # noqa: E402
 from _evidence_common import klt_provenance  # noqa: E402
-from _evidence_common import check_new_outputs, load_json, report_run_id, sha256_hex, write_dict_csv, write_summary_json  # noqa: E402
+from _evidence_common import check_new_outputs, load_json, report_run_id, write_dict_csv, write_summary_json  # noqa: E402
 import gen_sense_mismatch as M  # noqa: E402
 import analyze_sense_stage as SS  # noqa: E402  (sim/sense-stage, on sys.path via gen_sense_mismatch)
 
@@ -633,6 +634,9 @@ ROW2E_SIGMA_PER_DECISION = 6.0                       # per stored state, at the 
 ROW2E_SEPARATION_SIGMA = 2 * ROW2E_SIGMA_PER_DECISION   # the same criterion on the full separation
 ROW2E_AGES = ("fresh", "refresh_bound")
 ROW2E_GRADE_PREFIX = "row2e_grade"
+# The operating-point and control disclosures apply to this pair of archived summaries.
+ROW2E_CENTRED_SHA256 = "5001b407c8ec3f56ab865b1d6d41d84ab34a53e61b869cf367e37c4edee32290"
+ROW2E_LOADED_COLUMN_SHA256 = "77dbd0535d8e1d4961319784a74c462676aec5059e6d3fe92ce991cea3047855"
 ROW2E_DECISION_RECORD = "spec/row-2e-per-decision-threshold-decision-PROPOSED.md"
 ROW2E_Q6_RECORD = "spec/macro-pass-conditions-q6-fallback-decision.md"
 ROW2E_COLD_RULING = dict(                             # operator ruling r24-gcedram-cold, option 1 (2026-12-03)
@@ -743,17 +747,24 @@ def write_new_json(path: Path, doc: dict) -> bool:
         os.unlink(tmp)
 
 
-def row2e_sources(centred_summary: Path, loaded_column_summary: Path) -> dict:
-    """Provenance of the two committed inputs of the grade: path (repository-relative when the
-    file is in the repository), sha256 of its bytes and its run id."""
-    def one(path: Path) -> dict:
-        path, resolved = Path(path), Path(path).resolve()
-        rel = resolved.relative_to(M.REPO) if resolved.is_relative_to(M.REPO) else None
-        return dict(path=str(rel if rel is not None else path), sha256=sha256_hex(resolved),
-                    run_id=load_json(resolved).get("run_id"))
-    lc = one(loaded_column_summary)
-    lc["c_sn_ff"] = (load_json(Path(loaded_column_summary).resolve()).get("assumptions") or {}).get("c_sn_ff")
-    return dict(centred_summary=one(centred_summary), loaded_column_summary=lc)
+def grade_row2e_from_files(centred_summary: Path, loaded_column_summary: Path, *, run_id: str) -> dict:
+    """Grade the two archived summaries whose campaign conditions are reported in row 2e."""
+    def read_input(path: Path, expected_sha256: str) -> tuple[dict, dict]:
+        resolved = path.resolve()
+        data = resolved.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != expected_sha256:
+            raise ValueError(f"{path.name}: expected committed SHA-256 {expected_sha256}, got {digest}")
+        doc = json.loads(data)
+        source_path = resolved.relative_to(M.REPO) if resolved.is_relative_to(M.REPO) else path
+        return doc, dict(path=str(source_path), sha256=digest, run_id=doc["run_id"])
+
+    centred, centred_source = read_input(centred_summary, ROW2E_CENTRED_SHA256)
+    loaded, loaded_source = read_input(loaded_column_summary, ROW2E_LOADED_COLUMN_SHA256)
+    loaded_source["c_sn_ff"] = loaded["assumptions"]["c_sn_ff"]
+    groups = [g for g in loaded["groups"] if g["scope"] == "column_all_rows"]
+    return grade_row2e_centred(centred, groups, run_id=run_id,
+                               sources=dict(centred_summary=centred_source, loaded_column_summary=loaded_source))
 
 
 def _row2e_fit_problem(c: dict) -> str | None:
@@ -1026,8 +1037,8 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
 def grade_row2e_main(argv: list[str]) -> int:
     """``grade-row2e <centred_summary.json> [--run-id ID] [--out-dir DIR]``: grade row 2e from the
     committed centred summary and write ``row2e_grade_<RUN_ID>.json`` as a NEW file next to
-    it (exit 2 rather than overwrite; exit 1 and nothing written when the summary is not the
-    committed reference over the Q6 15-point grid)."""
+    it (exit 2 rather than overwrite; exit 1 and nothing written when either input differs
+    from the archived campaign)."""
     ap = argparse.ArgumentParser(prog="analyze_sense_mismatch.py grade-row2e",
                                  description="Grade spec row 2e (per-decision form, issue #466) at the committed "
                                              "centred reference on the Q6 15-point grid (issue #485).")
@@ -1040,8 +1051,7 @@ def grade_row2e_main(argv: list[str]) -> int:
     if not check_new_outputs(out):
         return 2
     try:
-        grade = grade_row2e_centred(load_json(a.centred_summary), M.column_groups(), run_id=run_id,
-                                    sources=row2e_sources(a.centred_summary, M.LOADED_COLUMN_SUMMARY))
+        grade = grade_row2e_from_files(a.centred_summary, M.LOADED_COLUMN_SUMMARY, run_id=run_id)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as e:
         print(f"row 2e grade not produced from {a.centred_summary}: {e}", file=sys.stderr)
         return 1

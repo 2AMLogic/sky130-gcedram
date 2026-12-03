@@ -887,8 +887,10 @@ the fixed 0.825097 V reference, where the nominal stored-'0' common mode is
 
 The **worst-corner probe-sweep sigma is 26.928 mV at sf/-40 C**, giving a 161.568 mV
 requirement for both states at every point. The same corner sets the endpoint
-checks, 155.5968 and 167.8578 mV. All 30 points fail on each basis. The table
-shows the local fits alongside the margins graded on the common basis.
+checks, 155.5968 and 167.8578 mV. All 30 points fail on each basis. Using each
+corner's local sigma also gives 0/30. Even the smallest fitted sigma,
+17.5125 mV, requires 105.075 mV per state. The largest measured margin is
+74.0345 mV. The table shows each local fit and both margins.
 
 | Corner | Samples | Local sigma (mV) [95 % CI] | Margin fresh / refresh-bound (mV) | Margin / 161.568 mV fresh / refresh-bound | S >= 323.136 mV fresh / refresh-bound |
 |---|---:|---|---|---|---|
@@ -1005,7 +1007,18 @@ sense-input capacitance, so these design targets depend on the assumed load.
 | `results/row2e_grade_20261203T191734Z.json` | Worst-corner grade with the stored-'0' probe-sweep operating point: criterion, reference, both input files (path, sha256, run id), the campaign's provenance, all 15 corners x 2 ages with every field of the rule above, `worst_case`, `unresolved_tail`, `claims`, the 30 `failing_points` |
 | `results/row2e_grade_20261203T195415Z.json` | The 20261203T191734Z grade regenerated from the same inputs with two added disclosures (append-only; the earlier grades are kept): `storage_node_capacitance` (`C_SN` = 0.672741 fF from the 2a summary, PROPOSED in `spec/c-sn-re-ratification-PROPOSED.md`, not the ratified retention value, not the bitline load) and `negative_control` (`not_declared` for the centred campaign) |
 
-The [correction record](CORRECTION-0485-probe-sweep.md) links the original grade and identifies the added criterion field.
+The limiting inside-window margin uses the ff/-40 C refresh-bound group from
+loaded-column run `20261114T091445Z`. Commit
+`44c793878eb2ee7991fe8c57a52b0bc35f81e0ee` contains its four
+`klt_report_lc_refresh_bound_sel{0,1,2,3}` reports and the decks matching
+their `environment.netlist_sha256` values. Across 32 stored-'0' cases,
+selected row 0, pattern 14 gives the minimum sense level of 0.8987087 V.
+The December baseline rerun covers ss and fs at -40 C.
+[Archived reports](https://github.com/2AMLogic/sky130-gcedram/tree/44c793878eb2ee7991fe8c57a52b0bc35f81e0ee/sim/loaded-column/results) · [Matching decks](https://github.com/2AMLogic/sky130-gcedram/tree/44c793878eb2ee7991fe8c57a52b0bc35f81e0ee/sim/loaded-column/klt)
+
+The correction record gives byte-for-byte reproduction commands for both
+the grade cited in the spec and the historical probe-sweep correction.
+[Correction record](CORRECTION-0485-probe-sweep.md)
 
 ```
 python3 -I sim/sense-mismatch/analyze_sense_mismatch.py grade-row2e \
@@ -1013,8 +1026,8 @@ python3 -I sim/sense-mismatch/analyze_sense_mismatch.py grade-row2e \
 ```
 
 writes `row2e_grade_<UTC stamp>.json` (a NEW file; exit 2 rather than
-overwrite, exit 1 and nothing written for a summary that is not the committed
-reference over the full 15-point grid). The legacy modes are untouched:
+overwrite). The command verifies the SHA-256 of both committed summaries.
+A different input exits with status 1 before publication. The legacy modes are untouched:
 `test_committed_summaries_reproduce_from_committed_reports` and
 `test_committed_centred_summary_reproduces_from_its_report` still byte-check
 every pre-existing summary, and
