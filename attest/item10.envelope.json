@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 60/60 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 62/62 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 60,
-    "passed_count": 60,
+    "check_count": 62,
+    "passed_count": 62,
     "checks": [
       {
         "check": "present",
@@ -149,6 +149,32 @@
           "python3",
           "-I",
           "sim/loaded-column/cold-read/test_cold_read.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Row 2c latch-decision grade at the cold-read vwl_2p0 levels tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-stage/cold-latch/test_cold_latch.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Boosted write-wordline rail-cost probe and estimate tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/loaded-column/cold-read/rail-cost/test_rail_cost.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -745,7 +771,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:f1abaa8db1d691f22387d28a31c7dd71116df06a8375e510471225f51d937ff7"
+      "content_hash": "sha256:bab3b756167ea09b654168618cf48551785768be19973c2ba66ca45297935291"
     }
   }
 }
