@@ -701,8 +701,8 @@ Worst case on sigma: **sf/-40 C**, sigma 26.93 mV [25.93, 27.98] (10752 decision
 | fs/27 C | [0.5558, 0.8989] / [0.5701, 0.8989] | +269.3 / +255.0 | +73.8 / +73.8 | yes / yes | +79.3, 1536 / 1536 | -120.1 [-760, +78], 1161 / 1536, 0.271 | -49.5 [-714, +78], 894 / 1536, 0.455 |
 | fs/125 C | [0.2413, 0.8990] / [0.2363, 0.8989] | +583.8 / +588.8 | +73.9 / +73.8 | yes / yes | +87.7, 1536 / 1536 | -345.9 [-730, +59], 1508 / 1536, 0.018 | -246.9 [-729, +74], 1457 / 1536, 0.062 |
 
-* Smallest per-state 2a margin at the committed reference: **73.6 mV** (ff/-40 C refresh_bound; stored '1' +575.0 mV, stored '0' +73.6 mV).
-* Reference outside the 2a window: fs/-40 C fresh (stored-'1' margin -47.1 mV); fs/-40 C refresh_bound (stored-'1' margin -49.3 mV).
+* Among the 28 points inside the 2a window, the smallest signed margin is **+73.6117 mV** for stored '0' at ff/-40 C, refresh-bound.
+* Across all 30 points, the smallest signed margin is **-49.3402 mV** for stored '1' at fs/-40 C, refresh-bound. Only fs/-40 C is outside the window, with a negative stored-'1' margin at both ages (-47.1181 mV fresh).
 * Least negative end-to-end stored-'1' differential: fs/-40 C at SN 0.8665059 V, din mean +38.0 mV, P(correct) 0.1647, wrong sign 0.855.
 
 Stored-'0' level at the enable instant with the latch attached: 0.8993 .. 0.9186 V over the grid (2a latch-free: 0.8987087 .. 0.8991315 V).
@@ -737,13 +737,13 @@ sigma nominal-fit vs din-fit (mV): tt/-40 25.10/25.11; tt/27 22.98/23.30; tt/125
    fits agree within ~1 mV at every corner, so the stored-'0' input is static
    and the larger sigma is the latch's at these conditions, not column noise.
 
-2. **The committed reference is inside the 2a window at 13 of 15 corners and
-   outside it at fs/-40 C.** There the stored-'1' sense level (0.8722151 V
+2. **The committed reference is inside the 2a window at 14 of 15 corners
+   at both ages (28 of 30 corner-age points).** Only fs/-40 C lies outside. There the stored-'1' sense level (0.8722151 V
    fresh, 0.8744372 V refresh-bound) lies 47.1 and 49.3 mV ABOVE the
-   reference. End to end the latch agrees: at fs/-40 C a stored '1' at
-   either pre-read level reads with V(rbl) above the reference (mean
-   differential -3.8 and +38.0 mV), is decided correctly in 592 and 253 of
-   1536 trials, and has the wrong sign in 64 % and 86 % of them. The 2a
+   reference. In the fs/-40 C end-to-end trials at the two pre-read levels,
+   the stored-'1' differential has the wrong sign in 64 % and 86 % of trials,
+   respectively. The mean differentials are -3.8 and +38.0 mV, and the
+   latch decides correctly in 592 and 253 of 1536 trials. The 2a
    failure recorded for fs/-40 C (#395) is therefore also a wrong-sign sense
    decision at the committed reference, not only a separation figure.
 
@@ -855,7 +855,7 @@ For grid point `i` (process x temperature x age) with the row 2a quantities
   midpoint would leave each stored state. It is the ruling's wording and an
   **upper bound** on the next quantity.
 * **Per-decision margin (graded)**: `m = min(s0 - V_REF, V_REF - s1) >= 6 sigma`
-  with the **largest** fitted latch offset sigma over all 15 corners (section 4
+  with the **largest** stored-'0' probe-sweep latch offset sigma over all 15 corners (section 4
   of the #466 decision record). `m <= S / 2`, with
   equality only where `V_REF` is the point's midpoint. `m` is reported
   **negative** where the reference lies outside the window; it is never
@@ -876,11 +876,16 @@ All 15 fits in this campaign are usable. At each of 128 seeds the deck
 instantiates 12 stored-'0' latches at the reference and six separate latches
 at each of 12 probe offsets. This gives 84 distinct latch instances per seed
 and 10,752 instance/seed observations per corner. The profile interval assumes
-independent per-instance mismatch draws. [Centred deck](sense_mismatch_centred_ref.spice)
+independent per-instance mismatch draws. At sf/-40 C, the stored-'0' count
+falls from 1,534/1,536 at the fixed reference to 439/768 at +75 mV and
+361/768 at +80 mV. With the bitline precharged to 0.9 V, those probes bracket
+the decision transition near 0.90 V input common mode. The signed margins use
+the fixed 0.825097 V reference, where the nominal stored-'0' common mode is
+0.8625 V and the trials measure decision probability. [Centred deck](sense_mismatch_centred_ref.spice)
 
 ### Result: FAIL, 0 of 30 points
 
-The **worst-corner sigma is 26.928 mV at sf/-40 C**, giving a 161.568 mV
+The **worst-corner probe-sweep sigma is 26.928 mV at sf/-40 C**, giving a 161.568 mV
 requirement for both states at every point. The same corner sets the endpoint
 checks, 155.5968 and 167.8578 mV. All 30 points fail on each basis. The table
 shows the local fits alongside the margins graded on the common basis.
@@ -997,7 +1002,9 @@ sense-input capacitance, so these design targets depend on the assumed load.
 
 | File | Content |
 |---|---|
-| `results/row2e_grade_20261202T063939Z.json` | Worst-corner grade: criterion, reference, both input files (path, sha256, run id), the campaign's provenance, all 15 corners x 2 ages with every field of the rule above, `worst_case`, `unresolved_tail`, `claims`, the 30 `failing_points` |
+| `results/row2e_grade_20261203T191734Z.json` | Worst-corner grade with the stored-'0' probe-sweep operating point: criterion, reference, both input files (path, sha256, run id), the campaign's provenance, all 15 corners x 2 ages with every field of the rule above, `worst_case`, `unresolved_tail`, `claims`, the 30 `failing_points` |
+
+The [correction record](CORRECTION-0485-probe-sweep.md) links the original grade and identifies the added criterion field.
 
 ```
 python3 -I sim/sense-mismatch/analyze_sense_mismatch.py grade-row2e \
@@ -1010,7 +1017,7 @@ reference over the full 15-point grid). The legacy modes are untouched:
 `test_committed_summaries_reproduce_from_committed_reports` and
 `test_committed_centred_summary_reproduces_from_its_report` still byte-check
 every pre-existing summary, and
-`test_committed_grade_reproduces_from_the_committed_inputs` re-derives every
-committed grade from its cited inputs.
+`test_committed_grade_reproduces_from_the_committed_inputs` checks every recorded field in the original and
+corrected grades against their cited inputs.
 `test_committed_margins_match_column_levels` recomputes `separation / 2` and
 `min(s0 - V_ref, V_ref - s1)` for all 30 groups independently.
