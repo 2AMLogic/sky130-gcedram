@@ -956,6 +956,48 @@ class Row2eGrade(unittest.TestCase):
                                             run_id=d["run_id"], sources=A.row2e_sources(centred, loaded))
                 self.assertEqual(got, d)
 
+    def test_committed_grade_carries_the_cold_ruling_and_reproduction_keeps_it(self):
+        d = json.loads(self.BASELINE_GRADE.read_text())
+        od = d["operator_disposition"]
+        self.assertEqual((od["ruling"], od["issue"], od["target_temp_c"], od["disposition"]),
+                         ("r24-gcedram-cold", "#534", -40, "FAIL"))
+        self.assertTrue(od["url"].endswith("/issues/534"))
+        self.assertEqual((od["n_points_at_target_temp"], od["n_points_fail_at_target_temp"]), (10, 10))
+        # a fresh reproduction (a scratch run id) emits the same link, not just the committed bytes
+        committed = sorted(RESULTS.glob("centred_summary_[0-9]*.json"))[-1]
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / committed.name
+            src.write_bytes(committed.read_bytes())
+            self.assertEqual(A.main(["grade-row2e", str(src), "--run-id", "20000101T000002Z"]), 0)
+            got = json.loads((Path(td) / "row2e_grade_20000101T000002Z.json").read_text())
+            self.assertEqual(got["operator_disposition"], od)
+
+    def test_concurrent_grade_writers_publish_exactly_one_file(self):
+        import concurrent.futures
+        committed = sorted(RESULTS.glob("centred_summary_[0-9]*.json"))[-1]
+        with tempfile.TemporaryDirectory() as td:
+            srcs = []
+            for i in range(6):                                  # separately named copies, one shared run id
+                src = Path(td) / f"copy{i}_{committed.name}"
+                src.write_bytes(committed.read_bytes())
+                srcs.append(src)
+            barrier = __import__("threading").Barrier(len(srcs))
+
+            def run(src):
+                barrier.wait()
+                return A.write_new_json(Path(td) / "row2e_grade_C.json", {"src": src.name})
+
+            with concurrent.futures.ThreadPoolExecutor(len(srcs)) as ex:
+                results = list(ex.map(run, srcs))
+            self.assertEqual(sorted(results), [False] * 5 + [True])     # exactly one winner, losers refused
+            self.assertEqual(len(json.loads((Path(td) / "row2e_grade_C.json").read_text())), 1)
+            self.assertEqual(sorted(x.name for x in Path(td).glob("row2e_grade_*")), ["row2e_grade_C.json"])
+            self.assertEqual([x for x in Path(td).glob(".row2e_grade_*")], [])   # no temp file left behind
+            # through the CLI: the loser gets exit 2 and the survivor is untouched
+            before = (Path(td) / "row2e_grade_C.json").read_bytes()
+            self.assertEqual(A.main(["grade-row2e", str(srcs[0]), "--run-id", "C"]), 2)
+            self.assertEqual((Path(td) / "row2e_grade_C.json").read_bytes(), before)
+
     def test_committed_margins_match_column_levels(self):
         d = json.loads(self.BASELINE_GRADE.read_text())
         # independent recompute of the graded quantity from the two committed inputs only

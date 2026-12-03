@@ -90,6 +90,17 @@
   "c_rbl_f": 1e-14,
   "rule": "Q6 fallback (r19-q292): grade on the full 15-point grid, report the fs/-40 C failures as failures"
  },
+ "operator_disposition": {
+  "ruling": "r24-gcedram-cold",
+  "option": 1,
+  "target_temp_c": -40,
+  "disposition": "FAIL",
+  "issue": "#534",
+  "url": "https://github.com/2AMLogic/sky130-gcedram/issues/534",
+  "statement": "the -40 C target is kept; the -40 C read failures are design work (#534), not a spec relaxation; row 2e at -40 C is reported as FAIL, not met",
+  "n_points_at_target_temp": 10,
+  "n_points_fail_at_target_temp": 10
+ },
  "sources": {
   "centred_summary": {
    "path": "sim/sense-mismatch/results/centred_summary_20261202T030351Z.json",

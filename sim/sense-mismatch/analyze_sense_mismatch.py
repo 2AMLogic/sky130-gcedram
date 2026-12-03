@@ -58,8 +58,11 @@ Definitions (ASSUMPTIONS unless stated; parameters at the top):
 from __future__ import annotations
 
 import argparse
+import json
 import math
+import os
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from statistics import NormalDist
@@ -631,6 +634,11 @@ ROW2E_AGES = ("fresh", "refresh_bound")
 ROW2E_GRADE_PREFIX = "row2e_grade"
 ROW2E_DECISION_RECORD = "spec/row-2e-per-decision-threshold-decision-PROPOSED.md"
 ROW2E_Q6_RECORD = "spec/macro-pass-conditions-q6-fallback-decision.md"
+ROW2E_COLD_RULING = dict(                             # operator ruling r24-gcedram-cold, option 1 (2026-12-03)
+    ruling="r24-gcedram-cold", option=1, target_temp_c=-40, disposition="FAIL",
+    issue="#534", url="https://github.com/2AMLogic/sky130-gcedram/issues/534",
+    statement=("the -40 C target is kept; the -40 C read failures are design work (#534), not a spec relaxation; "
+               "row 2e at -40 C is reported as FAIL, not met"))
 ROW2E_CONSISTENCY_V = 1e-9                           # the campaign's margins vs the 2a summary's
 
 
@@ -699,6 +707,26 @@ def grade_row2e_point(stored0_rbl_min_v: float, stored1_rbl_max_v: float, refere
 def row2e_run_id() -> str:
     """A new run id in the repository's UTC form (``20261202T030351Z``): every grade is a NEW file."""
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+
+
+def write_new_json(path: Path, doc: dict) -> bool:
+    """Publish ``doc`` at ``path`` atomically and without overwrite (append-only evidence): the
+    bytes are written to a private temp file in the same directory, then hard-linked to ``path``,
+    which fails if ``path`` exists, so concurrent writers cannot replace each other and a reader
+    never sees a partial file. False (nothing published) for the writer that loses the race."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(doc, indent=1) + "\n")
+        try:
+            os.link(tmp, path)
+        except FileExistsError:
+            print(f"refusing to overwrite existing evidence file {path}", file=sys.stderr)
+            return False
+        return True
+    finally:
+        os.unlink(tmp)
 
 
 def row2e_sources(centred_summary: Path, loaded_column_summary: Path) -> dict:
@@ -896,6 +924,11 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
         grid=dict(process=list(M.CENTRED_PROCESSES), temperature_c=list(M.CENTRED_TEMPS_C), supply_v=M.VDD_V,
                   ages=list(ROW2E_AGES), n_corners=len(out), n_points=len(pts), c_rbl_f=M.G.C_RBL_F,
                   rule="Q6 fallback (r19-q292): grade on the full 15-point grid, report the fs/-40 C failures as failures"),
+        operator_disposition=dict(
+            ROW2E_COLD_RULING,
+            n_points_at_target_temp=sum(1 for c, _a, _p in pts if c["temp_c"] == ROW2E_COLD_RULING["target_temp_c"]),
+            n_points_fail_at_target_temp=sum(1 for c, _a, p in pts if c["temp_c"] == ROW2E_COLD_RULING["target_temp_c"]
+                                             and p["per_state_margin_pass"] is False)),
         sources=sources or {},
         provenance={k: summary[k] for k in ("klt_status", "corner_count", "klt_errored", "monte_carlo", "batch_job_ids",
                                             "worker_pdk_stamp_comparisons", "netlist_sha256", "models_lib_sha256",
@@ -976,8 +1009,8 @@ def grade_row2e_main(argv: list[str]) -> int:
     except (OSError, ValueError, KeyError, TypeError, IndexError) as e:
         print(f"row 2e grade not produced from {a.centred_summary}: {e}", file=sys.stderr)
         return 1
-    out.parent.mkdir(parents=True, exist_ok=True)
-    write_summary_json(out, grade)
+    if not write_new_json(out, grade):
+        return 2
     g = grade["grade"]
     print(f"wrote {out.name}: row 2e {g['point']} at V_ref = {grade['reference']['reference_v']} V "
           f"({g['n_points_fail']} of {grade['grid']['n_points']} grid points below 6 sigma)")
