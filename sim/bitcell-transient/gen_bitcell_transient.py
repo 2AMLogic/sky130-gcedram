@@ -191,7 +191,7 @@ def hold_measurements(stored: int, window: float) -> list[dict]:
         find_at("v_sn_after_write_settled_v", "sn", g(t_pre)),
         find_at("v_sn_read_gate_v", "sn", g(t_rend)),
         find_at("v_sn_hold_start_v", "sn", g(th)),
-        find_at("v_sn_slope_end_v", "sn", g(th + 0.02 * window)),
+        find_at("v_sn_slope_end_v", "sn", g(th + R.HOLD_SLOPE_WINDOW_FRACTION * window)),
         find_at("v_sn_hold_end_v", "sn", g(tstop - HOLD_END_BACKOFF_S)),
     ]
     if stored == 1:
