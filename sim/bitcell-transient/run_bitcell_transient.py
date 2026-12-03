@@ -67,7 +67,7 @@ points cannot drift apart. Per (corner, temp, stored value):
                              decay starts from, and the reference the
                              sense-margin threshold is taken below.
   dvdt_hold_start_v_per_s    Secant slope of V(sn) over the first 2 % of the
-                             hold window.
+                             hold window (HOLD_SLOPE_WINDOW_FRACTION).
   t_ret_tran_s               SIMULATED time, from THOLD_START, for V(sn) to
                              fall by delta_v (default 0.9 V) -- linearly
                              interpolated between the two bracketing
@@ -184,6 +184,13 @@ HOLD_WINDOW_ATTEMPTS = 3
 # asymptotically; growing the window would never resolve it, so it is
 # reported as unreachable rather than retried.
 THRESHOLD_FLOOR_V = 0.05
+
+# dvdt_hold_start_v_per_s is the secant slope of V(sn) over the first
+# HOLD_SLOPE_WINDOW_FRACTION of the hold window -- the interval the README
+# defines t_ret_linear_extrap_s on. The single definition behind this
+# driver's measure(), the generator's slope-end `.meas` card and the batch
+# reducer's divisor: the sample instant and the divisor must move together.
+HOLD_SLOPE_WINDOW_FRACTION = 0.02
 
 CSV_FIELDS = [
     "timestamp_utc",
@@ -553,7 +560,7 @@ def measure(
     v_hold_start = interp_at(t, vsn, t_hold)
     v_hold_end = interp_at(t, vsn, t_hold + hold_window)
 
-    slope_window = 0.02 * hold_window
+    slope_window = HOLD_SLOPE_WINDOW_FRACTION * hold_window
     dvdt = (interp_at(t, vsn, t_hold + slope_window) - v_hold_start) / slope_window
 
     threshold = v_hold_start - delta_v
