@@ -17,8 +17,12 @@ named knob differs. Evidence is new and timestamped (append-only):
 
 | Run | Content | Files |
 |---|---|---|
-| `20261203T100124Z` | baseline, `rd_w_0p84`, `rwl_m0p2`, `vwl_2p0` at fs and ss, -40 C, fresh and 5.029945 us refresh bound (all 4 rows x 16 patterns) | `results/summary_20261203T100124Z.json` |
-| `20261203T100915Z` | `rwl_m0p2` and `vwl_2p0` on the full 15-point grid (5 corners x -40/27/125 C), both ages | `results/summary_20261203T100915Z.json` |
+| `20261203T100124Z` | baseline, `rd_w_0p84`, `rwl_m0p2`, `vwl_2p0` at fs and ss, -40 C, fresh and 5.029945 us refresh bound (all 4 rows x 16 patterns) | `results/grades_20261203T100124Z.json` |
+| `20261203T100915Z` | `rwl_m0p2` and `vwl_2p0` on the full 15-point grid (5 corners x -40/27/125 C), both ages | `results/grades_20261203T100915Z.json` |
+
+The `grades_<run>.json` files give the independent spec grades used below.
+The archived `summary_<run>.json` files predate the correction and combine the
+2a and 2b criteria and check only the pre-read part of 2d.
 
 Rows: `results/cold_read_results.csv` (`variant` column). Raw fleet reports:
 `results/klt_report_<variant>_<age>_sel<row>_<run>.json.gz`. Tooling: ngspice-47
@@ -26,9 +30,31 @@ on the batch fleet; the submitting client was a throwaway
 `uvx --from klayout-tools==0.9.0` because the fleet runner is klt 0.9.0 and
 this host's klt 0.10.1 is refused (`batch_runner_version_mismatch`).
 
-Reproduce: `python3 -I cold_read.py gen`; `PDK_ROOT=~/.ciel klt sim --backend batch
---wait-for-capacity 600 --batch-set klt/<variant>/request_lc_*.json -o OUT`;
-`cold_read.py reduce`; `cold_read.py summarize`.
+To replay the two measured runs from this directory, use an empty output directory.
+The reducer checks each report's repo-relative netlist path, deck SHA-256, corner
+set and worker PDK pin before appending. The summary requires each expected
+corner, temperature and age to contain 64 successful, distinct selected-row and
+pattern pairs. An incomplete run produces an error before any grades are issued.
+
+```bash
+out=$(mktemp -d)
+for run in 20261203T100124Z 20261203T100915Z; do
+    case "$run" in
+        20261203T100124Z) variants=(baseline rd_w_0p84 rwl_m0p2 vwl_2p0);;
+        20261203T100915Z) variants=(rwl_m0p2_grid vwl_2p0_grid);;
+    esac
+    for variant in "${variants[@]}"; do
+        python3 -I cold_read.py reduce --results-dir "$out" --run-id "$run" --variant "$variant" \
+            results/klt_report_"${variant}"_*_"${run}".json.gz || exit 1
+    done
+    python3 -I cold_read.py summarize --results-dir "$out" --run-id "$run" || exit 1
+    cmp "results/grades_${run}.json" "$out/grades_${run}.json" || exit 1
+done
+```
+
+To run new simulations, regenerate the requests with `python3 -I cold_read.py gen`
+and submit the chosen variant with `PDK_ROOT=~/.ciel klt sim --backend batch
+--wait-for-capacity 600 --batch-set klt/<variant>/request_lc_*.json -o OUT`.
 
 ## 1. Baseline reproduces the issue table
 
@@ -66,29 +92,34 @@ margin at the reference stays negative (-31.2 / -33.7 mV) and aged fs is below
 0.9 V. **Sizing alone does not recover fs/-40 C.** Geometry and run IDs
 `20261203T100124Z` are shared evidence for #507.
 
-| Variant (all fs and ss, -40 C, both ages) | Row 2a (all 4 groups) | Row 2d pre-read >= 0.9 V | Min sep (mV) | Min stored '1' pre-read (V) |
-|---|---|---|---:|---:|
-| baseline | 2/4 | 1/4 (fs fail both, ss aged fail) | 24.5 | 0.8665 |
-| `rd_w_0p84` | 2/4 | 2/4 | 38.1 | 0.8884 |
-| `rwl_m0p2` (selected RWL -0.2 V) | 4/4 | 1/4 | 866.6 | 0.8665 |
-| `vwl_2p0` (write WL 2.0 V) | 4/4 | 4/4 | 491.4 | 1.0269 |
+Each cell in the grade columns counts the groups that meet the corresponding
+proposed spec row. Row 2a requires at least 100 mV of separation across all
+64 cases. Row 2b requires all 32 stored-'1' cases to reach 0.1 V of droop
+within 10 ns and both selected and unselected read disturb to stay within
+0.1 V across all 64 cases. Row 2d requires every selected stored '1' to be
+at least 0.9 V both after write and before read.
+[Proposed spec rows 2a–2d](../../../spec/macro-pass-conditions-PROPOSED.md)
 
-Full 15-point grid, both ages (30 groups), regression check at 27 and 125 C:
-
-| Variant | Row 2a | Row 2d | Min sep (mV) | Max read disturb (V) | Max latency (ns) |
+| Variant at fs and ss, -40 C, both ages | Row 2a | Row 2b | Row 2d | Min sep (mV) | Min stored '1' after write / pre-read (V) |
 |---|---:|---:|---:|---:|---:|
-| `rwl_m0p2` | 30/30 | 27/30 | 601.6 (sf/125 fresh) | 0.072 | 0.39 |
-| `vwl_2p0` | 30/30 | 30/30 | 432.3 (sf/125 fresh) | 0.059 | 1.24 |
+| baseline | 2/4 | 2/4 | 1/4 | 24.5 | 0.8697 / 0.8665 |
+| `rd_w_0p84` | 2/4 | 2/4 | 2/4 | 38.1 | 0.8910 / 0.8884 |
+| `rwl_m0p2` (selected RWL -0.2 V) | 4/4 | 4/4 | 1/4 | 866.6 | 0.8697 / 0.8665 |
+| `vwl_2p0` (write WL 2.0 V) | 4/4 | 4/4 | 4/4 | 491.4 | 1.0307 / 1.0269 |
 
-Criteria are the cold-corner study's (separation >= 0.1 V over all 64 cases,
-stored-'1' droop within 10 ns, |read disturb| <= 0.1 V); 2d is evaluated as
-the pre-read minimum stored '1'.
+The full 15-point grid covers both ages (30 groups), including regression checks
+at 27 and 125 C.
+
+| Variant | Row 2a | Row 2b | Row 2d | Min sep (mV) | Max read disturb (V) | Max latency (ns) |
+|---|---:|---:|---:|---:|---:|---:|
+| `rwl_m0p2` | 30/30 | 30/30 | 27/30 | 601.6 (sf/125 fresh) | 0.072 | 0.39 |
+| `vwl_2p0` | 30/30 | 30/30 | 30/30 | 432.3 (sf/125 fresh) | 0.059 | 1.24 |
 
 ## 4. Verdict, and what is NOT established
 
 * **Row 2a (read discharge): recoverable by a periphery lever.** `vwl_2p0` is
-  the only variant that clears 2a *and* 2d at every one of the 30 points. It
-  raises the stored level itself (>= 1.027 V). `rwl_m0p2` clears 2a but leaves
+  the only variant that clears 2a, 2b and 2d in all 30 groups. It
+  raises the stored level itself (>= 1.027 V). `rwl_m0p2` clears 2a and 2b but leaves
   the stored level 0.8665-0.9 V at cold (2d fails at fs -40 C both ages and ss
   -40 C aged), so it does not address the storage-level link.
 * **Row 2c (latch decision at the achieved levels): NOT run.** No latch
