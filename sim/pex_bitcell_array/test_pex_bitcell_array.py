@@ -157,8 +157,9 @@ def test_bench_shape() -> None:
 def test_write_wordline_tracks_template() -> None:
     template = G.TEMPLATE.read_text()
     original = next(line for line in template.splitlines() if line.split()[:1] == ["vwl"])
-    waveform = "0 pwl(0 0 1n 0\n* rising edge\n\n+ 2n 1.8 4n 1.8)"
-    pulse = f"VWL\n+ WL\n+ {waveform}"
+    continuation = r"\\"
+    waveform = f"0 pwl(0 0 1n 0\n* rising edge\n\n+ 2n 1.8 {continuation}\n4n 1.8)"
+    pulse = f"VWL\n+ WL {continuation}\n{waveform}"
     with tempfile.TemporaryDirectory() as td:
         path = Path(td) / "template.spice"
         path.write_text(template.replace(original, pulse))
@@ -196,6 +197,43 @@ def test_write_wordline_tracks_template() -> None:
                             for r in (1, 2, 3)
                         ),
                     )
+
+
+def test_bias_tokens_in_stimulus() -> None:
+    sources = (
+        ("vwl", "wl", "VSN_INIT"),
+        ("vbl", "bl", "VBL_DATA"),
+        ("vrwl", "rwl", "VRBL"),
+        ("vrbl", "rbl", "VBL_DATA"),
+    )
+    vdd = G.params()["VDD"]
+    params = [line for line in G.TEMPLATE.read_text().splitlines() if line.startswith(".param ")]
+    cards = [f"{source} {net} 0 dc @@{bias}@@" for source, net, bias in sources]
+    single_cell = [f"{source} {net} 0 dc {{{bias}}}" for source, net, bias in sources]
+    single_cell.append(".ic v(sn)={VRBL}")
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "template.spice"
+        path.write_text("\n".join([*params, *cards, ".ic v(sn)=@@VRBL@@"]))
+        with mock.patch.object(G, "TEMPLATE", path):
+            for stored, data, initial in ((0, 0, vdd), (1, vdd, 0)):
+                deck = G.render_deck(stored, 0.6).splitlines()
+                check(f"batch d{stored} resolves bias tokens on all five cards",
+                      all(card in deck for card in single_cell))
+                check(f"batch d{stored} supplies the corresponding stored-value biases",
+                      f".param VBL_DATA = {data:g}" in deck and f".param VSN_INIT = {initial:g}" in deck)
+            for name, cell in pex_bench.CELLS.items():
+                deck = pex_bench.build_bench(cell["reference"].read_text(), cell,
+                                             "schematic", "ref.spice", "0" * 64).splitlines()
+                if name == "bitcell":
+                    check("PEX bitcell resolves bias tokens on all five cards",
+                          all(card in deck for card in single_cell))
+                else:
+                    check("PEX selected array sources resolve bias tokens",
+                          all(f"{source}_0 {net}_0 0 dc {{{bias}}}" in deck
+                              for source, net, bias in sources if source != "vrbl"))
+                    check("PEX array keeps its own read-bitline bias and initial conditions",
+                          all(f"vrbl_{c} rbl_{c} 0 dc {{VRBL}}" in deck for c in range(4))
+                          and all(f".ic v({sn})={{VSN_INIT}}" in deck for sn in cell["sn_nets"]))
 
 
 def test_reduce_t_ret() -> None:
@@ -446,6 +484,7 @@ def main() -> int:
     test_hold_measurements_for()
     test_bench_shape()
     test_write_wordline_tracks_template()
+    test_bias_tokens_in_stimulus()
     test_param_block_tracks_vdd()
     test_check_pdk_root_fails_closed()
     test_reduce_t_ret()

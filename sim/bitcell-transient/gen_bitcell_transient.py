@@ -127,14 +127,18 @@ def _logical_cards(text: str) -> Iterator[str]:
     """Keep the original lines from a card's start through its last continuation."""
     lines = text.splitlines()
     start = end = 0
+    backslash_continuation = False
     for i, line in enumerate(lines):
         stripped = line.lstrip()
-        if not stripped or stripped.startswith(("*", "$", "//")):
+        if not stripped:
             continue
-        if not stripped.startswith("+"):
+        if not backslash_continuation and not stripped.startswith("+"):
+            if stripped.startswith(("*", "$", "//", ";")):
+                continue
             if start < end:
                 yield "\n".join(lines[start:end])
             start = i
+        backslash_continuation = line.rstrip().endswith(r"\\")
         end = i + 1
     if start < end:
         yield "\n".join(lines[start:end])
@@ -143,7 +147,7 @@ def _logical_cards(text: str) -> Iterator[str]:
 def spice_card_code(card: str) -> str:
     """Mask comments and continuation markers so token offsets still index the raw card."""
     return re.sub(
-        r"^[ \t]*(?:\*.*|\+)|(?:(?<!\S)\$|;|//).*",
+        r"^[ \t]*(?:\*.*|\+)|(?:(?<!\S)\$|;|//).*|\\\\(?=[ \t]*$)",
         lambda match: " " * len(match[0]),
         card,
         flags=re.MULTILINE,
@@ -151,7 +155,7 @@ def spice_card_code(card: str) -> str:
 
 
 def stimulus_cards() -> dict[str, str]:
-    """Read the five named bench cards in deck order, including any '+' continuations."""
+    """Read the five logical stimulus cards, binding bias tokens to the deck parameters."""
     matches = {name: [] for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)")}
     for card in _logical_cards(TEMPLATE.read_text()):
         code = spice_card_code(card)
@@ -159,7 +163,10 @@ def stimulus_cards() -> dict[str, str]:
         if name in matches:
             matches[name].append(card)
         elif name == ".ic":
-            assignments = re.finditer(r"[\s,]v\s*\(\s*sn\s*\)\s*=", code, re.IGNORECASE)
+            # The closing parenthesis can itself separate the node from its value.
+            assignments = re.finditer(
+                r"[\s,]v\s*\(\s*sn\s*\)(?=[\s,=]*[^\s,=])", code, re.IGNORECASE
+            )
             for _ in assignments:
                 matches[".ic v(sn)"].append(card)
     for name, cards in matches.items():
@@ -167,13 +174,14 @@ def stimulus_cards() -> dict[str, str]:
             raise GenError(
                 f"{TEMPLATE}: expected one {name} stimulus definition, found {len(cards)}"
             )
-    return {name: cards[0] for name, cards in matches.items()}
+    return {
+        name: re.sub(r"@@(VRBL|VBL_DATA|VSN_INIT)@@", r"{\1}", cards[0])
+        for name, cards in matches.items()
+    }
 
 
 def single_cell_stimulus() -> str:
-    """The five write/read/hold stimulus cards of the template's bench,
-    verbatim -- the single definition shared by this generator's decks and
-    the pex_bitcell_array bench."""
+    """The template's write/read/hold stimulus shared by batch and PEX bitcell decks."""
     return "\n".join(stimulus_cards().values())
 
 

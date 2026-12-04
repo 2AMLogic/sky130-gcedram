@@ -50,8 +50,10 @@ class Generator(unittest.TestCase):
                         self.assertIn(name, str(caught.exception))
 
     def test_waveforms_include_continuations_across_comments_and_blanks(self):
+        continuation = r"\\"
         cards = [
-            f"{source} {source[1:]} 0 pwl(0 0\n* rising edge\n+ 2n 1.8\n\n+ 4n 1.8)"
+            f"{source} {source[1:]} 0 pwl(0 0\n* rising edge\n+ 2n 1.8\n\n+ 3n 1.8 "
+            f"{continuation}\n4n 1.8)"
             for source in ("vwl", "vbl", "vrwl", "vrbl")
         ]
         cards.append(".ic v(sn)=0")
@@ -62,6 +64,7 @@ class Generator(unittest.TestCase):
                 self.assertEqual(G.single_cell_stimulus(), "\n".join(cards))
 
     def test_storage_node_assignments_on_logical_ic_cards(self):
+        continuation = r"\\"
         template = G.TEMPLATE.read_text()
         original = next(line for line in template.splitlines() if line.startswith(".ic "))
         with tempfile.TemporaryDirectory() as td:
@@ -69,6 +72,9 @@ class Generator(unittest.TestCase):
             with mock.patch.object(G, "TEMPLATE", path):
                 for card in (
                     ".ic v(bl)=0 V(SN)=1.2",
+                    ".ic v(sn) 1.2",
+                    ".ic v(sn)1.2",
+                    f".ic v(bl)=0 {continuation}\nV(SN) 1.2",
                     ".ic v(bl)=0 ; v(sn)=8\n* v(sn)=9 is a comment\n+ V(SN) = 1.2",
                     ".ic; initial voltages\n+ v(bl)=0,v(sn)=1.2",
                 ):
@@ -77,6 +83,9 @@ class Generator(unittest.TestCase):
                         self.assertIn(card, G.single_cell_stimulus())
                 for duplicate in (
                     original + "\n.ic v(bl)=0 v(sn)=1.2",
+                    original + "\n.ic v(sn) 1.2",
+                    original + " V(SN)1.2",
+                    f"{original} {continuation}\nV(SN) 1.2",
                     original + "\n+ V(SN)=1.2",
                 ):
                     with self.subTest(duplicate=duplicate):
