@@ -136,22 +136,17 @@ class ReduceCli(unittest.TestCase):
         run = report.stem.split("klt_report_", 1)[1]
         with tempfile.TemporaryDirectory() as d:
             gz = Path(d) / f"klt_report_{run}.json.gz"
-            gz.write_bytes(gzip.compress(report.read_bytes()))
+            gz_bytes = gzip.compress(report.read_bytes())
+            gz.write_bytes(gz_bytes)
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(M.cmd_reduce(gz), 0)
             out = Path(d) / f"{M.RESULT_PREFIX}{run}.json"
             self.assertEqual(sorted(p.name for p in Path(d).iterdir()), [out.name, gz.name])
             doc = json.loads(out.read_text())
-            volatile = ("report", "report_sha256")   # the gz copy: a different path, different bytes
-
-            def stable(inputs: dict) -> dict:
-                return {k: v for k, v in inputs.items() if k not in volatile}
-
-            self.assertEqual({k: v for k, v in doc.items() if k != "inputs"},
-                             {k: v for k, v in committed.items() if k != "inputs"})
-            self.assertEqual(stable(doc["inputs"]), stable(committed["inputs"]))
-            self.assertEqual((doc["inputs"]["report"], doc["inputs"]["report_sha256"]),
-                             (str(gz), "sha256:" + hashlib.sha256(gz.read_bytes()).hexdigest()))
+            expected = copy.deepcopy(committed)
+            expected["inputs"]["report"] = M.CA.rel(gz)
+            expected["inputs"]["report_sha256"] = "sha256:" + hashlib.sha256(gz_bytes).hexdigest()
+            self.assertEqual(doc, expected)
 
 
 class Generated(unittest.TestCase):
