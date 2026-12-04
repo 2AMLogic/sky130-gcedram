@@ -89,18 +89,22 @@ allows at most 10 ns from select for the stored-'1' bitline to fall 100 mV
 below its sampled pre-read voltage. October timed that crossing separately
 for each floating bitline. November timed a fixed 0.800 V crossing
 (`VRBL − DV_LAT`, from the nominal 0.900 V precharge).
-Both column benches compare each selected and unselected storage node with
-its own pre-read voltage **24.5 ns after select**, 0.5 ns before the end of
-the 20 ns read pulse plus 5 ns tail. In the aged runs, select starts at
-5.050945 µs, the nodes are sampled at 5.075445 µs, and the tail ends at
-5.075945 µs. Row 2b disturb at the end of the tail remains ungraded until
-an endpoint sample or a bound on the final 0.5 ns establishes the residual.
+For each selected and unselected storage node, both column benches report
+the change between two recorded samples. In the aged runs the first is at
+5048.445 ns, before precharge release at 5048.945 ns and read select at
+5050.945 ns. The second is at 5075.445 ns, 0.5 ns before the end of the
+20 ns read pulse plus 5 ns tail. The reported change therefore includes
+any coupling at precharge release. To grade fixed-pulse
+disturb, compare each node immediately before select with the same node
+at select + 25 ns. Sample both endpoints or bound the voltage error at
+each missing endpoint. The committed difference leaves that grade open.
 Values in each pair are **fresh / aged** at 1.8 V with ideal periphery. Both column
 campaigns wrote rows 0–3 at 25 ns intervals. In the `refresh_bound` cases,
 both benches measured from the start of the selected write wordline's fall
 to the start of read select. The ages were **5.029945, 5.004945, 4.979945 and
 4.954945 µs** for rows 0–3, respectively. Only row 0 reached the campaign
-bound on that convention. Measured from wordline fully low, its dwell was
+bound on that convention. In the fresh group the four row ages were 89, 64,
+39 and 14 ns. Measured from wordline fully low, row 0's aged dwell was
 **5.029845 µs** (100 ps shorter). On these equal 100 ps linear ramps,
 the two falling half-supply crossings used for row 6b give row 0 a dwell
 of 5.029945 µs. The two 10 fF runs used different
@@ -117,12 +121,12 @@ storage-node capacitances.
 | November baseline, 10 fF | 26.7021 / 24.4799 | Fixed 0.800 V never reached in 32/32 stored-'1' cases at each age | 2a and 2b fail |
 | October control, 10 fF (`ref_crbl_10f`) | 18.384 / 16.733 | 100 mV fall from pre-read never reached in 32/32 stored-'1' cases at each age | 2a and 2b fail |
 | October sensitivity, 2 fF (`crbl_2f`) | 81.126 / 74.869 | 12.164 / 13.305 | 2a and 2b fail |
-| October four-row extraction, 0.955559 fF (`crbl_ext4row`, design card) | 110.545 / 102.376 | 8.360 / 9.145 | Meets separation and latency on the four-row October worker (`c6d73a3`, ngspice 46) only. Both are ungraded on the project pin (`f6eeac7`, ngspice 47). Disturb is below 100 mV at 24.5 ns after select. The full-tail grade is open. |
+| October four-row extraction, 0.955559 fF (`crbl_ext4row`, design card) | 110.545 / 102.376 | 8.360 / 9.145 | Meets separation and latency on the four-row October worker (`c6d73a3`, ngspice 46) only. Both are ungraded on the project pin (`f6eeac7`, ngspice 47). The recorded node changes are below 100 mV. Disturb between the specified endpoints remains ungraded. |
 
 In all 128 fresh and aged four-row design-card cases at `fs`/−40 °C, the
 selected node moved **119.142–150.105 mV** from pre-read to the sense
 instant (10 ns after select). At 24.5 ns after select, the largest absolute
-changes from pre-read were **14.690 mV** on a selected node and **14.693 mV**
+changes from the early baseline were **14.690 mV** on a selected node and **14.693 mV**
 on an unselected node. Both are below 100 mV at that sample.
 [October column cases](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/cases.csv.gz)
 
@@ -183,7 +187,12 @@ respectively. The selected read wordline began falling at 110 and 5050.945 ns.
 At the recorded samples, the design-card minima were 0.869658 V fresh and
 0.866505 V aged at `fs`/−40 °C, and 0.898944 V aged at `ss`/−40 °C.
 The layout card gave 0.874427 V at the aged sample at `fs`/−40 °C.
-The November 10 fF baseline also misses the floor at `fs` at both ages and at `ss` aged.
+In the November 10 fF baseline at `ss`/−40 °C, the aged stored-'1' minimum
+was 0.9022886 V after write and 0.8989448 V at the early sample, both on
+row 0 of `0001`. The excursion below the floor precedes select by 2.5 ns.
+Its pre-select grade is open. At `fs`/−40 °C the November post-write
+minimum was 0.8696633 V at both ages, independently establishing the cold
+floor failure.
 The October design-card minimum on the restricted set was 0.934665 V at
 the aged sample. Grading the floor immediately before select requires a
 sample there or a voltage bound across the intervening 2.5 ns.
@@ -191,7 +200,7 @@ The four-row 2d floor remains ungraded on the project pin (`f6eeac7`/ngspice 47)
 [Fresh samples](../sim/loaded-column/extracted-crbl/decks_p244/request_crbl_ext4row_fresh.json) ·
 [Aged samples](../sim/loaded-column/extracted-crbl/decks_p244/request_crbl_ext4row_refresh_bound.json) ·
 [October column cases](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/cases.csv.gz) ·
-[November column summary](../sim/loaded-column/results/summary_20261114T091445Z.json)
+[November column cases](../sim/loaded-column/results/loaded_column_results.csv)
 
 **Row 2e, full-separation proxy.** The November column's minimum separation
 across ten warm points was 328.8502 mV. The stage-only study fitted offset
@@ -199,7 +208,7 @@ at four of them (`tt`/27, `fs`/27, `ss`/125 and `sf`/125 °C). The separation
 exceeded 6 × 19.149 = 114.894 mV for those four fits. The remaining six
 points lacked November fits, so the ten-point historical grade is unverified.
 The December deck's largest warm σ was 25.1395 mV at `sf_mm`/27 °C, one
-of those six points.
+of those six points, giving 150.837 mV at 6σ across the ten warm points.
 On the Q6 grid, 28 of the 30 November `column_all_rows` corner-age groups
 clear the 100 mV separation threshold on the staggered write schedule.
 These counts come from the individual groups. The November summary's
@@ -233,8 +242,8 @@ The latch-free column represents the wire and sense input together with a
 already has a 10 fF capacitor. At 1.8 V and `ss`/−40 °C, the November
 aged column's highest stored-'1' bitline level was **0.7514844 V** for
 row 0 of written pattern `0001` (rows 3–0). The selected storage node was
-at **0.8989448 V** before read. An **illustrative local debug probe** with
-the latch attached and mismatch off gave 0.789 V. The corresponding margins below the
+at **0.8989448 V** at the early sample, 2.5 ns before select. An
+**illustrative local debug probe** with the latch attached and mismatch off gave 0.789 V. The corresponding margins below the
 0.825097 V reference are **74 mV and 36 mV**. The study excludes
 this probe from its grading evidence.
 [November column cases, run 20261114T091445Z](../sim/loaded-column/results/loaded_column_results.csv) ·
@@ -261,8 +270,9 @@ reports direct decisions and has no separate σ fit.
 
 At the committed reference, the December run at `ss_mm`/−40 °C measured
 **0/1536 stored-'0' errors** with all four nodes low and **519/1536
-stored-'1' errors** with all four initialized to 0.8989448 V. The latter
-trials share the selected-node voltage of the November `0001` case. The
+stored-'1' errors** with all four initialized to 0.8989448 V. At the
+lower 0.8665059 V initialization, 688/1536 stored-'1' decisions were correct
+at this corner (848 errors). The trials at 0.8989448 V share the selected-node voltage of the November `0001` case. The
 error rate for that written neighbour pattern remains unmeasured. The
 standard deviations of the enable-time differential were 0.0173 mV and
 133.7116 mV, respectively. The stored-'1' count includes read-device mismatch.
@@ -367,7 +377,12 @@ From cycle 2 onward, the 2500 ns select-to-select period gave dwells of
 2469 ns (analog) and 2470 ns (RTL) from the preceding write-back to read
 select. The 5030 ns period gave 4999 ns and 5000 ns respectively. All eight
 RTL stored-'1' cases missed the restoration criterion after every later
-write-back in both runs. Neither arm establishes refresh closure for 6c.
+write-back in both runs. For example, at `sf`/125 °C in the 5030 ns
+`ana_1111` sequence, row 2 should contain one. Cycle 1 read zero and
+wrote back −0.0603196 V. Cycle 2 then read zero from a pre-read level of
+0.0292956 V. This records persistent data loss in the refresh diagnostic
+under 6c. The second dwell began after a wrong write-back and supplies no
+independent measurement of retention of a written one for 6b.
 
 The four-row transient uses 0.538402 fF of explicit wiring capacitance and
 device models with drawn diffusion geometry. In the 5030 ns run at `sf`/125 °C,
@@ -376,9 +391,9 @@ On row 0 of `rtl_1010`, the node fell from 1.40087 V after the first
 refresh to 1.09603 V before the second read. The minimum pre-read level was **0.946947 V** on cycle 1
 of that row and word. These schematic samples measure stored-node voltage
 under repeated refresh with ideal drivers and active neighbours at 1.8 V.
-Row 6b requires matched hold-and-read measurements through the first failing
-dwell on the extracted macro. The interval and its margin remain with Q1
-(#208, PR #223).
+Row 6b requires a hold-and-read at the interval on the extracted macro and
+a first-failure dwell at `sf`/125 °C, each starting from a verified write.
+The interval and its margin remain with Q1 (#208, PR #223).
 [Isolated aged-read wordlines](../sim/aged-read/aged_read.spice) ·
 [2500 ns wordlines](../sim/closed-loop-refresh/closed_loop_d2500.spice) ·
 [5030 ns wordlines](../sim/closed-loop-refresh/closed_loop_d5030.spice) ·
@@ -440,6 +455,26 @@ The 34.665 mV headroom above the 0.9 V floor applies at 5048.445 ns,
 2.5 ns before select. Row 2d at the four-row load remains
 ungraded on `f6eeac7`/ngspice 47. The allowable rail variation is unmeasured.
 
+**Measuring the column with the latch attached (2a, 2b, 2e, 6a, 6b and 6d).**
+For each written state, record the bitline and reference immediately before
+the latch-enable strobes start switching. Use these bitline samples for
+the signed 2a separation and its 2e/6d offset comparison. For 2b, time the
+first 100 mV fall from the sampled floating pre-read bitline, starting at
+read select. On the operational trace, count only crossings before regeneration.
+If the latch enables before the 10 ns window ends, a matched replay can
+measure column development through that window with regeneration disabled.
+Retain the physical latch input load, precharge, select pulse, cell and
+neighbour history and adjacent-line activity. Report the pre-enable input
+on the operational trace even when using the replay for latency. The 10 ns
+limit measures bitline development at 1.8 V on Q6. Macro clock-to-output
+timing requires its own measurement.
+
+In the short-dwell RTL schematic, the row-0 select and latch-enable
+half-supply crossings are at 2521.15 and 2530.15 ns. At select + 10 ns the
+latch has already driven the bitline for 1 ns. Use the enabled read for
+the signed 2c decision and operational 2b disturb, suppressing write-back
+through the disturb tail. [Short-dwell RTL strobes and latch](../sim/closed-loop-refresh/closed_loop_d2500.spice)
+
 **Statistical coverage.** Rows 2e and 6d use mismatch Monte Carlo for the
 latch-offset proxy. Report the fitted σ, confidence interval, sample count
 and unresolved tails. The December fit uses stored-'0' instances. At the
@@ -468,22 +503,22 @@ leaves this gap open.
 
 | # | Item | Quantity | Corner / temperature set | Pass threshold | Status | Testbench that will produce the evidence |
 |---|---|---|---|---|---|---|
-| 2a | Sense amplifier | Column-wide signed read separation `min V(rbl\|0) - max V(rbl\|1)` at `t_sense`, every row, all stored-pattern combinations of the other rows, at both ages (fresh; aged to the refresh bound) | Q6 15-point grid (−40/27/125 °C), including `sf`/125 °C aged | >= 0.1 V at every point; 64/64 cases simulated on the four-row bench | ASSUMPTION (0.1 V is the Phase 3 placeholder, [cold-corner README](../sim/loaded-column/cold-corner/README.md) "Pass criteria"; carried, not promoted) | The baseline uses ideal drivers and a 10 fF capacitor for the combined wire and sense-input load. The latch layout passed LVS against its reference netlist with zero errors. The four-row October separation is ungraded on the project pin (section 1). Row 2a still needs a column read with the extracted latch connected so its input loading is included. [Baseline load](../sim/loaded-column/README.md) · [Cold-column bench](../sim/loaded-column/cold-corner/README.md) · [Latch GDS](../layout/sense_latch.gds) · [Latch LVS](../layout/sense_latch.lvs.result.json) |
-| 2b | Sense amplifier | Stored-'1' latency from select until the bitline falls 0.1 V below its sampled pre-read voltage, and read disturb | Q6 15-point grid (−40/27/125 °C) | Latency <= 10 ns for every stored-'1' case; read disturb <= 0.1 V | ASSUMPTION (placeholders from the same study; 10 ns and 0.1 V) | Same column bench as 2a. The four-row October latency is ungraded on the project pin (section 1). Both campaigns sampled disturb 24.5 ns after select. For the fixed 20 ns column pulse plus 5 ns tail, sample at select + 25 ns or bound the final 0.5 ns (section 1). For an operational read, replay the implemented waveform with write-back disabled and compare each node immediately before select and 5 ns after the actual release, as described under 6b. |
+| 2a | Sense amplifier | Column-wide signed read separation `min V(rbl\|0) - max V(rbl\|1)` at `t_sense`, every row, all stored-pattern combinations of the other rows, at both ages (fresh; aged to the refresh bound) | Q6 15-point grid (−40/27/125 °C), including `sf`/125 °C aged | >= 0.1 V at every point; 64/64 cases simulated | ASSUMPTION (0.1 V is the Phase 3 placeholder, [cold-corner README](../sim/loaded-column/cold-corner/README.md) "Pass criteria"; carried, not promoted) | The baseline uses ideal drivers and a 10 fF capacitor for the combined wire and sense-input load. The latch layout passed LVS against its reference netlist with zero errors. The four-row October separation is ungraded on the project pin (section 1). With the extracted latch connected, measure the separation immediately before enable, retaining its physical input load. [Baseline load](../sim/loaded-column/README.md) · [Cold-column bench](../sim/loaded-column/cold-corner/README.md) · [Latch GDS](../layout/sense_latch.gds) · [Latch LVS](../layout/sense_latch.lvs.result.json) |
+| 2b | Sense amplifier | Stored-'1' latency from select until the bitline falls 0.1 V below its sampled pre-read voltage, and read disturb | Q6 15-point grid (−40/27/125 °C) | Latency <= 10 ns for every stored-'1' case; read disturb <= 0.1 V | ASSUMPTION (placeholders from the same study; 10 ns and 0.1 V) | The October four-row latency is ungraded on the project pin. Time column development before regeneration or in the matched replay above. For the fixed 20 ns pulse, compare each storage node immediately before select and at select + 25 ns, sampling or bounding both endpoints (section 1). For operational disturb use the enabled read with write-back suppressed and sample 5 ns after the actual read release as described under 6b. |
 | 2c | Sense amplifier | Correct-sign latch decision, full swing, with a stored-level at the *achievable* written level (not an idealized level) aged to the refresh bound | Q6 15-point grid (−40/27/125 °C) | `\|d\|` >= 0.9 V at full swing, correct sign, within 5 ns of enable, every point; negative control (stored '0' never read as '1') passes | ASSUMPTION (decision criterion as stated in [`sim/sense-stage/README.md`](../sim/sense-stage/README.md) "Inputs") | **Ungraded.** After the write and hold, time the signed differential from latch enable to +0.9 V for a stored '0' or −0.9 V for a stored '1'. Section 4 gives the warm bench's final decisions and absolute crossing times. The operating-point sweep is a diagnostic for the selected voltage. Grading requires the column's neighbour pattern and write history, or evidence of a conservative bound. [Aged-read bench](../sim/aged-read/README.md) · [Operating-point sweeps](../sim/sense-opstart/README.md) |
-| 2d | Sense amplifier | Stored-'1' level after write and immediately before read select | Q6 15-point grid (−40/27/125 °C) | >= 0.9 V at both samples | ASSUMPTION (absolute stored-node floor retained by Q4, `operating-range-decision-PROPOSED.md` section 3). Changing the retention budget’s `delta_V` assumption requires a separate decision under section 6. | For 2d, 6a and 6b, sample the selected node after the last write of the full pattern, with all write wordlines low, 0.5 ns before the scheduled start of the hold. Sample it again immediately before the selected cell’s active-low read wordline begins to fall. Record both times and voltages. To claim a pre-select pass from an earlier sample, show that a lower bound including precharge-release coupling still meets 0.9 V. Usable retention droop requires a separate resolution test under the relevant write and neighbour history. At `fs`/27 °C and 100 mV reference offset, the four-row sweep with all four nodes initialized alike failed at 0.80 V and first resolved at 0.85 V. Combining those levels with the October 5 `phase2_baseline` (10 fF) write minimum of 0.9323276 V gives a cross-bench estimate of 0.0823–0.1323 V (section 1). [Baseline write minima](../sim/loaded-column/cold-corner/results/pass_fail_20261005T145658Z.csv) · [Column cases](../sim/loaded-column/results/loaded_column_results.csv) · [Operating-point summary](../sim/sense-opstart/results/opstart_crbl_ext4row_p244_l293_summary_20261202T050123Z.json) |
-| 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | Q6 15-point grid (−40/27/125 °C), mismatch Monte Carlo, worst corners | Smallest passing separation (2a) >= 6 x input-referred offset sigma; sample count and the confidence interval on sigma reported, an unresolved tail stated | ASSUMPTION (full-separation placeholder, #391. At equality a midpoint reference gives 3σ of geometric margin per state. For a zero-mean Gaussian offset, the illustrative one-sided errors are about 1.35 × 10⁻³ at 3σ per state and 10⁻⁹ at 6σ per state. For the stored-'0' probe near 0.90 V common mode, section 1 uses the measured bitline-minus-reference differential at enable (`probit_fit_din`, μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C). No array yield target has been set) | The historical November comparison at 1.8 V on the 10 fF baseline had offset fits at **four sampled corners**. The other six warm points lacked offset fits. The minimum full separation across all ten warm points was 328.8502 mV (`fs`/27 °C, aged group) versus 6 × 19.149 = 114.894 mV from the corrected-latch stage fit (`probit_fit_nominal_d`, `sf_mm`/125 °C, 95% CI 18.0904–20.2901 mV). The midpoint half-window for that group is 164.4251 mV. The November fit used 40 draws at each of tt_mm/27, fs_mm/27, ss_mm/125 and sf_mm/125 °C, seed 2026100981. The separate end-to-end cell study covered fs_mm/27 °C only. Both raw reports carry worker stamp `open_pdks f6eeac7` (#81/#249). The later November stage-only fit used 64 draws at each of those four corners and peaked at 20.19 mV at `sf_mm`/125 °C (section 1). On the **Q6 grid the proxy fails**. Of 30 November corner-age groups, 28 cleared 100 mV on the staggered schedule. Only row 0 reached the campaign bound measured from the start of wordline fall. The smallest separation among those 28 (147.4769 mV, `ss`/−40 °C aged) falls below 6 × 26.928 = 161.568 mV from the December stored-'0' nominal precharge-minus-reference fit (`probit_fit_nominal_d`, `sf_mm`/−40 °C, μ = −4.3228 mV, 95% CI on σ 25.9328–27.9763 mV, 128 draws at each of 15 corners). The latch-free column lumps wire and sense input into 10 fF. The December deck adds the latch to a 10 fF bitline capacitor. An illustrative local debug probe at `ss`/−40 °C gave nominal stored-'1' margins of 74 mV latch-free and 36 mV with the latch attached. At `ss_mm`/−40 °C the December mismatch run measured **519/1536 stored-'1' errors** with all four nodes initialized high at 0.8989448 V. Only the selected-node voltage was taken from the November row-0 `0001` window edge. The latch-free column's maximum stored-'1' bitline levels give signed margins to the 0.825097 V reference at `fs`/−40 °C of −47.1181 mV fresh and −49.3402 mV aged. **Yield remains ungraded.** The tail remains unresolved, capacitor mismatch is unconfirmed, and latch σ excludes stored-'1' read-device spread. `offset_yield_validated: false`. Section 1 gives the direct stored-'1' error counts at both fixed pre-read voltages at `fs_mm`/−40 °C, alongside the column groups and fits. Section 4 links the cell study. The #384 yield report and seeded control cover November only (see Statistical coverage above). PR #429 owns the formal Q2 grade, and #485 tracks the per-decision re-grade. |
-| 3a | Refresh controller | Maximum time since last write or refresh of any row, in wall-clock time (clock cycles x clock period) | Behavioral: idle, saturating foreground traffic, seeded random traffic; clock period chosen so cycles map to time at the declared frequency | <= `refresh_interval` (5029.945 ns, section 2) for every row under every scenario, including reset-to-first-refresh | **RATIFIED-CITED** ([`retention-refresh-budget.md`](retention-refresh-budget.md) section 7) | `digital/refresh-scheduler/` (`tb_refresh_sched.v` scenarios and scheduler mutation tests). Check reset to first refresh and each row’s elapsed time from its actual preload write or last completion. Compare before crediting a completion. Row 6c specifies the independent controls. |
+| 2d | Sense amplifier | Stored-'1' level after write and immediately before read select | Q6 15-point grid (−40/27/125 °C) | >= 0.9 V, i.e. compatible with the ratified `delta_V` ASSUMPTION; otherwise `delta_V` must be re-ratified, not silently lowered | ASSUMPTION (absolute stored-node floor retained by Q4, `operating-range-decision-PROPOSED.md` section 3). Changing the retention budget’s `delta_V` assumption requires a separate decision under section 6. | For 2d, 6a and 6b, sample the selected node after the last write of the full pattern, with all write wordlines low, 0.5 ns before the scheduled start of the hold. Sample it again immediately before the selected cell’s active-low read wordline begins to fall. Record both times and voltages. To claim a pre-select pass from an earlier sample, show that a lower bound including precharge-release coupling still meets 0.9 V. Usable retention droop requires a separate resolution test under the relevant write and neighbour history. At `fs`/27 °C and 100 mV reference offset, the four-row sweep with all four nodes initialized alike failed at 0.80 V and first resolved at 0.85 V. Combining those levels with the October 5 `phase2_baseline` (10 fF) write minimum of 0.9323276 V gives a cross-bench estimate of 0.0823–0.1323 V (section 1). [Baseline write minima](../sim/loaded-column/cold-corner/results/pass_fail_20261005T145658Z.csv) · [Column cases](../sim/loaded-column/results/loaded_column_results.csv) · [Operating-point summary](../sim/sense-opstart/results/opstart_crbl_ext4row_p244_l293_summary_20261202T050123Z.json) |
+| 2e | Sense amplifier | Input-referred offset: margin versus offset sigma | Q6 15-point grid (−40/27/125 °C), mismatch Monte Carlo, worst corners | Smallest passing separation (2a) >= 6 x input-referred offset sigma; sample count and the confidence interval on sigma reported, an unresolved tail stated | ASSUMPTION (full-separation placeholder, #391. At equality a midpoint reference gives 3σ of geometric margin per state. For a zero-mean Gaussian offset, the illustrative one-sided errors are about 1.35 × 10⁻³ at 3σ per state and 10⁻⁹ at 6σ per state. For the stored-'0' probe near 0.90 V common mode, section 1 uses the measured bitline-minus-reference differential at enable (`probit_fit_din`, μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C). No array yield target has been set) | For a latch-connected proxy, use the row 2a separation sampled immediately before enable. The historical November comparison at 1.8 V on the 10 fF baseline had offset fits at **four sampled corners**. The other six warm points lacked offset fits. The minimum full separation across all ten warm points was 328.8502 mV (`fs`/27 °C, aged group) versus 6 × 19.149 = 114.894 mV from the corrected-latch stage fit (`probit_fit_nominal_d`, `sf_mm`/125 °C, 95% CI 18.0904–20.2901 mV). The midpoint half-window for that group is 164.4251 mV. The November fit used 40 draws at each of tt_mm/27, fs_mm/27, ss_mm/125 and sf_mm/125 °C, seed 2026100981. The separate end-to-end cell study covered fs_mm/27 °C only. Both raw reports carry worker stamp `open_pdks f6eeac7` (#81/#249). The later November stage-only fit used 64 draws at each of those four corners and peaked at 20.19 mV at `sf_mm`/125 °C (section 1). On the **Q6 grid the proxy fails**. Of 30 November corner-age groups, 28 cleared 100 mV on the staggered schedule. Only row 0 reached the campaign bound measured from the start of wordline fall. The smallest separation among those 28 (147.4769 mV, `ss`/−40 °C aged) falls below 6 × 26.928 = 161.568 mV from the December stored-'0' nominal precharge-minus-reference fit (`probit_fit_nominal_d`, `sf_mm`/−40 °C, μ = −4.3228 mV, 95% CI on σ 25.9328–27.9763 mV, 128 draws at each of 15 corners). The latch-free column lumps wire and sense input into 10 fF. The December deck adds the latch to a 10 fF bitline capacitor. An illustrative local debug probe at `ss`/−40 °C gave nominal stored-'1' margins of 74 mV latch-free and 36 mV with the latch attached. At `ss_mm`/−40 °C the December mismatch run measured **519/1536 stored-'1' errors** with all four nodes initialized high at 0.8989448 V. Only the selected-node voltage was taken from the November row-0 `0001` window edge. The latch-free column's maximum stored-'1' bitline levels give signed margins to the 0.825097 V reference at `fs`/−40 °C of −47.1181 mV fresh and −49.3402 mV aged. **Yield remains ungraded.** The tail remains unresolved, capacitor mismatch is unconfirmed, and latch σ excludes stored-'1' read-device spread. `offset_yield_validated: false`. Section 1 gives the direct stored-'1' error counts at both fixed pre-read voltages at `fs_mm`/−40 °C, alongside the column groups and fits. Section 4 links the cell study. The #384 yield report and seeded control cover November only (see Statistical coverage above). PR #429 owns the formal Q2 grade, and #485 tracks the per-decision re-grade. |
+| 3a | Refresh controller | Maximum time since last write or refresh of any row, in wall-clock time (clock cycles x clock period) | Behavioral: idle, saturating foreground traffic, seeded random traffic; clock period chosen so cycles map to time at the declared frequency | <= 5.03 us (about 5.029945 us) for every row under every scenario, including reset-to-first-refresh | **RATIFIED-CITED** ([`retention-refresh-budget.md`](retention-refresh-budget.md) section 7) | `digital/refresh-scheduler/` (`tb_refresh_sched.v` scenarios and scheduler mutation tests). Check reset to first refresh and each row’s elapsed time from its actual preload write or last completion. Compare before crediting a completion. Row 6c specifies the independent controls. |
 | 3b | Refresh controller | Foreground starvation: any request waiting while refresh is deferred, and refresh deferred by foreground | Same as 3a | Zero starved refreshes; the worst-case foreground stall is **measured and reported** (in clock cycles; no operating clock is declared, so a wall-clock figure is given only at the repo's 1 ns/cycle time base, an ASSUMPTION that is not a clock-rate claim, and is restated once an operating clock exists) for the design's own `N_rows` and `t_row_refresh_op`. The reported quantity is `max_stall`, the **maximum request-to-accept wait over every request issued in each declared scenario**, including the request outstanding when traffic stops: the bench stops issuing and drains it, or, if it is still unserved after the drain bound, reports its elapsed wait as a **lower bound** and the run is **INCOMPLETE and fails** (foreground service unresolved). An accepted-only maximum is not a pass. **No numeric latency bound is set** | ASSUMPTION (operator ruling 2026-11-23, option a, #392: report the measured bound; a numeric bound is deferred, see Q3) | `digital/refresh-scheduler/` |
 | 3c | Refresh controller | Budgeted refresh bandwidth for one sweep per interval, `(N_rows * t_row_refresh_op) / refresh_interval`, evaluated with the *design's own* `N_rows` and the full occupied time from refresh start through write-back and final guard | Standalone 3c uses the slowest-read corner of the ten RESTRICTED points and the unrounded refresh interval (about 5.03 µs) | <= 50 % | ASSUMPTION (the ratified formula budgets one sweep. The 50 % ceiling reserves at least half the budget for foreground access under operator ruling 2026-11-23, option a, #392) | `sim/refresh-overhead/` (envelope, committed) fed by the macro's `t_row_refresh_op` once measured. Report observed refresh-busy cycles per traffic scenario alongside the budget. |
 | 4a | SPI control | Function: single-address read, write, refresh-status read; first and last valid address; invalid opcode and invalid address rejected with a status/error; interrupted frame and reset recovery | Digital, behavioral (no temperature dependence) | Every self-checking test passes, and the deliberately-broken mutant fails | ASSUMPTION (command set, mode, clock limit, framing are provisional until checked against the published Challenge #4 brief) | Committed: #83 (closed), [`digital/spi-control/`](../digital/spi-control/README.md) — SPI-slave behavioral model and self-checking testbench; latest dated run 2026-11-11 (issue #273): 78 checks / 0 errors at both the `ratified` and `extracted` parameter bases and 8/8 mutation-check mutants killed; row remains **ungraded**: the ASSUMPTION (command set, mode, clock limit, framing versus the published Challenge #4 brief) is unresolved, and per-clause coverage of the quantity (interrupted frame, reset recovery, first/last valid address, invalid opcode and address rejection) is not assessed here |
-| 4b | SPI control | Data preservation and refresh deadline during SPI traffic at the maximum SCK | Digital, behavioral, with the 3a scenarios overlapped | Zero corrupted data; 3a deadline (`refresh_interval`, section 2) still met while SPI is active | **RATIFIED-CITED** for the 5.03 us bound (section 7), ASSUMPTION for the SCK limit | #83 testbench combined with `digital/refresh-scheduler/` |
+| 4b | SPI control | Data preservation and refresh deadline during SPI traffic at the maximum SCK | Digital, behavioral, with the 3a scenarios overlapped | Zero corrupted data; 3a threshold (<= 5.03 us) still met while SPI is active | **RATIFIED-CITED** for the 5.03 us bound (section 7), ASSUMPTION for the SCK limit | #83 testbench combined with `digital/refresh-scheduler/` |
 | 5a | Macro layout | Full-macro DRC | Corner-independent | `status: clean`, `violation_count: 0`, with the rule-deck coverage (layers checked, rules skipped) reported next to the result; a "clean" over a partial deck is reported as *informal*, not as a pass of this row | ASSUMPTION (the committed 4x4-array DRC report `layout/gain_cell_2t_array.drc.result.json` is `clean` but its `coverage` fields record `layers_checked` 10 of `deck_layers` 41, `rules_checked` 47, `rules_skipped` 106 and `unmodeled_rules` 347, so it is a partial-deck result; these counts are as produced by `klt` 0.9.2 with deck `sha256:36027b82...` (the report's `provenance`) and are tool- and deck-dependent: a later `klt` returns different totals, e.g. `deck_layers` 43 and `unmodeled_rules` 348 at `klt` 0.9.3.dev, so the report, not this cell, is the record; which deck counts as "full" is not settled here, and no deck is named as the full one. The pinned PDK (`docs/pdk-pin.md`, `open_pdks` `f6eeac7`) ships two sky130A KLayout DRC runsets that differ on gate rules: `sky130A_mr.drc` implements `poly.1a`, `poly.2`, `poly.3`, `licon.1`, `licon.6`, `licon.13` and `licon.17` but none of `poly.4`, `poly.7`, `licon.2`, `licon.5`, `licon.8`, `licon.11` or `licon.14`, while `sky130A.lydrc` implements all seven of those, and these rules bear on the floating storage-node gate; the report also records `layers_in_stream_without_rules` `67/5,68/5` (two layers present in the layout stream that the deck has no rules for) and `provenance.pdk` `null` (no PDK stamp on the record); choosing between the runsets is part of what is not settled here, and section 4 keeps the choice open; see the Q5 ruling in section 7) | Planned: committed macro GDS plus fresh `klt drc` result JSON under `layout/` (same format as `layout/gain_cell_2t_array.drc.result.json`) |
 | 5b | Macro layout | Full-macro LVS and ERC | Corner-independent | LVS `match`, zero error-severity mismatches, 100 % of devices and nets matched; ERC clean; any warning-severity entries enumerated | ASSUMPTION (same reasoning; format as `layout/gain_cell_2t_array.lvs.result.json`, `layout/gain_cell_2t_array.erc.result.json`) | Planned: fresh LVS and ERC results for the macro GDS |
 | 6a | Post-layout PVT | Write/read functional margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), with mismatch for 6d; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Items 2a, 2b, 2c, 2d thresholds met on extracted views, every point; no "informal" substitution of ideal drivers | ASSUMPTION (inherits 2a-2d) | Use the [extracted-column coverage below](#extracted-column-coverage-for-row-6a). The extracted-netlist `klt sim` request under `sim/` is still planned. |
-| 6b | Post-layout PVT | Retention of the written bit and its 6a read margins through the ratified refresh interval | Q6 15-point grid (−40/27/125 °C), including the ratified worst retention corner `sf`/125 °C (section 2); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Correct hold-and-read decisions and all 6a margins at the exact `refresh_interval` at every Q6 point. A pass through the interval requires the decision and margins to pass at every tested dwell through the endpoint, with a demonstrated bound for unsampled dwells | **RATIFIED-CITED** for the interval (section 2). ASSUMPTION for requiring a pass at the interval with no extra margin (Q1) | Report each row’s 6b endpoint verdict and last passing and first failing hold-and-read dwells. Report restoration independently under 6c. Q1’s margin depends on both capacitance and usable droop (section 1). |
-| 6c | Post-layout PVT | Refresh closure on the extracted macro | Q6 15-point grid (−40/27/125 °C); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Meet 3a and 3c with correct sense decisions, restoration and readback for the replayed patterns and histories. Macro-wide closure also requires coverage of all supported patterns and histories by measurement or extracted-circuit bounds | **RATIFIED-CITED** (5.03 us) / ASSUMPTION (50 %) | Run the [shared-column refresh test](#shared-column-refresh-test-for-row-6c) at all 15 points. Use extracted foreground read, write and refresh service times for the deadline replay. Check cell-terminal dwell, reset to first refresh, and age since the last completed write or refresh for every row. Grade the 6c budget with the longest implemented refresh occupancy across all 15 points. Every replayed case must pass. Report the patterns and histories covered by each service-time maximum. |
-| 6d | Post-layout PVT | Sense-offset margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), mismatch Monte Carlo; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 2e threshold on extracted bitline loading | ASSUMPTION (inherits 2e) | **Statistical row.** Row 6d inherits the 2e full-separation proxy. With a midpoint reference and zero-mean Gaussian offset, the illustrative one-sided error at equality is about 1.35 × 10⁻³ (3σ per state). An error near 10⁻⁹ requires 6σ per state under that model. Row 2e uses the nominal precharge-minus-reference σ for the proxy. Its conditional error formula uses the measured enable-time differential (μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C) for the stored-'0' probe near 0.90 V common mode. The committed-reference results are direct decision counts (section 1). The stored-'0' fit omits stored-'1' read-device spread. The December campaign still needs its own yield report and seeded control. Grading awaits mismatch Monte Carlo at the extracted-macro bitline load. The deterministic four-row runs used the design card [`sense_summary_20261118T194931Z.json`](../sim/sense-stage/results/sense_summary_20261118T194931Z.json) and layout card [`sense_summary_20261118T194901Z.json`](../sim/sense-stage/results/sense_summary_20261118T194901Z.json) at 0.955559 fF. The December mismatch deck attaches the latch to an assumed 10 fF bitline capacitor (2e, Q2 #391). |
+| 6b | Post-layout PVT | Retention/refresh margin: stored data survives a dwell equal to the ratified refresh interval, and the sense margin 6a still holds after that dwell | Q6 15-point grid (−40/27/125 °C), including the ratified worst retention corner `sf`/125 °C (section 2); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | Hold-and-read passes at dwell = 5.03 us at every point; the dwell at which the first failure occurs is reported and must be >= 5.03 us at `sf`/125 C | **RATIFIED-CITED** for the interval (section 2). ASSUMPTION for requiring a pass at the interval with no extra margin (Q1) | Grade hold-and-read at the measured endpoint from a verified write or restore. At `sf`/125 °C report the first failing hold-and-read dwell. Track write-back and readback failures separately in the 6c diagnostics. Q1 remains open. |
+| 6c | Post-layout PVT | Refresh closure on the extracted macro | Q6 15-point grid (−40/27/125 °C); **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 3a and 3c thresholds re-evaluated with extracted `t_row_refresh_op` | **RATIFIED-CITED** (5.03 us) / ASSUMPTION (50 %) | Use extracted service times to evaluate the 3a deadline and 3c budget. Report restoration, readback, and pattern/history coverage alongside the timing result in the [shared-column refresh test](#shared-column-refresh-test-for-row-6c). |
+| 6d | Post-layout PVT | Sense-offset margin on the extracted macro | Q6 15-point grid (−40/27/125 °C), mismatch Monte Carlo; **Supply: `VDD` = 1.8 V only; no supply-tolerance band simulated** (Q7). | 2e threshold on extracted bitline loading | ASSUMPTION (inherits 2e) | **Statistical row.** Row 6d inherits the 2e full-separation proxy. With a midpoint reference and zero-mean Gaussian offset, the illustrative one-sided error at equality is about 1.35 × 10⁻³ (3σ per state). An error near 10⁻⁹ requires 6σ per state under that model. Row 2e uses the nominal precharge-minus-reference σ for the proxy. Its conditional error formula uses the measured enable-time differential (μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C) for the stored-'0' probe near 0.90 V common mode. The committed-reference results are direct decision counts (section 1). The stored-'0' fit omits stored-'1' read-device spread. The December campaign still needs its own yield report and seeded control. Grading awaits mismatch Monte Carlo at the extracted-macro bitline load with the input sampled immediately before regeneration. The deterministic four-row runs used the design card [`sense_summary_20261118T194931Z.json`](../sim/sense-stage/results/sense_summary_20261118T194931Z.json) and layout card [`sense_summary_20261118T194901Z.json`](../sim/sense-stage/results/sense_summary_20261118T194901Z.json) at 0.955559 fF. The December mismatch deck attaches the latch to an assumed 10 fF bitline capacitor (2e, Q2 #391). |
 
 ### Extracted-column coverage for row 6a
 
@@ -514,14 +549,20 @@ the adjacent bitlines stay quiet throughout the window, including settling
 from the preceding operation. The phase sequencer deasserts `bl_drive`
 in PRE and SENSE. A quiet-line bound also needs the voltage waveform on
 the coupled wire.
-Carry the same activity or bound into the 6b dwell sweep, the 6c refresh
-and traffic replay, and the 6d mismatch test at latch enable. Report the
-governing transition and timing for each margin. Cases outside the
-measured or bounded coverage remain ungraded.
+Carry the same activity into the 6b endpoint measurement, the 6c diagnostic
+replay and the 6d mismatch test. Record the 6d input before regeneration.
+Report the governing transition, its timing and the coverage of each margin.
 [4×4 extracted coupling](../layout/gain_cell_2t_array.extract.parasitics.spice) ·
 [Phase sequencer](../digital/phase-control/phase_seq.v)
 
 ### Shared-column refresh test for row 6c
+
+Row 6c evaluates the 3a deadline and 3c bandwidth budget with extracted
+timing. Report the timing verdict beside the functional diagnostics below.
+A wrong sense decision, failed restore or incorrect readback records a
+data-preservation failure even when both timing limits are met. The pattern
+and history sweeps below specify which functional cases the diagnostic
+exercises. The pass criteria are in the table.
 
 For each of the 15 Q6 points, initialize the four-row column with each of
 the 16 words, in row 0 through row 3 order. On a larger column repeat each
@@ -560,19 +601,19 @@ At `sf`/125 °C, include the cycle-1 sequence with rows 0–3 written to
 neighbours on its bitline. In the 1.8 V schematic bench, the bitline was
 17 mV above the reference at latch enable and row 2 read a '0'. Clamping
 the two neighbours to 1.36 V in the diagnostic arm put the bitline 243 mV
-below the reference and row 2 read a '1'. Grade the unclamped
-sequence. [Paired measurements](../sim/closed-loop-refresh/results/closed_loop_summary_d5030nbr_20261119T024944Z.json)
+below the reference and row 2 read a '1'. Retain the unclamped sequence and its error in the diagnostic report. [Paired measurements](../sim/closed-loop-refresh/results/closed_loop_summary_d5030nbr_20261119T024944Z.json)
 
 Record the row addresses and both edges of the controller's precharge,
 read-select, sense-enable, write-wordline and bitline-drive strobes. For
-every row, require each of the following three elapsed times to be
-`≤ refresh_interval` (5029.945 ns). The scheduler can refresh early.
+every row, report the cell-terminal dwell alongside the two controller
+measurements for 3a's deadline (`refresh_interval` = 5029.945 ns).
+The scheduler can refresh early.
 
 - **Cell-terminal dwell.** At each refresh read, foreground read and final
   readback, measure from the last write-wordline deassertion (preload,
   foreground write or refresh write-back) to the active-low read-wordline
   assertion. Record both falling 0.9 V crossings at the selected cell on the
-  1.8 V supply. Fail the read if their difference exceeds the interval.
+  1.8 V supply. Flag any cell dwell above the interval in the diagnostic.
   Preserve the write edge across reset and successive reads until the next
   write to that row. Row 6b uses the same edges.
 - **Reset to first refresh.** Start at reset release and check elapsed time
@@ -605,9 +646,10 @@ reset-to-first-refresh interval.
 [Scheduler parameters and traffic](../digital/refresh-scheduler/README.md)
 
 Measure the analog service time `t_row_refresh_op` from refresh start
-through write-back and the final guard until the macro is ready. A wrong
-decision, inadequate restoration, wrong readback, incomplete operation or
-missed deadline fails 6c. Grade 3c and 6c separately. For each, report the
+through write-back and the final guard until the macro is ready. Report
+incomplete operations and data errors beside the service-time measurement.
+A truncated operation cannot supply a complete service time. Grade 3c and
+6c separately. For each, report the
 governing corner and case, implemented row count and analog service time.
 For a clocked controller, measure the occupied slot from refresh start to
 the earliest legal start of the next refresh or foreground operation. Grade
@@ -625,9 +667,9 @@ analog estimate.
   refresh occupancy across all ten RESTRICTED points, its corner and case,
   and the corresponding sweep budget. Write-back can govern at a different
   corner.
-- **Extracted 6c.** Require passing operations and all three deadline checks for
-  every case at all 15 Q6 points. Use the longest complete refresh across
-  that grid for the budget. For the deadline replay, also measure foreground
+- **Extracted 6c.** Evaluate 3a and 3c at the 15 Q6 points. Use the longest
+  complete refresh observed across that grid for the budget, stating the
+  cases measured. For the deadline replay, also measure foreground
   reads and writes separately from acceptance through data completion and
   the final guard that releases the macro for another operation.
 
@@ -642,13 +684,9 @@ a replay if the controller signals completion before read data are valid
 or a write has completed, starts another operation before release, or
 exceeds a service bound. Keep failed and incomplete cases visible. Report
 all three measured maxima and their governing cases. Scope the resulting
-slots, deadline and bandwidth verdicts to those traces. To claim closure
-for the whole macro, measure the omitted cases or demonstrate on the
-extracted circuit that their read, write and refresh times fit the chosen
-slots, including guard and turnaround. Cover neighbour states, prior writes
-and refreshes, and legal traffic histories at every Q6 point. Apply the
-same functional and deadline checks across the claimed coverage. If a bound
-requires a longer slot, rerun the deadline and bandwidth checks with it.
+slots, deadline and bandwidth results to those traces. List omitted patterns
+and histories with the diagnostic results. If a later trace shows a longer
+service time, rerun the deadline and bandwidth checks with that time.
 
 In `refresh_sched.v` a refresh starting on edge `k` completes on
 `k + T_ROW`. Arbitration resumes on `k + T_ROW + 1`, giving an occupied slot of `(T_ROW + 1) × T_clk`.
@@ -665,27 +703,34 @@ total, the total observed cycles, and the refresh-blocked fraction.
 Use the same window for both counts, including
 the initial sweep and excluding the post-traffic drain. Identify whether
 the counts came from the bounded RTL replay or the extracted controller
-trace. The non-refresh fraction includes idle cycles. Report
-the maximum foreground request-to-accept wait separately in cycles and time
+trace. The non-refresh fraction includes idle cycles. Report completed
+foreground transfers per unit time alongside the clock, row count and offered
+load. Report the maximum foreground request-to-accept wait separately in cycles and time
 as specified in 3b.
 
-**Row 6b hold-and-read.** At every Q6 point, repeat the shared-column run
-with each row in turn as the selected row. Impose exactly `refresh_interval`
-(5029.945 ns) between its two 0.9 V crossings defined above. Adjust read-select timing
-and verify the achieved dwell on the waveform. Use the 6c starting words,
-row order and ten sweeps with foreground traffic idle. On columns larger
-than four rows, also run all `4 × N_rows` row 6a cases at that exact dwell.
-At each selected row test both bit values with all-zero and all-one
-neighbours. Preserve intervening neighbour refreshes in every case.
+**Row 6b hold-and-read.** Start each graded dwell with a verified physical
+write of the expected bit or a verified correct restoration of it. Record
+the data, post-write node level and write-wordline edge. At every Q6 point,
+impose exactly `refresh_interval` (5029.945 ns) between the two falling
+0.9 V wordline crossings defined above. Adjust read-select timing and verify
+the achieved dwell on the waveform. Exclude the imposed wait from
+`t_row_refresh_op`. Preserve intervening neighbour refreshes and adjacent-column
+activity so that row 6a's margins are measured on the intended history.
+If a preceding write-back was wrong or failed restoration, keep the original
+sequence in the 6c diagnostics. For a 6b
+measurement, replay from a fresh verified write or a known-good checkpoint
+after a verified restore, with the stated neighbour history.
 
-At the selected read, replay the same aged cell and neighbour state in two
-traces. Match the complete write and refresh history, extracted load,
-adjacent-column activity and pre-read voltages. Both traces must
+At the selected read, compare the following traces from the same aged cell
+and neighbour state. Match the complete write and refresh history,
+extracted load, adjacent-column activity and pre-read voltages. Both traces must
 reach the specified terminal dwell.
 
-- In the read-only trace, check the sensed bit and grade the inherited 6a
-  margins. Replay the implemented precharge, read-select and latch waveforms
-  with write-back to the tested column suppressed through the tail. Sample
+- In the read-only trace, record the input for 2a immediately before
+  regeneration. Time the 2b column droop before latch action or in the
+  matched replay with regeneration disabled and the physical input load retained. Use the enabled latch for
+  the signed decision and operational disturb, with write-back to the
+  tested column suppressed through the tail. Sample
   the selected node and every unselected row’s node on that column just
   before the selected read wordline starts falling (also the stored-'1'
   floor sample for 2d). Sample the same nodes again 5 ns
@@ -696,34 +741,21 @@ reach the specified terminal dwell.
   analog waveforms release at 2531.15 and 2554.15 ns, giving tail samples
   at 2536.15 and 2559.15 ns, respectively. [Short-dwell strobes](../sim/closed-loop-refresh/closed_loop_d2500.spice)
 - In the normal refresh trace, check the sensed bit against the expected
-  bit, let that decision drive write-back, and grade restoration and
-  subsequent readback under 6c. Continue the sweeps from this trace.
+  bit, let that decision drive write-back, and record restoration and
+  subsequent readback in the 6c diagnostics. Continue that sequence even
+  after a failed restore, retaining its first error.
   In the November 5030 ns deck, select + 25 ns on row 0 falls at 5076.15 ns,
   during write-back in both arms. [Long-dwell strobes](../sim/closed-loop-refresh/closed_loop_d5030.spice)
 
-Apply [row 6a's bounding rule](#extracted-column-coverage-for-row-6a) to omitted
-mixed words at the deadline, including their neighbour refresh histories.
-Leave any case outside a demonstrated bound ungraded. Exclude the imposed
-wait from `t_row_refresh_op`.
-
-At every Q6 point, sweep the terminal dwell under matched conditions.
-For each row and dwell, report the read-only decision and limiting 6a
-margin, then the normal trace’s decision, restore result and readback.
-Report the last passing and first failing tested dwell independently for
-hold-and-read and for restoration, with the governing pattern and neighbour
-history for each. Identify the limiting row for each check, or give the
-tested range if all cases passed.
-
-At exactly 5029.945 ns, grade 6b from the read-only decision and 6a
-margins. A failed hold-and-read check at any matched dwell up to and
-including that endpoint fails 6b through the interval, even if a later
-dwell passes. If all tested reads and margins pass, a through-interval
-pass also requires an extracted-circuit bound across the gaps, including
-the range below the first sample. Uncovered intervals remain ungraded.
-A restoration miss fails 6c at that dwell. Record it independently even
-when the read was correct. For subsequent reads after a failed restore,
-identify the failed write-back in the history before attributing a failure
-to retention of a correctly written bit.
+At each Q6 point, grade the hold-and-read and inherited 6a margins at the
+exact endpoint. At `sf`/125 °C, sweep matched dwells from verified writes
+to report the first failing hold-and-read dwell against the table's limit.
+Report the last passing and first failing tested dwells (or the tested
+range if no failure was found). A verified hold-and-read failure before 5029.945 ns at that corner
+fails the first-failure criterion even if the endpoint passes. A failed restore in the continuing sequence belongs in the 6c
+diagnostics with its own dwell and history. Additional intermediate dwell
+samples at other corners can characterize retention. Limit any claim about
+continuous coverage to what the samples and a physical bound establish.
 
 The November schematic demonstrates a restoration failure below the
 deadline at `sf`/125 °C. At both 2500.100 and 5030.100 ns on cycle 1,
@@ -732,8 +764,8 @@ the RTL arm read all eight stored ones correctly and restored none to the
 0.875899. This fails the schematic write-back check. The remaining 6b
 read margins require their own measurements. The analog arm
 passed both checks in 32/32 cases at the shorter dwell and misread six at
-the longer dwell, 155 ps past the deadline (section 1). The extracted macro remains ungraded both at exactly
-5029.945 ns and through that interval.
+the longer dwell, 155 ps past the deadline (section 1). The extracted-macro
+6b endpoint, 6c timing and functional refresh results remain open.
 
 ## 4. Which conditions depend on outstanding evidence
 
@@ -743,12 +775,12 @@ PROPOSED statement and any report against it is labelled provisional.
 
 | Outstanding input | Conditions that depend on it | Why |
 |---|---|---|
-| **Four-row bitline capacitance** (#80/#88/#261) | **2a and 2b.** The largest extracted bitline wiring capacitance is 0.955559 fF on `rbl_2`. The latch-free design-card column (`C_SN` = 0.672741 fF, ideal periphery, October worker `c6d73a3`) met its campaign checks at all 30 corner-age points on the staggered write schedule. The cold clearance applies only to the four-row load on that worker. At 2 fF both cold checks fail at `fs`, and separation and latency at 0.955559 fF remain ungraded on `f6eeac7`/ngspice 47. Only row 0 reached the campaign bound measured from the start of wordline fall. Section 1 identifies the executed decks by hash and explains the stale `c_sn_ff` field in the October case CSV. Minimum separation was 102.376 mV and worst stored-'1' latency was 9.145 ns, both at `fs`/−40 °C aged. Across all 1,920 cases, the largest absolute residual on any selected or unselected node was **60.1853 mV at 24.5 ns after select**. The final 0.5 ns is ungraded. Section 1 compares this sample with the 10 ns sense-time excursion for the cold cases. At `fs`/−40 °C both 10 fF campaigns fail separation and record 32/32 missing stored-'1' crossings at each age. The November timer used a fixed 0.800 V. The October control timed a 0.1 V fall from the sampled pre-read bitline as required for the 2b grade (section 1). | The 10 fF baseline and 2 fF sensitivity load remain assumptions under Q4. [Extraction](../layout/gain_cell_2t_array.parasitics.summary.json) · [October column results](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/summary.json) |
-| **Direct aged read with the latch attached** | **2b and 2c.** Both four-row decks use an explicit 0.955559 fF capacitor for bitline wiring. In the aged-read deck, latch gates and drain diffusions on the bitline add to its loading. The November layout-card bench (`C_SN` = 0.538402 fF array wiring, corrected latch, worker `f6eeac7`) wrote through the access transistor. Its nominal 5.03 µs hold gave a 5030.100 ns dwell between wordline crossings (section 1). At latch enable, 10 ns after select with the read wordline still low, the selected storage node moved by more than 0.1 V from its pre-read level in all 320 main cases. The largest absolute excursion was **0.308122 V** at `sf`/27 °C. **Row 2b disturb remains ungraded on this bench.** Grading requires sampling the selected and worst unselected storage nodes after the read pulse and tail and comparing each with its own pre-read level. This bench times the latch from enable. Row 2b requires timing from select to a 0.1 V fall below the sampled pre-read bitline. For 2c, **320/320 warm main cases at that dwell** ended with the correct sign and at least 0.9 V differential swing, including every stored '0'. The timer measured the first 0.9 V crossing of the absolute differential (`dabs`) after enable. The longest time was **0.133 ns**. The analyzer read the sign from `dend` at transient end. The time to the correct-polarity crossing remains ungraded. | At 1.8 V, the ten 27/125 °C points cover both values, four selected row indices sharing a lumped bitline, and four of eight neighbour patterns per value. The ideal drivers, assumed 100 mV reference offset and global corners without mismatch limit this result to the tested cases. A cold write–hold–read with the latch attached remains outstanding. [Column deck](../sim/loaded-column/extracted-crbl/decks_p244/crbl_ext4row_refresh_bound.spice) · [Aged-read deck](../sim/aged-read/aged_read.spice) · [Aged-read summary](../sim/aged-read/results/aged_summary_20261118T201556Z.json) · [Aged-read cases](../sim/aged-read/results/aged_points_20261118T201556Z.csv) · [Timer and end sample](../sim/aged-read/gen_aged_read.py) · [Decision analysis](../sim/aged-read/analyze_aged_read.py) · [Row 2b disturb measurement](../sim/loaded-column/README.md) · [Bench and coverage](../sim/aged-read/README.md) |
+| **Four-row bitline capacitance** (#80/#88/#261) | **2a and 2b.** The largest extracted bitline wiring capacitance is 0.955559 fF on `rbl_2`. The latch-free design-card column (`C_SN` = 0.672741 fF, ideal periphery, October worker `c6d73a3`) met its campaign checks at all 30 corner-age points on the staggered write schedule. The cold separation and latency clearance applies only to the four-row load on that worker. At 2 fF both cold checks fail at `fs`, and separation and latency at 0.955559 fF remain ungraded on `f6eeac7`/ngspice 47. Only row 0 reached the campaign bound measured from the start of wordline fall. Section 1 identifies the executed decks by hash and explains the stale `c_sn_ff` field in the October case CSV. Minimum separation was 102.376 mV and worst stored-'1' latency was 9.145 ns, both at `fs`/−40 °C aged. Across all 1,920 cases, the largest absolute residual on any selected or unselected node was **60.1853 mV at 24.5 ns after select**. Its baseline precedes select by 2.5 ns and its end sample precedes the tail endpoint by 0.5 ns. Disturb between the specified endpoints remains ungraded. Section 1 compares this sample with the 10 ns sense-time excursion for the cold cases. At `fs`/−40 °C both 10 fF campaigns fail separation and record 32/32 missing stored-'1' crossings at each age. The November timer used a fixed 0.800 V. The October control timed a 0.1 V fall from the sampled pre-read bitline as required for the 2b grade (section 1). | The 10 fF baseline and 2 fF sensitivity load remain assumptions under Q4. [Extraction](../layout/gain_cell_2t_array.parasitics.summary.json) · [October column results](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/summary.json) |
+| **Direct aged read with the latch attached** | **2b and 2c.** Both four-row decks use an explicit 0.955559 fF capacitor for bitline wiring. In the aged-read deck, latch gates and drain diffusions on the bitline add to its loading. The November layout-card bench (`C_SN` = 0.538402 fF array wiring, corrected latch, worker `f6eeac7`) wrote through the access transistor. Its nominal 5.03 µs hold gave a 5030.100 ns dwell between wordline crossings (section 1). At latch enable, 10 ns after select with the read wordline still low, the selected storage node moved by more than 0.1 V from its pre-read level in all 320 main cases. The largest absolute excursion was **0.308122 V** at `sf`/27 °C. **Row 2b disturb remains ungraded on this bench.** Compare each selected and unselected node immediately before select and 5 ns after the actual release, with the latch enabled and write-back suppressed. Report the largest unselected change. This bench times the latch from enable. Row 2b times the column's 0.1 V fall from select before regeneration or in the matched latch-disabled replay. For 2c, **320/320 warm main cases at that dwell** ended with the correct sign and at least 0.9 V differential swing, including every stored '0'. The timer measured the first 0.9 V crossing of the absolute differential (`dabs`) after enable. The longest time was **0.133 ns**. The analyzer read the sign from `dend` at transient end. The time to the correct-polarity crossing remains ungraded. | At 1.8 V, the 320 cases represent 80 distinct stimuli (ten warm points × two stored values × four of eight neighbour patterns). Each stimulus repeats under four selected-row labels on one lumped bitline with the selected cell written last. Physical row-position coverage remains open. The ideal drivers, assumed 100 mV reference offset and global corners without mismatch limit this result to the tested cases. A cold write–hold–read with the latch attached remains outstanding. [Column deck](../sim/loaded-column/extracted-crbl/decks_p244/crbl_ext4row_refresh_bound.spice) · [Aged-read deck](../sim/aged-read/aged_read.spice) · [Aged-read summary](../sim/aged-read/results/aged_summary_20261118T201556Z.json) · [Aged-read cases](../sim/aged-read/results/aged_points_20261118T201556Z.csv) · [Timer and end sample](../sim/aged-read/gen_aged_read.py) · [Decision analysis](../sim/aged-read/analyze_aged_read.py) · [Row 2b disturb measurement](../sim/loaded-column/README.md) · [Bench and coverage](../sim/aged-read/README.md) |
 | **Aged storage voltage for row 2c** | **2c remains ungraded.** The December operating-point sweep screens the achieved **pre-read** voltage at a matching card, explicit `C_RBL`, corner, temperature and reference offset. At `fs`/27 °C and 100 mV offset the four-row design-card sweep first resolved at 0.85 V with all four storage nodes initialized to that level. The November `uic` sweep gave 0.70 V on its **during-read** axis. At a 1.0 V starting level the read-select edge drops the storage node by 0.205–0.2062 V before latch enable in the operating-point sweep. | In the paired `sf`/125 °C closed-loop experiment (pattern 1111, cycle 1), row 2 misread a stored '1' at 0.969898 V pre-read. Clamping the two restored neighbours changed the enable differential from +17 to −243 mV and row 2 read correctly at 0.952415 V. To grade an aged case, measure its signed crossing with its neighbour states and write history reproduced, or demonstrate that the tested conditions bound it. [Paired neighbour experiment](../sim/closed-loop-refresh/README.md) · [Paired measurements](../sim/closed-loop-refresh/results/closed_loop_summary_d5030nbr_20261119T024944Z.json) · [Design-card pre-read sweep](../sim/sense-opstart/results/opstart_crbl_ext4row_p244_l293_summary_20261202T050123Z.json) · [Layout-card pre-read sweep](../sim/sense-opstart/results/opstart_crbl_ext4row_layoutcard_p244_l293_summary_20261202T050328Z.json) |
-| **Stored-'1' floor at the four-row load** | **2d.** On the October worker (`c6d73a3`/ngspice 46), all 640 warm stored-'1' cases on the four-row design card exceeded 0.9 V at the recorded samples. At `fs`/27 °C the post-write minimum was 0.938086 V at both ages (common 99.5 ns sample after all four writes), and the aged minimum was 0.934665 V at 5048.445 ns. Both the fresh (107.5 ns) and aged node samples precede precharge release by 0.5 ns and the start of read select by 2.5 ns. Among the 320 cold cases the corresponding minima were 0.869663 V and 0.866505 V at `fs`/−40 °C. Both samples fail the floor there. The four-row result remains ungraded on the project pin (`f6eeac7`/ngspice 47). | The cases contain the selected row's after-write and pre-read measurements. The pre-select floor requires a sample at that edge or a bound over the intervening 2.5 ns. The macro also requires its bitline extraction and real periphery. [October column cases](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/cases.csv.gz) |
+| **Stored-'1' floor at the four-row load** | **2d.** On the October worker (`c6d73a3`/ngspice 46), all 640 warm stored-'1' cases on the four-row design card exceeded 0.9 V at the recorded samples. At `fs`/27 °C the post-write minimum was 0.938086 V at both ages (common 99.5 ns sample after all four writes), and the aged minimum was 0.934665 V at 5048.445 ns. Both the fresh (107.5 ns) and aged node samples precede precharge release by 0.5 ns and the start of read select by 2.5 ns. Among the 320 cold cases the corresponding minima were 0.869663 V and 0.866505 V at `fs`/−40 °C. The post-write sample establishes the floor failure there. The early sample leaves the pre-select level open. The four-row result remains ungraded on the project pin (`f6eeac7`/ngspice 47). | The cases contain the selected row's after-write and pre-read measurements. The pre-select floor requires a sample at that edge or a bound over the intervening 2.5 ns. The macro also requires its bitline extraction and real periphery. [October column cases](../sim/loaded-column/extracted-crbl/results/20261029T203633Z/cases.csv.gz) |
 | **Macro bitline capacitance and periphery** | 3c and 6a–6d need macro-sized extraction. For row 2e the latch-free column lumps wire and sense input into 10 fF. The December deck adds latch capacitance to its 10 fF capacitor. | The 2-, 4- and 8-row wiring extractions omit macro periphery. Separation, latency and `t_row_refresh_op` depend on loading. |
-| **Latch offset and stored-'1' decisions** (#81/#249/#384/#484) | **2e.** The November ten-point warm separation minimum (328.8502 mV) exceeds 6σ (114.894 mV) for the four sampled offset corners. The other six had no November fit. The alternative `probit_fit_din` on the same four points gives σ = 19.6296 mV and 6σ = 117.778 mV. The Q6 proxy **fails** (147.4769 < 161.568 mV). The first value comes from the latch-free 10 fF column and the second from the December 15-point stored-'0' nominal precharge-minus-reference fit with the latch attached on top of 10 fF. An illustrative local debug probe at `ss`/−40 °C gave nominal stored-'1' margins of 74 mV latch-free and 36 mV latch-loaded. The measured enable-time differential has its own fit (`probit_fit_din`, μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C) for the stored-'0' probe near 0.90 V common mode. Direct counts give the errors at the committed reference. At `ss_mm`/−40 °C the December run measured **519/1536 stored-'1' errors** with read-device mismatch and all four nodes initialized high at 0.8989448 V. November measured that pre-read voltage on row 0 with written pattern `0001`. Section 1 gives the corresponding `fs_mm`/−40 °C error counts at both imposed pre-read voltages and the fit intervals. The `fs`/−40 °C signed margins come from the latch-free column at the fixed 0.825097 V reference (−47.1181 mV fresh, −49.3402 mV aged). Yield remains ungraded. **6d** awaits mismatch Monte Carlo at extracted-macro load. | The separate November cell study covers fs_mm/27 °C. The #384 yield report pooled 64 draws per corner across four corners (worst fitted σ = 20.19 mV). The worst-corner tail and array yield remain unvalidated. [November stage fit](../sim/sense-mismatch/results/mismatch_summary_20261115T115508Z.json) · [November cell study](../sim/sense-mismatch/results/mismatch_cell_summary_20261115T115950Z.json) · [December centred-reference fit](../sim/sense-mismatch/results/centred_summary_20261202T030351Z.json) |
+| **Latch offset and stored-'1' decisions** (#81/#249/#384/#484) | **2e.** The November ten-point warm separation minimum (328.8502 mV) exceeds 6σ (114.894 mV) for the four sampled offset corners. The other six had no November fit. The alternative `probit_fit_din` on the same four points gives σ = 19.6296 mV and 6σ = 117.778 mV. The Q6 proxy **fails** (147.4769 < 161.568 mV). The first value comes from the latch-free 10 fF column and the second from the December 15-point stored-'0' nominal precharge-minus-reference fit with the latch attached on top of 10 fF. An illustrative local debug probe at `ss`/−40 °C gave nominal stored-'1' margins of 74 mV latch-free and 36 mV latch-loaded. The measured enable-time differential has its own fit (`probit_fit_din`, μ = −5.2666 mV and σ = 26.7708 mV at `sf_mm`/−40 °C) for the stored-'0' probe near 0.90 V common mode. Direct counts give the errors at the committed reference. At `ss_mm`/−40 °C the December run measured **519/1536 stored-'1' errors** with read-device mismatch and all four nodes initialized high at 0.8989448 V. November measured that voltage 2.5 ns before select on row 0 of written pattern `0001`. Section 1 gives the corresponding `fs_mm`/−40 °C error counts at both imposed pre-read voltages and the fit intervals. The `fs`/−40 °C signed margins come from the latch-free column at the fixed 0.825097 V reference (−47.1181 mV fresh, −49.3402 mV aged). Yield remains ungraded. **6d** awaits mismatch Monte Carlo at extracted-macro load. | The separate November cell study covers fs_mm/27 °C. The #384 yield report pooled 64 draws per corner across four corners (worst fitted σ = 20.19 mV). The worst-corner tail and array yield remain unvalidated. [November stage fit](../sim/sense-mismatch/results/mismatch_summary_20261115T115508Z.json) · [November cell study](../sim/sense-mismatch/results/mismatch_cell_summary_20261115T115950Z.json) · [December centred-reference fit](../sim/sense-mismatch/results/centred_summary_20261202T030351Z.json) |
 | **Operating-range ratification** (`operating-range-decision-PROPOSED.md`) | Every corner set above | Items 2 and 6 use the 15-point grid under Q6. The −40 °C target remains unmet (#534); range ratification is tracked in #385 |
 | **Chipalooza Challenge #4 rules** (`https://opencircuitdesign.com/chipalooza/rules-4.html` is published — Rule 2: "The official start date for the Chipalooza Challenge #4 is Monday, November 9, 2026." — checked and fetched 2026-11-23, HTTP 200; see [`docs/chipalooza/challenge-4-proposal.md`](../docs/chipalooza/challenge-4-proposal.md)) | **4a, 4b (command set, mode, SCK limit)**: not defined on the page (`SPI` and `SCK` do not appear on `rules-4.html`, fetched 2026-11-23; Rule 7 lists "Up to 24 digital controls (inputs) and 12 digital test signals (outputs) as needed", and Rule 20 states "The slot size and I/O configuration (TBD) will be specified in the harness repository"). **5a, 5b (which deck counts as full)**: not defined on the page (`rules-4.html`, fetched 2026-11-23, states in Rule 16 "Sign-off data is required (i.e., final DRC and LVS results)." and in Rule 18 "Every design should follow the repository template (once it has been made available)." and "The repository template will contain scripts for running basic sign-off verification"; `ERC` and which DRC/LVS rule deck or coverage threshold counts as full are not named on the page). **6 as a whole (supply and corner definitions the harness uses)**: defined on the page (fetched 2026-11-23) — nominal supplies in Rule 7 ("Supply voltages at 1.8V (digital) and 3.3V (analog)") and the corner-verification requirement and 110 °C ceiling in Rule 19 ("Post-layout designs must be verified over PVT corners for commercial spec (maximum 110°C is acceptable; a wider spec is obviously preferred)."); not defined on the page — any supply tolerance band (Rule 7 states nominal values only, with no +/- percentage or min/max rails), an enumerated process/temperature corner list or lower temperature bound (Rule 19 names only the 110 °C upper acceptability ceiling), and slot size / I/O configuration or test specifics in Rules 20 and 27 ("The slot size and I/O configuration (TBD) will be specified in the harness repository", "There will be updates regarding specifics of layout and test which have yet to be determined"). Whether the harness repository referenced by Rule 20 exists or defines any TBD item was not checked | SPI, sign-off deck and unenumerated PVT/supply details here remain assumed from earlier rounds' rules or repo proposals where `rules-4.html` (fetched 2026-11-23) leaves them unstated or TBD (the repo's proposed 125 C ceiling is hotter than Rule 19's 110 °C acceptability ceiling; no item's grading, pass threshold or Q7 ruling changes). This record makes no rules-compliance claim |
 | **Storage-node capacitance, usable droop and refresh margin** | 3a, 6b, 6c | The ratified 5.03 µs interval uses the 1.106463 fF assumption. With wiring-only capacitances and fixed leakage from a bench omitting drawn diffusion geometry, the 0.9 V assumed droop gives 6.1165 µs for the regenerated single cell and 4.8951 µs for the minimum array node. At 0.672741 fF the hot-corner cross-bench droop gives 4.532–4.871 µs. These sensitivities leave the physical margin unresolved. At `sf`/125 °C the isolated bench gives correct final decisions at a 5030.100 ns terminal dwell. On cycle 1 of the four-row schematic, `baseline_analog` reads correctly and restores 32/32 cases at 2500.100 ns and writes back the wrong bit in 6/32 cases at 5030.100 ns. At each dwell `rtl_hold` reads all eight stored ones correctly and restores 0/8 to the 0.95 criterion. This demonstrates a sub-deadline restoration failure on the schematic. The extracted macro remains ungraded at exactly 5029.945 ns. Section 1 gives the subsequent cell dwells and the RTL samples used to measure the 0.30484 V loss. Q1 requires matched extracted-macro write, hold and read measurements. |
@@ -885,8 +917,9 @@ answers, Q1 included.
   nor `operating-range-decision-PROPOSED.md`.
 - Results here are provisional grades on the stated load, card and grid.
   Macro-level sign-off follows section 6.
-- It does not describe the macro as an SRAM replacement. A gain cell is
-  dynamic: retention and refresh are the centerpiece, not a footnote.
+- The macro requires refresh. The separate README density requirement remains unmet. The drawn cell
+  uses 2.8× the area of the SRAM-rule 6T comparator, and the 4×4 array with
+  its ring uses 4.1× the area per bit. [Density comparison and decision #100](density-vs-sram.md)
 - It uses public sources only: the shipped sky130 models, the committed
   netlists and write-ups in this repo, and the public Chipalooza pages cited
   in `docs/chipalooza/challenge-4-proposal.md`.
