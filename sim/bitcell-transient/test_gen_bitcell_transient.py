@@ -23,6 +23,143 @@ import _evidence_common as EC  # noqa: E402  # after R: R puts sim/ on sys.path
 
 
 class Generator(unittest.TestCase):
+    def render_stimulus(self, template):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            path.write_text(template)
+            with mock.patch.object(G, "TEMPLATE", path):
+                return G.single_cell_stimulus().splitlines()
+
+    def test_template_stimulus_requires_one_card_per_name(self):
+        cards = {
+            "vwl": "vwl wl 0 0",
+            "vbl": "vbl bl 0 1",
+            "vrwl": "vrwl rwl 0 2",
+            "vrbl": "vrbl rbl 0 3",
+            ".ic v(sn)": ".ic v(sn)=4",
+        }
+        template = "\n".join([*cards.values(), "vwl_aux aux 0 0", ".ic v(aux)=0"])
+        self.assertEqual(self.render_stimulus(template), list(cards.values()))
+        for name, card in cards.items():
+            for problem, replacement in (
+                ("missing", f"* {card}"),
+                ("duplicate", f"{card}\n{card.upper()}"),
+            ):
+                with self.subTest(name=name, problem=problem):
+                    with self.assertRaises(G.GenError) as caught:
+                        self.render_stimulus(template.replace(card, replacement))
+                    self.assertIn(name, str(caught.exception))
+
+    def test_only_active_top_level_definitions_count(self):
+        template = G.TEMPLATE.read_text()
+        for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)"):
+            card = next(line for line in template.splitlines() if line.startswith(name))
+            for scope in (
+                ".SUBCKT helper unused\n{}\n.ENDS helper",
+                ".subckt outer a\n.subckt inner b\n.ends inner\n{}\n.ends outer",
+                ".macro helper unused\n{}\n.eom",
+                ".control\n{}\n.endc",
+                ".if (0)\n{}\n.endif",
+                ".if (1)\n.elseif (1)\n{}\n.else\n{}\n.endif",
+                ".if (0)\n.if (VDD)\n{}\n.endif\n.endif",
+            ):
+                hidden = scope.replace("{}", card)
+                with self.subTest(name=name, scope=scope):
+                    with self.assertRaises(G.GenError) as caught:
+                        self.render_stimulus(template.replace(card, hidden))
+                    self.assertIn(f"one {name} stimulus definition, found 0", str(caught.exception))
+                    active = card + " ; top level"
+                    cards = self.render_stimulus(template.replace(card, hidden + "\n" + active))
+                    self.assertIn(active, cards)
+                    self.assertNotIn(card, cards)
+
+    def test_conditional_definitions_use_the_selected_branch_or_name_the_card(self):
+        template = G.TEMPLATE.read_text()
+        for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)"):
+            card = next(line for line in template.splitlines() if line.startswith(name))
+            chosen = card + " ; selected"
+            branches = f".IF(0)\n{card}\n.ELSEIF (1)\n{chosen}\n.ELSE\n{card}\n.ENDIF"
+            with self.subTest(name=name):
+                self.assertIn(chosen, self.render_stimulus(template.replace(card, branches)))
+                for guarded in (f".if (VDD)\n{card}\n.endif", f".if (VDD)\n.else\n{card}\n.endif"):
+                    with self.assertRaises(G.GenError) as caught:
+                        self.render_stimulus(template.replace(card, guarded))
+                    self.assertIn(name, str(caught.exception))
+                    self.assertIn("conditional", str(caught.exception))
+
+    def test_waveforms_include_continuations_across_comments_and_blanks(self):
+        continuation = r"\\"
+        cards = [
+            f"{source} {source[1:]} 0 pwl(0 0\n* rising edge\n+ 2n 1.8\n\n+ 3n 1.8 "
+            f"{continuation}\n4n 1.8)"
+            for source in ("vwl", "vbl", "vrwl", "vrbl")
+        ]
+        cards.append(".ic v(sn)=0")
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            path.write_text("\n* between cards\n".join(cards))
+            with mock.patch.object(G, "TEMPLATE", path):
+                self.assertEqual(G.single_cell_stimulus(), "\n".join(cards))
+
+    def test_storage_node_assignments_on_logical_ic_cards(self):
+        continuation = r"\\"
+        template = G.TEMPLATE.read_text()
+        original = next(line for line in template.splitlines() if line.startswith(".ic "))
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            with mock.patch.object(G, "TEMPLATE", path):
+                for card in (
+                    ".ic v(bl)=0 V(SN)=1.2",
+                    ".ic v(sn) 1.2",
+                    ".ic v(sn)1.2",
+                    f".ic v(bl)=0 {continuation}\nV(SN) 1.2",
+                    ".ic v(bl)=0 ; v(sn)=8\n* v(sn)=9 is a comment\n+ V(SN) = 1.2",
+                    ".ic; initial voltages\n+ v(bl)=0,v(sn)=1.2",
+                ):
+                    with self.subTest(card=card):
+                        path.write_text(template.replace(original, card))
+                        self.assertIn(card, G.single_cell_stimulus())
+                for duplicate in (
+                    original + "\n.ic v(bl)=0 v(sn)=1.2",
+                    original + "\n.ic v(sn) 1.2",
+                    original + " V(SN)1.2",
+                    f"{original} {continuation}\nV(SN) 1.2",
+                    original + "\n+ V(SN)=1.2",
+                ):
+                    with self.subTest(duplicate=duplicate):
+                        path.write_text(template.replace(original, duplicate))
+                        with self.assertRaisesRegex(G.GenError, r"\.ic v\(sn\).*found 2"):
+                            G.single_cell_stimulus()
+
+    def test_unavailable_request_tokens_name_the_card_and_token(self):
+        template = G.TEMPLATE.read_text()
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            with mock.patch.object(G, "TEMPLATE", path):
+                for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)"):
+                    original = next(line for line in template.splitlines() if line.startswith(name))
+                    for token in ("@@TMAX@@", "@@TSTOP@@"):
+                        with self.subTest(name=name, token=token):
+                            card = (f".ic v(sn)={token}" if name.startswith(".ic")
+                                    else f"{name} {name[1:]} 0 pwl(0 0\n+ {token} 1)")
+                            path.write_text(template.replace(original, card))
+                            with self.assertRaises(G.GenError) as caught:
+                                G.render_deck(1, 0.6)
+                            self.assertIn(f"{name} stimulus", str(caught.exception))
+                            self.assertIn(token, str(caught.exception))
+
+    def test_capacitance_token_uses_the_batch_load_and_requires_one_on_pex(self):
+        template = G.TEMPLATE.read_text()
+        original = next(line for line in template.splitlines() if line.startswith("vbl "))
+        card = "vbl bl 0 dc @@C_SN_F@@ ; request uses @@TMAX@@"
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            path.write_text(template.replace(original, card))
+            with mock.patch.object(G, "TEMPLATE", path):
+                self.assertIn("vbl bl 0 dc 6.000000e-16", G.render_deck(1, 0.6))
+                with self.assertRaisesRegex(G.GenError, "vbl stimulus.*@@C_SN_F@@"):
+                    G.single_cell_stimulus()
+
     def test_committed_files_are_current_and_byte_identical_on_rerun(self):
         first, second = G.render_all(), G.render_all()
         self.assertEqual(first, second)

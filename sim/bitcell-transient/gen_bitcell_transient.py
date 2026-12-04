@@ -27,7 +27,9 @@ Re-run after editing; ``test_gen_bitcell_transient.py`` fails if committed files
 from __future__ import annotations
 
 import json
+import re
 import sys
+from collections.abc import Iterator
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -36,7 +38,7 @@ REPO = SIM.parent
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM / "retention"))
-from _evidence_common import PDK_OPEN_PDKS_COMMIT, sha256_prefixed  # noqa: E402
+from _evidence_common import PDK_OPEN_PDKS_COMMIT, sha256_prefixed, spice_number  # noqa: E402
 from klt_request import build_request as klt_request, find_at  # noqa: E402
 from derive_retention import load_extracted_c_sn  # noqa: E402
 import run_bitcell_transient as R  # noqa: E402
@@ -96,18 +98,22 @@ def g(x: float) -> str:
     return f"{x:.6e}"
 
 
+def _bias_voltages(stored: int, vdd: float) -> tuple[float, float, float]:
+    """Read-bitline bias, write data and initial storage voltage for this deck."""
+    return vdd / 2.0, (vdd if stored == 1 else 0.0), (0.0 if stored == 1 else vdd)
+
+
 def param_block(stored: int, p: dict | None = None) -> str:
     """The write/read/hold phase `.param` block, parsed out of the committed
     template -- the single source of truth. `VBL_DATA` / `VSN_INIT` track the
     template's VDD for this stored value."""
     p = params() if p is None else p
     vdd = p["VDD"]
-    vbl = vdd if stored == 1 else 0.0
-    vsn = 0.0 if stored == 1 else vdd
+    vrbl, vbl, vsn = _bias_voltages(stored, vdd)
     return "\n".join(
         [
             f".param VDD    = {vdd:g}",
-            f".param VRBL   = {vdd / 2.0:g}",
+            f".param VRBL   = {vrbl:g}",
             f".param TEDGE       = {g(p['TEDGE'])}",
             f".param TWL_ON      = {g(p['TWL_ON'])}",
             f".param TWL_OFF     = {g(p['TWL_OFF'])}",
@@ -121,27 +127,136 @@ def param_block(stored: int, p: dict | None = None) -> str:
     )
 
 
-#: The single-cell stimulus waveform cards, verbatim from the template's
-#: bench section (plain strings: the {BRACE} tokens are ngspice's, not
-#: f-string interpolation).
-WL_PULSE = "vwl  wl  0 pulse(0 {VDD} {TWL_ON} {TEDGE} {TEDGE} {TWL_OFF-TWL_ON-TEDGE} 1)"
-BL_PWL = "vbl  bl  0 pwl(0 {VBL_DATA} {TBL_OFF} {VBL_DATA} {TBL_OFF+TEDGE} 0)"
-RWL_PWL = "vrwl rwl 0 pwl(0 {VDD} {TRWL_ON} {VDD} {TRWL_ON+TEDGE} 0 {TRWL_OFF} 0 {TRWL_OFF+TEDGE} {VDD})"
+def _logical_cards(text: str) -> Iterator[str]:
+    """Keep the original lines from a card's start through its last continuation."""
+    lines = text.splitlines()
+    start = end = 0
+    backslash_continuation = False
+    for i, line in enumerate(lines):
+        stripped = line.lstrip()
+        if not stripped:
+            continue
+        if not backslash_continuation and not stripped.startswith("+"):
+            if stripped.startswith(("*", "$", "//", ";")):
+                continue
+            if start < end:
+                yield "\n".join(lines[start:end])
+            start = i
+        backslash_continuation = line.rstrip().endswith(r"\\")
+        end = i + 1
+    if start < end:
+        yield "\n".join(lines[start:end])
 
 
-def single_cell_stimulus() -> str:
-    """The five write/read/hold stimulus cards of the template's bench,
-    verbatim -- the single definition shared by this generator's decks and
-    the pex_bitcell_array bench."""
-    return "\n".join(
-        [
-            WL_PULSE,
-            BL_PWL,
-            RWL_PWL,
-            "vrbl rbl 0 dc {VRBL}",
-            ".ic v(sn)={VSN_INIT}",
-        ]
+def spice_card_code(card: str) -> str:
+    """Mask comments and continuation markers so token offsets still index the raw card."""
+    return re.sub(
+        r"^[ \t]*(?:\*.*|\+)|(?:(?<!\S)\$|;|//).*|\\\\(?=[ \t]*$)",
+        lambda match: " " * len(match[0]),
+        card,
+        flags=re.MULTILINE,
     )
+
+
+def _literal_condition(expr: str) -> bool | None:
+    """Parameter-dependent expressions must be evaluated by ngspice."""
+    expr = expr.strip()
+    if expr.startswith("(") and expr.endswith(")"):
+        expr = expr[1:-1].strip()
+    try:
+        return bool(spice_number(expr))
+    except ValueError:
+        return None
+
+
+def _top_level_cards(template: str) -> Iterator[tuple[str, str, bool]]:
+    """Yield raw and masked circuit cards, flagging guards that need ngspice to evaluate."""
+    subckt_depth = 0
+    in_control = False
+    # Each .if level records the tests up to its current .elseif or .else.
+    # A branch can run only if its test holds and every earlier test failed.
+    branches: list[list[bool | None]] = []
+    for card in _logical_cards(template):
+        code = spice_card_code(card)
+        directive = re.match(r"\s*\.(\w+)\b", code)
+        keyword = directive[1].lower() if directive else ""
+        if in_control or keyword == "control":
+            in_control = keyword != "endc"
+        elif keyword in ("subckt", "macro"):
+            subckt_depth += 1
+        elif keyword in ("ends", "eom"):
+            subckt_depth -= 1
+        elif subckt_depth:
+            continue
+        elif keyword in ("if", "elseif", "else", "endif"):
+            if keyword == "if":
+                branches.append([])
+            elif not branches:
+                raise GenError(f"{TEMPLATE}: unexpected .{keyword} outside .if")
+            if keyword == "endif":
+                branches.pop()
+            elif keyword == "else":
+                branches[-1].append(True)
+            else:
+                branches[-1].append(_literal_condition(code[directive.end():]))
+        elif not any(tests[-1] is False or True in tests[:-1] for tests in branches):
+            yield card, code, any(None in tests for tests in branches)
+
+
+def _template_stimulus_cards(template: str) -> dict[str, str]:
+    """Read and validate all five logical cards before selecting any array sources."""
+    matches = {name: [] for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)")}
+    for card, code, unresolved_condition in _top_level_cards(template):
+        name = re.split(r"[\s,]+", code.lstrip(), maxsplit=1)[0].lower()
+        count = 1
+        if name == ".ic":
+            # The closing parenthesis can itself separate the node from its value.
+            name = ".ic v(sn)"
+            count = len(re.findall(
+                r"[\s,]v\s*\(\s*sn\s*\)(?=[\s,=]*[^\s,=])", code, re.IGNORECASE
+            ))
+        if name in matches and count:
+            if unresolved_condition:
+                raise GenError(f"{TEMPLATE}: cannot resolve conditional {name} stimulus definition")
+            matches[name].extend([card] * count)
+    for name, cards in matches.items():
+        if len(cards) != 1:
+            raise GenError(
+                f"{TEMPLATE}: expected one {name} stimulus definition, found {len(cards)}"
+            )
+    return {name: cards[0] for name, cards in matches.items()}
+
+
+def stimulus_cards(stored: int = 1, *, names: tuple[str, ...] | None = None,
+                   c_sn_ff: float | None = None) -> dict[str, str]:
+    """Bind template tokens to literal values available in this circuit body.
+
+    The same body serves several transient requests, each with its own stop
+    time and maximum step. Only the output step is shared across requests.
+    """
+    template = TEMPLATE.read_text()
+    cards = _template_stimulus_cards(template)
+    if names is not None:
+        cards = {name: cards[name] for name in names}
+    if not any("@@" in card for card in cards.values()):
+        return cards
+
+    vdd = R.parse_template_params(template)["VDD"]
+    c_sn_f = None if c_sn_ff is None else c_sn_ff * 1e-15
+    values = R.stimulus_substitutions(*_bias_voltages(stored, vdd), c_sn_f=c_sn_f)
+    for name, card in cards.items():
+        for token, value in values.items():
+            card = card.replace(token, value)
+        missing = re.search(r"@@\w+@@", spice_card_code(card))
+        if missing:
+            raise GenError(f"{TEMPLATE}: {name} stimulus has no deck-wide value for {missing[0]}")
+        cards[name] = card
+    return cards
+
+
+def single_cell_stimulus(stored: int = 1, *, c_sn_ff: float | None = None) -> str:
+    """The template's write/read/hold stimulus shared by batch and PEX bitcell decks."""
+    return "\n".join(stimulus_cards(stored, c_sn_ff=c_sn_ff).values())
 
 
 def render_deck(stored: int, c_sn_ff: float) -> str:
@@ -156,7 +271,7 @@ def render_deck(stored: int, c_sn_ff: float) -> str:
 {param_block(stored, p)}
 {body}
 c_sn sn 0 {c_sn_ff * 1e-15:.6e}
-{single_cell_stimulus()}
+{single_cell_stimulus(stored, c_sn_ff=c_sn_ff)}
 """
 
 
