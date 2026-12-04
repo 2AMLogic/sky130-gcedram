@@ -508,7 +508,11 @@ immediately before regeneration (positive for '0', negative for '1').
 At a common reference setting, report the smallest differential for '0'
 and the largest for '1'. Their difference is the full window delivered
 to the latch. For 2e/6d compare the window with 6σ referred to the same
-inputs, sampling instant and physical load. If using the 10 ns array-side 2a
+inputs, sampling instant and physical load. Record the input common mode
+`(SBL + SREF) / 2` at that instant for each case. Use an offset fit at the
+delivered common mode or a measured conservative bound on offset variation
+over the full range exercised. A decision count at another common mode
+does not establish σ there. If using the 10 ns array-side 2a
 window for the comparison, measure or bound its relation to the operational
 pre-enable latch window, accounting for the sampling times, isolation
 switches, switch mismatch and charge injection. Leave the latch-connected grade open when that transfer
@@ -568,10 +572,21 @@ leaves this gap open.
 
 ### Extracted-column coverage for row 6a
 
+For the fresh 2a/6a comparison, write the pattern in ascending row order and
+repeat the preload for each selected read. In the reference schedule, successive
+write-wordline falls start 25 ns apart. Read select starts 14 ns after the last
+write-wordline fall starts. At depth `N`, selected row `r` (numbered from zero)
+therefore ages for `14 + 25 × (N − 1 − r)` ns, measured between the starts of
+its write- and read-wordline falls. The four-row ages are 89, 64, 39 and 14 ns.
+Record both terminal edges for each row. If the macro cannot issue that
+schedule, use its earliest legal successive writes and first legal read after
+preload, and report the achieved ages and margins as a separate fresh case.
+For the aged grade, set each selected row to the 6b endpoint.
+[Four-row fresh deck](../sim/loaded-column/extracted-crbl/decks_p244/crbl_ext4row_fresh.spice)
+
 For columns of up to four rows, test every word at every selected row at
-each Q6 point and age (4 × 16 = 64 cases on four rows). Age each selected row to
-the specified dwell. Report the implemented number of rows sharing each
-extracted bitline. For a larger column of N rows, test both selected values
+each Q6 point and age (4 × 16 = 64 cases on four rows). Report the implemented
+number of rows sharing each extracted bitline. For a larger column of N rows, test both selected values
 at every position with all-zero and all-one neighbours (4N cases per point
 and age, 128 at N = 32). To grade omitted mixed words, show that these
 extremes bound each applicable 2a–2d measurement on the extracted circuit,
