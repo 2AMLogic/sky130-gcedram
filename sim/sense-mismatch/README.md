@@ -965,10 +965,12 @@ corner's local sigma also gives 0/30. Even the smallest fitted sigma,
 * Not in any number: the reference generator's offset (ideal source),
   an extracted `C_RBL` (10 fF ASSUMPTION), a supply axis, more than one latch
   with first-pass sizes.
-* `mu` is -4.32 .. +4.15 mV over the grid (its interval excludes zero at 13
-  of 15 corners). At sf/-40 C, budgeting the measured 4.3228 mV mean offset
-  against a hypothetical margin of six times 26.928 mV leaves 5.84 sigma on
-  the adverse side (Gaussian one-sided error of about 2.6e-9). The proposed
+* The grade uses the stored-'0' probit fit against the nominal probe
+  differential (`probit_fit_nominal_d`). Its mean offset ranges from -4.32 to
+  +4.15 mV and its 95 % interval excludes zero at 13 of 15 corners. At sf/-40 C
+  this fit gives `mu` = -4.3228 mV and `sigma` = 26.928 mV. Budgeting the
+  magnitude of that mean against a hypothetical six-sigma margin leaves
+  5.84 sigma on the adverse side (Gaussian one-sided error of about 2.6e-9). The proposed
   criterion uses latch dispersion alone. A future
   pass claim needs to budget the fitted mean (for example, require
   `m >= 6 sigma + abs(mu)` for the latch) and demonstrate correct end-to-end
