@@ -38,7 +38,7 @@ REPO = SIM.parent
 sys.path.insert(0, str(SIM))
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(SIM / "retention"))
-from _evidence_common import PDK_OPEN_PDKS_COMMIT, sha256_prefixed  # noqa: E402
+from _evidence_common import PDK_OPEN_PDKS_COMMIT, sha256_prefixed, spice_number  # noqa: E402
 from klt_request import build_request as klt_request, find_at  # noqa: E402
 from derive_retention import load_extracted_c_sn  # noqa: E402
 import run_bitcell_transient as R  # noqa: E402
@@ -158,21 +158,67 @@ def spice_card_code(card: str) -> str:
     )
 
 
+def _literal_condition(expr: str) -> bool | None:
+    """Parameter-dependent expressions must be evaluated by ngspice."""
+    expr = expr.strip()
+    if expr.startswith("(") and expr.endswith(")"):
+        expr = expr[1:-1].strip()
+    try:
+        return bool(spice_number(expr))
+    except ValueError:
+        return None
+
+
+def _top_level_cards(template: str) -> Iterator[tuple[str, str, bool]]:
+    """Yield raw and masked circuit cards, flagging guards that need ngspice to evaluate."""
+    subckt_depth = 0
+    in_control = False
+    # Each .if level records the tests up to its current .elseif or .else.
+    # A branch can run only if its test holds and every earlier test failed.
+    branches: list[list[bool | None]] = []
+    for card in _logical_cards(template):
+        code = spice_card_code(card)
+        directive = re.match(r"\s*\.(\w+)\b", code)
+        keyword = directive[1].lower() if directive else ""
+        if in_control or keyword == "control":
+            in_control = keyword != "endc"
+        elif keyword in ("subckt", "macro"):
+            subckt_depth += 1
+        elif keyword in ("ends", "eom"):
+            subckt_depth -= 1
+        elif subckt_depth:
+            continue
+        elif keyword in ("if", "elseif", "else", "endif"):
+            if keyword == "if":
+                branches.append([])
+            elif not branches:
+                raise GenError(f"{TEMPLATE}: unexpected .{keyword} outside .if")
+            if keyword == "endif":
+                branches.pop()
+            elif keyword == "else":
+                branches[-1].append(True)
+            else:
+                branches[-1].append(_literal_condition(code[directive.end():]))
+        elif not any(tests[-1] is False or True in tests[:-1] for tests in branches):
+            yield card, code, any(None in tests for tests in branches)
+
+
 def _template_stimulus_cards(template: str) -> dict[str, str]:
     """Read and validate all five logical cards before selecting any array sources."""
     matches = {name: [] for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)")}
-    for card in _logical_cards(template):
-        code = spice_card_code(card)
+    for card, code, unresolved_condition in _top_level_cards(template):
         name = re.split(r"[\s,]+", code.lstrip(), maxsplit=1)[0].lower()
-        if name in matches:
-            matches[name].append(card)
-        elif name == ".ic":
+        count = 1
+        if name == ".ic":
             # The closing parenthesis can itself separate the node from its value.
-            assignments = re.finditer(
+            name = ".ic v(sn)"
+            count = len(re.findall(
                 r"[\s,]v\s*\(\s*sn\s*\)(?=[\s,=]*[^\s,=])", code, re.IGNORECASE
-            )
-            for _ in assignments:
-                matches[".ic v(sn)"].append(card)
+            ))
+        if name in matches and count:
+            if unresolved_condition:
+                raise GenError(f"{TEMPLATE}: cannot resolve conditional {name} stimulus definition")
+            matches[name].extend([card] * count)
     for name, cards in matches.items():
         if len(cards) != 1:
             raise GenError(

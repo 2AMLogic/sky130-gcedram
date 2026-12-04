@@ -301,13 +301,14 @@ def _line0(card: str, source: str, net: str) -> str:
     """A single-cell waveform card re-pointed at the array's row-0/col-0
     line: same waveform, source and node renamed with the `_0` index."""
     header = re.match(
-        rf"\s*{source}[\s,]+{net}[\s,]+(?P<ground>0)(?=[\s,]|$)",
+        rf"\s*{source}[\s,]+(?:(?P<pair>\()[\s,]*)?{net}[\s,]+"
+        r"(?P<ground>0|gnd)(?=[\s,)]|$)",
         G.spice_card_code(card),
         re.IGNORECASE,
     )
     if not header:
         raise BenchError(f"{source} card not in the expected form: {card!r}")
-    return f"{source}_0 {net}_0 {card[header.start('ground'):]}"
+    return f"{source}_0 {header['pair'] or ''}{net}_0 {card[header.start('ground'):]}"
 
 
 def _stimulus(cell: dict) -> str:

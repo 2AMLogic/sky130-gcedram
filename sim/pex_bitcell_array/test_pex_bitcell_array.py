@@ -202,7 +202,7 @@ def test_write_wordline_tracks_template() -> None:
 
 
 def check_stimulus_voltages(label: str, deck: str, expected: dict[str, float], work: Path) -> None:
-    """Measure the emitted cards in a PDK-independent circuit at half the edited step."""
+    """Measure the emitted cards at 2 ns in a PDK-independent circuit."""
     cards = [line for line in deck.splitlines()
              if line.startswith((".param ", "vwl", "vbl", "vrwl", "vrbl", ".ic "))]
     # Give every initialized storage node a capacitor, including the 16 array nodes.
@@ -216,10 +216,37 @@ def check_stimulus_voltages(label: str, deck: str, expected: dict[str, float], w
                          stderr=subprocess.STDOUT, timeout=20, check=False)
     measured = {node: float(value) for node, value in
                 re.findall(r"^probe_(\w+)\s*=\s*(\S+)", run.stdout, re.MULTILINE)}
-    check(f"{label} signed biases and waveform timing in ngspice",
+    check(f"{label} stimulus voltages in ngspice",
           run.returncode == 0 and measured.keys() == expected.keys()
           and all(math.isclose(measured[n], v, abs_tol=1e-6) for n, v in expected.items()),
           f"expected {expected}, measured {measured}\n{run.stdout}")
+
+
+def test_array_source_terminals() -> None:
+    template = G.TEMPLATE.read_text()
+    cell = pex_bench.CELLS["array"]
+    levels = {"wl": 1.2, "bl": 0.8, "rwl": 0.4}
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "template.spice"
+        for terminals in ("{} gnd", "({} 0)", "({} GND)"):
+            edited = template
+            selected = []
+            for net, value in levels.items():
+                source = f"v{net}"
+                original = next(line for line in template.splitlines() if line.startswith(source + " "))
+                wave = f"pwl(0 0 1n 0 2n {value} 4n {value})"
+                edited = edited.replace(original, f"{source} {terminals.format(net)} {wave}")
+                selected.append(f"{source}_0 {terminals.format(net + '_0')} {wave}")
+            path.write_text(edited)
+            with mock.patch.object(G, "TEMPLATE", path):
+                deck = pex_bench.build_bench(cell["reference"].read_text(), cell,
+                                             "schematic", "ref.spice", "0" * 64)
+            check(f"array renames all three selected terminals in {terminals}",
+                  all(card in deck.splitlines() for card in selected))
+            if shutil.which("ngspice"):
+                expected = {f"{net}_0": value for net, value in levels.items()}
+                expected.update(wl_1=0, bl_1=0, rwl_1=G.params()["VDD"])
+                check_stimulus_voltages(f"PEX array {terminals}", deck, expected, path.parent)
 
 
 def test_bias_tokens_in_stimulus() -> None:
@@ -526,6 +553,7 @@ def main() -> int:
     test_hold_measurements_for()
     test_bench_shape()
     test_write_wordline_tracks_template()
+    test_array_source_terminals()
     test_bias_tokens_in_stimulus()
     test_param_block_tracks_vdd()
     test_check_pdk_root_fails_closed()

@@ -23,6 +23,13 @@ import _evidence_common as EC  # noqa: E402  # after R: R puts sim/ on sys.path
 
 
 class Generator(unittest.TestCase):
+    def render_stimulus(self, template):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            path.write_text(template)
+            with mock.patch.object(G, "TEMPLATE", path):
+                return G.single_cell_stimulus().splitlines()
+
     def test_template_stimulus_requires_one_card_per_name(self):
         cards = {
             "vwl": "vwl wl 0 0",
@@ -32,22 +39,53 @@ class Generator(unittest.TestCase):
             ".ic v(sn)": ".ic v(sn)=4",
         }
         template = "\n".join([*cards.values(), "vwl_aux aux 0 0", ".ic v(aux)=0"])
-        with (
-            tempfile.TemporaryDirectory() as td,
-            mock.patch.object(G, "TEMPLATE", Path(td) / "template.spice"),
-        ):
-            G.TEMPLATE.write_text(template)
-            self.assertEqual(G.single_cell_stimulus(), "\n".join(cards.values()))
-            for name, card in cards.items():
-                for problem, replacement in (
-                    ("missing", f"* {card}"),
-                    ("duplicate", f"{card}\n{card.upper()}"),
-                ):
-                    with self.subTest(name=name, problem=problem):
-                        G.TEMPLATE.write_text(template.replace(card, replacement))
-                        with self.assertRaises(G.GenError) as caught:
-                            G.single_cell_stimulus()
-                        self.assertIn(name, str(caught.exception))
+        self.assertEqual(self.render_stimulus(template), list(cards.values()))
+        for name, card in cards.items():
+            for problem, replacement in (
+                ("missing", f"* {card}"),
+                ("duplicate", f"{card}\n{card.upper()}"),
+            ):
+                with self.subTest(name=name, problem=problem):
+                    with self.assertRaises(G.GenError) as caught:
+                        self.render_stimulus(template.replace(card, replacement))
+                    self.assertIn(name, str(caught.exception))
+
+    def test_only_active_top_level_definitions_count(self):
+        template = G.TEMPLATE.read_text()
+        for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)"):
+            card = next(line for line in template.splitlines() if line.startswith(name))
+            for scope in (
+                ".SUBCKT helper unused\n{}\n.ENDS helper",
+                ".subckt outer a\n.subckt inner b\n.ends inner\n{}\n.ends outer",
+                ".macro helper unused\n{}\n.eom",
+                ".control\n{}\n.endc",
+                ".if (0)\n{}\n.endif",
+                ".if (1)\n.elseif (1)\n{}\n.else\n{}\n.endif",
+                ".if (0)\n.if (VDD)\n{}\n.endif\n.endif",
+            ):
+                hidden = scope.replace("{}", card)
+                with self.subTest(name=name, scope=scope):
+                    with self.assertRaises(G.GenError) as caught:
+                        self.render_stimulus(template.replace(card, hidden))
+                    self.assertIn(f"one {name} stimulus definition, found 0", str(caught.exception))
+                    active = card + " ; top level"
+                    cards = self.render_stimulus(template.replace(card, hidden + "\n" + active))
+                    self.assertIn(active, cards)
+                    self.assertNotIn(card, cards)
+
+    def test_conditional_definitions_use_the_selected_branch_or_name_the_card(self):
+        template = G.TEMPLATE.read_text()
+        for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)"):
+            card = next(line for line in template.splitlines() if line.startswith(name))
+            chosen = card + " ; selected"
+            branches = f".IF(0)\n{card}\n.ELSEIF (1)\n{chosen}\n.ELSE\n{card}\n.ENDIF"
+            with self.subTest(name=name):
+                self.assertIn(chosen, self.render_stimulus(template.replace(card, branches)))
+                for guarded in (f".if (VDD)\n{card}\n.endif", f".if (VDD)\n.else\n{card}\n.endif"):
+                    with self.assertRaises(G.GenError) as caught:
+                        self.render_stimulus(template.replace(card, guarded))
+                    self.assertIn(name, str(caught.exception))
+                    self.assertIn("conditional", str(caught.exception))
 
     def test_waveforms_include_continuations_across_comments_and_blanks(self):
         continuation = r"\\"
