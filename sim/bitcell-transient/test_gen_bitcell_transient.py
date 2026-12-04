@@ -93,6 +93,35 @@ class Generator(unittest.TestCase):
                         with self.assertRaisesRegex(G.GenError, r"\.ic v\(sn\).*found 2"):
                             G.single_cell_stimulus()
 
+    def test_unavailable_request_tokens_name_the_card_and_token(self):
+        template = G.TEMPLATE.read_text()
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            with mock.patch.object(G, "TEMPLATE", path):
+                for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)"):
+                    original = next(line for line in template.splitlines() if line.startswith(name))
+                    for token in ("@@TMAX@@", "@@TSTOP@@"):
+                        with self.subTest(name=name, token=token):
+                            card = (f".ic v(sn)={token}" if name.startswith(".ic")
+                                    else f"{name} {name[1:]} 0 pwl(0 0\n+ {token} 1)")
+                            path.write_text(template.replace(original, card))
+                            with self.assertRaises(G.GenError) as caught:
+                                G.render_deck(1, 0.6)
+                            self.assertIn(f"{name} stimulus", str(caught.exception))
+                            self.assertIn(token, str(caught.exception))
+
+    def test_capacitance_token_uses_the_batch_load_and_requires_one_on_pex(self):
+        template = G.TEMPLATE.read_text()
+        original = next(line for line in template.splitlines() if line.startswith("vbl "))
+        card = "vbl bl 0 dc @@C_SN_F@@ ; request uses @@TMAX@@"
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "template.spice"
+            path.write_text(template.replace(original, card))
+            with mock.patch.object(G, "TEMPLATE", path):
+                self.assertIn("vbl bl 0 dc 6.000000e-16", G.render_deck(1, 0.6))
+                with self.assertRaisesRegex(G.GenError, "vbl stimulus.*@@C_SN_F@@"):
+                    G.single_cell_stimulus()
+
     def test_committed_files_are_current_and_byte_identical_on_rerun(self):
         first, second = G.render_all(), G.render_all()
         self.assertEqual(first, second)

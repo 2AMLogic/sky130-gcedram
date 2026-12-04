@@ -98,18 +98,22 @@ def g(x: float) -> str:
     return f"{x:.6e}"
 
 
+def _bias_voltages(stored: int, vdd: float) -> tuple[float, float, float]:
+    """Read-bitline bias, write data and initial storage voltage for this deck."""
+    return vdd / 2.0, (vdd if stored == 1 else 0.0), (0.0 if stored == 1 else vdd)
+
+
 def param_block(stored: int, p: dict | None = None) -> str:
     """The write/read/hold phase `.param` block, parsed out of the committed
     template -- the single source of truth. `VBL_DATA` / `VSN_INIT` track the
     template's VDD for this stored value."""
     p = params() if p is None else p
     vdd = p["VDD"]
-    vbl = vdd if stored == 1 else 0.0
-    vsn = 0.0 if stored == 1 else vdd
+    vrbl, vbl, vsn = _bias_voltages(stored, vdd)
     return "\n".join(
         [
             f".param VDD    = {vdd:g}",
-            f".param VRBL   = {vdd / 2.0:g}",
+            f".param VRBL   = {vrbl:g}",
             f".param TEDGE       = {g(p['TEDGE'])}",
             f".param TWL_ON      = {g(p['TWL_ON'])}",
             f".param TWL_OFF     = {g(p['TWL_OFF'])}",
@@ -154,10 +158,10 @@ def spice_card_code(card: str) -> str:
     )
 
 
-def stimulus_cards() -> dict[str, str]:
-    """Read the five logical stimulus cards, binding bias tokens to the deck parameters."""
+def _template_stimulus_cards(template: str) -> dict[str, str]:
+    """Read and validate all five logical cards before selecting any array sources."""
     matches = {name: [] for name in ("vwl", "vbl", "vrwl", "vrbl", ".ic v(sn)")}
-    for card in _logical_cards(TEMPLATE.read_text()):
+    for card in _logical_cards(template):
         code = spice_card_code(card)
         name = re.split(r"[\s,]+", code.lstrip(), maxsplit=1)[0].lower()
         if name in matches:
@@ -174,15 +178,39 @@ def stimulus_cards() -> dict[str, str]:
             raise GenError(
                 f"{TEMPLATE}: expected one {name} stimulus definition, found {len(cards)}"
             )
-    return {
-        name: re.sub(r"@@(VRBL|VBL_DATA|VSN_INIT)@@", r"{\1}", cards[0])
-        for name, cards in matches.items()
-    }
+    return {name: cards[0] for name, cards in matches.items()}
 
 
-def single_cell_stimulus() -> str:
+def stimulus_cards(stored: int = 1, *, names: tuple[str, ...] | None = None,
+                   c_sn_ff: float | None = None) -> dict[str, str]:
+    """Bind template tokens to literal values available in this circuit body.
+
+    The same body serves several transient requests, each with its own stop
+    time and maximum step. Only the output step is shared across requests.
+    """
+    template = TEMPLATE.read_text()
+    cards = _template_stimulus_cards(template)
+    if names is not None:
+        cards = {name: cards[name] for name in names}
+    if not any("@@" in card for card in cards.values()):
+        return cards
+
+    vdd = R.parse_template_params(template)["VDD"]
+    c_sn_f = None if c_sn_ff is None else c_sn_ff * 1e-15
+    values = R.stimulus_substitutions(*_bias_voltages(stored, vdd), c_sn_f=c_sn_f)
+    for name, card in cards.items():
+        for token, value in values.items():
+            card = card.replace(token, value)
+        missing = re.search(r"@@\w+@@", spice_card_code(card))
+        if missing:
+            raise GenError(f"{TEMPLATE}: {name} stimulus has no deck-wide value for {missing[0]}")
+        cards[name] = card
+    return cards
+
+
+def single_cell_stimulus(stored: int = 1, *, c_sn_ff: float | None = None) -> str:
     """The template's write/read/hold stimulus shared by batch and PEX bitcell decks."""
-    return "\n".join(stimulus_cards().values())
+    return "\n".join(stimulus_cards(stored, c_sn_ff=c_sn_ff).values())
 
 
 def render_deck(stored: int, c_sn_ff: float) -> str:
@@ -197,7 +225,7 @@ def render_deck(stored: int, c_sn_ff: float) -> str:
 {param_block(stored, p)}
 {body}
 c_sn sn 0 {c_sn_ff * 1e-15:.6e}
-{single_cell_stimulus()}
+{single_cell_stimulus(stored, c_sn_ff=c_sn_ff)}
 """
 
 

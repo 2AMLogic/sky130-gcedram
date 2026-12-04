@@ -316,7 +316,7 @@ def _stimulus(cell: dict) -> str:
     unselected line held at its documented idle bias."""
     if cell["top"] == "gain_cell_2t_layout_0":
         return G.single_cell_stimulus()
-    cards = G.stimulus_cards()
+    cards = G.stimulus_cards(names=("vwl", "vbl", "vrwl"))
     lines = ["* selected row 0 / column 0: the single-cell write/read sequence"]
     for r in range(4):
         if r == 0:
