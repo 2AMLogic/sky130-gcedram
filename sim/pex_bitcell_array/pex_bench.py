@@ -300,14 +300,15 @@ def _x_line(cell: dict) -> str:
 def _line0(card: str, source: str, net: str) -> str:
     """A single-cell waveform card re-pointed at the array's row-0/col-0
     line: same waveform, source and node renamed with the `_0` index."""
-    toks = card.split(maxsplit=2)
-    if (
-        len(toks) != 3
-        or toks[:2] != [source, net]
-        or toks[2].split(maxsplit=1)[0] != "0"
-    ):
+    header = re.match(
+        rf"\s*{source}[\s,]+(?:(?P<pair>\()[\s,]*)?{net}[\s,]+"
+        r"(?P<ground>0|gnd)(?=[\s,)]|$)",
+        G.spice_card_code(card),
+        re.IGNORECASE,
+    )
+    if not header:
         raise BenchError(f"{source} card not in the expected form: {card!r}")
-    return f"{source}_0 {net}_0 {toks[2]}"
+    return f"{source}_0 {header['pair'] or ''}{net}_0 {card[header.start('ground'):]}"
 
 
 def _stimulus(cell: dict) -> str:
@@ -316,20 +317,21 @@ def _stimulus(cell: dict) -> str:
     unselected line held at its documented idle bias."""
     if cell["top"] == "gain_cell_2t_layout_0":
         return G.single_cell_stimulus()
+    cards = G.stimulus_cards(names=("vwl", "vbl", "vrwl"))
     lines = ["* selected row 0 / column 0: the single-cell write/read sequence"]
     for r in range(4):
         if r == 0:
-            lines.append(_line0(G.WL_PULSE, "vwl", "wl"))
+            lines.append(_line0(cards["vwl"], "vwl", "wl"))
         else:
             lines.append(f"vwl_{r} wl_{r} 0 dc 0")
     for c in range(4):
         if c == 0:
-            lines.append(_line0(G.BL_PWL, "vbl", "bl"))
+            lines.append(_line0(cards["vbl"], "vbl", "bl"))
         else:
             lines.append(f"vbl_{c} bl_{c} 0 dc 0")
     for r in range(4):
         if r == 0:
-            lines.append(_line0(G.RWL_PWL, "vrwl", "rwl"))
+            lines.append(_line0(cards["vrwl"], "vrwl", "rwl"))
         else:
             lines.append(f"vrwl_{r} rwl_{r} 0 dc {{VDD}}")
     for c in range(4):

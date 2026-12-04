@@ -37,6 +37,9 @@ class ColdReadTests(unittest.TestCase):
         for v, ch in C.VARIANTS.items():
             diff = {k for k in base if C.knobs(v)[k] != base[k]}
             self.assertEqual(diff, set(ch), v)
+        for v in C.VARIANTS:
+            if v.endswith("_grid"):
+                self.assertIs(C.VARIANTS[v], C.VARIANTS[v.removesuffix("_grid")], v)
 
     def test_committed_requests_are_fresh(self):
         c_sn = C.G.c_sn_farads()
