@@ -400,6 +400,21 @@ def load_leakage_by_point(
 # --------------------------------------------------------------------------
 
 
+def stimulus_substitutions(
+    vrbl: float, vbl_data: float, vsn_init: float, c_sn_f: float | None,
+) -> dict[str, str]:
+    """Literal template values shared by local, batch and PEX stimulus cards."""
+    values = {
+        "@@VRBL@@": f"{vrbl:.6f}",
+        "@@VBL_DATA@@": f"{vbl_data:.6f}",
+        "@@VSN_INIT@@": f"{vsn_init:.6f}",
+        "@@TSTEP@@": TSTEP,
+    }
+    if c_sn_f is not None:
+        values["@@C_SN_F@@"] = f"{c_sn_f:.6e}"
+    return values
+
+
 def render_netlist(
     ngspice_lib: Path,
     corner: str,
@@ -418,11 +433,7 @@ def render_netlist(
         "@@CORNER@@": corner,
         "@@TEMP_C@@": str(temp_c),
         "@@DESIGN_NETLIST@@": str(DESIGN_NETLIST),
-        "@@C_SN_F@@": f"{c_sn_f:.6e}",
-        "@@VRBL@@": f"{vrbl:.6f}",
-        "@@VBL_DATA@@": f"{vbl_data:.6f}",
-        "@@VSN_INIT@@": f"{vsn_init:.6f}",
-        "@@TSTEP@@": TSTEP,
+        **stimulus_substitutions(vrbl, vbl_data, vsn_init, c_sn_f),
         "@@TSTOP@@": f"{tstop:.6e}",
         "@@TMAX@@": f"{tmax:.6e}",
         "@@OUT@@": str(out_path),
