@@ -45,15 +45,17 @@ VREF = 0.825097  # committed centred reference (ideal source)
 # Each variant: one declared change from the baseline. rd_w_0p84 is the shared
 # #507 read-device sizing experiment (2x W); the other two are the supply-assist
 # levers from the earlier cold-corner study, re-run on the current deck.
+RWL_ASSIST = {"vrwl_sel_v": -0.2}
+VWL_ASSIST = {"vwl_v": 2.0}
 VARIANTS = {
     "baseline": {},
     "rd_w_0p84": {"rd_w_um": 0.84},
-    "rwl_m0p2": {"vrwl_sel_v": -0.2},
-    "vwl_2p0": {"vwl_v": 2.0},
+    "rwl_m0p2": RWL_ASSIST,
+    "vwl_2p0": VWL_ASSIST,
     # full 15-point grid (5 corners x -40/27/125 C) for the two candidates that
     # clear the cold screen: regression check at 27 and 125 C
-    "rwl_m0p2_grid": {"vrwl_sel_v": -0.2},
-    "vwl_2p0_grid": {"vwl_v": 2.0},
+    "rwl_m0p2_grid": RWL_ASSIST,
+    "vwl_2p0_grid": VWL_ASSIST,
 }
 FULL_GRID = [(c, t) for c in ("tt", "ss", "ff", "sf", "fs") for t in (-40, 27, 125)]
 

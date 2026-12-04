@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Offline checks for the pex_bitcell_array study (issue #383).
 
-No klt, no ngspice, no network (same contract as the other sim/*/test_*.py
-suites evidence-checks.yml runs): these hold the two schematic-leg
-reference netlists fresh against their named sources, pin the bench
+No klt, PDK or network required. When ngspice is available, the edited
+stimulus also runs in a small transient circuit. The offline checks keep the
+schematic-leg reference netlists fresh against their named sources, pin the bench
 geometry the measure-command harness builds, and exercise the crossing
 reduction on synthetic corner data. Stdlib only.
 """
 from __future__ import annotations
 
+import math
+import re
 import shutil
 import subprocess
 import sys
@@ -152,6 +154,155 @@ def test_bench_shape() -> None:
           "vwl_1 wl_1 0 dc 0" in arr and "vrwl_1 rwl_1 0 dc {VDD}" in arr
           and "vrbl_3 rbl_3 0 dc {VRBL}" in arr)
     check("array bench initialises every storage node", arr.count(".ic v(sn_") == 16)
+
+
+def test_write_wordline_tracks_template() -> None:
+    template = G.TEMPLATE.read_text()
+    original = next(line for line in template.splitlines() if line.split()[:1] == ["vwl"])
+    continuation = r"\\"
+    waveform = f"0 pwl(0 0 1n 0\n* rising edge\n\n+ 2n 1.8 {continuation}\n4n 1.8)"
+    pulse = f"VWL\n+ WL {continuation}\n{waveform}"
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "template.spice"
+        path.write_text(template.replace(original, pulse))
+        with (
+            mock.patch.object(G, "TEMPLATE", path),
+            mock.patch.object(G.R, "_TEMPLATE_TEXT", path.read_text()),
+        ):
+            local = G.R.render_netlist(
+                Path("lib.spice"), "tt", 27, 6e-16, 0.9, 1.8, 0, 1e-6, 1e-9, Path("out")
+            )
+            check("local write pulse follows the template", pulse in local)
+            for stored in (0, 1):
+                check(
+                    f"batch d{stored} write pulse follows the template",
+                    pulse in G.render_deck(stored, 0.6),
+                )
+            for name, cell in pex_bench.CELLS.items():
+                dut = cell["reference"].read_text()
+                bench = pex_bench.build_bench(
+                    dut, cell, "schematic", "ref.spice", "0" * 64
+                )
+                if name == "bitcell":
+                    check(
+                        "PEX bitcell write pulse follows the template", pulse in bench
+                    )
+                else:
+                    check(
+                        "PEX selected row receives the template write pulse",
+                        f"vwl_0 wl_0 {waveform}" in bench,
+                    )
+                    check(
+                        "PEX idle write wordlines stay low",
+                        all(
+                            f"vwl_{r} wl_{r} 0 dc 0" in bench.splitlines()
+                            for r in (1, 2, 3)
+                        ),
+                    )
+
+
+def check_stimulus_voltages(label: str, deck: str, expected: dict[str, float], work: Path) -> None:
+    """Measure the emitted cards at 2 ns in a PDK-independent circuit."""
+    cards = [line for line in deck.splitlines()
+             if line.startswith((".param ", "vwl", "vbl", "vrwl", "vrbl", ".ic "))]
+    # Give every initialized storage node a capacitor, including the 16 array nodes.
+    caps = [f"c_{node} {node} 0 1p" for node in re.findall(r"^\.ic v\((\w+)\)", deck, re.MULTILINE)]
+    measures = [f".meas tran probe_{node} find v({node}) at=2n" for node in expected]
+    (work / "probe.cir").write_text("\n".join([
+        "stimulus regression", *cards, *caps, ".tran 10p 5n uic", *measures, ".end", "",
+    ]))
+    run = subprocess.run(["ngspice", "-ipn"], input="source probe.cir\nrun\nquit\n",
+                         cwd=work, text=True, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, timeout=20, check=False)
+    measured = {node: float(value) for node, value in
+                re.findall(r"^probe_(\w+)\s*=\s*(\S+)", run.stdout, re.MULTILINE)}
+    check(f"{label} stimulus voltages in ngspice",
+          run.returncode == 0 and measured.keys() == expected.keys()
+          and all(math.isclose(measured[n], v, abs_tol=1e-6) for n, v in expected.items()),
+          f"expected {expected}, measured {measured}\n{run.stdout}")
+
+
+def test_array_source_terminals() -> None:
+    template = G.TEMPLATE.read_text()
+    cell = pex_bench.CELLS["array"]
+    levels = {"wl": 1.2, "bl": 0.8, "rwl": 0.4}
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "template.spice"
+        for terminals in ("{} gnd", "({} 0)", "({} GND)"):
+            edited = template
+            selected = []
+            for net, value in levels.items():
+                source = f"v{net}"
+                original = next(line for line in template.splitlines() if line.startswith(source + " "))
+                wave = f"pwl(0 0 1n 0 2n {value} 4n {value})"
+                edited = edited.replace(original, f"{source} {terminals.format(net)} {wave}")
+                selected.append(f"{source}_0 {terminals.format(net + '_0')} {wave}")
+            path.write_text(edited)
+            with mock.patch.object(G, "TEMPLATE", path):
+                deck = pex_bench.build_bench(cell["reference"].read_text(), cell,
+                                             "schematic", "ref.spice", "0" * 64)
+            check(f"array renames all three selected terminals in {terminals}",
+                  all(card in deck.splitlines() for card in selected))
+            if shutil.which("ngspice"):
+                expected = {f"{net}_0": value for net, value in levels.items()}
+                expected.update(wl_1=0, bl_1=0, rwl_1=G.params()["VDD"])
+                check_stimulus_voltages(f"PEX array {terminals}", deck, expected, path.parent)
+
+
+def test_bias_tokens_in_stimulus() -> None:
+    params = [line for line in G.TEMPLATE.read_text().splitlines() if line.startswith(".param ")]
+    template = "\n".join([
+        *params,
+        "vwl wl 0 pwl(0 0 @@TSTEP@@ -@@VRBL@@)",
+        "vbl bl 0 dc +@@VBL_DATA@@",
+        "vrwl rwl 0 dc @@VSN_INIT@@",
+        "vrbl rbl 0 dc -@@VBL_DATA@@",
+        ".ic v(sn)=-@@VRBL@@",
+    ])
+    vdd = G.params()["VDD"]
+    simulate = shutil.which("ngspice") is not None
+    if not simulate:
+        print("skip ngspice voltage measurements (ngspice unavailable)")
+    with tempfile.TemporaryDirectory() as td:
+        path = Path(td) / "template.spice"
+        path.write_text(template)
+        with (mock.patch.object(G, "TEMPLATE", path), mock.patch.object(G.R, "_TEMPLATE_TEXT", template),
+              mock.patch.object(G.R, "TSTEP", "4n")):
+            for stored, data, initial in ((0, 0, vdd), (1, vdd, 0)):
+                local = G.R.render_netlist(Path("lib"), "tt", 27, 6e-16, vdd / 2,
+                                           data, initial, 5e-9, 1e-11, Path("out"))
+                stimulus = [line for line in local.splitlines() if not line.startswith(".param ")]
+                expected = {"wl": -vdd / 4, "bl": data, "rwl": initial, "rbl": -data, "sn": -vdd / 2}
+                batch = G.render_deck(stored, 0.6)
+                check(f"batch d{stored} supplies the corresponding stored-value biases",
+                      f".param VBL_DATA = {data:g}" in batch and f".param VSN_INIT = {initial:g}" in batch)
+                benches = {f"batch d{stored}": batch}
+                if simulate:
+                    check_stimulus_voltages(f"local d{stored}", local, expected, path.parent)
+                if stored == 1:  # PEX measures a write of one.
+                    for name, cell in pex_bench.CELLS.items():
+                        benches[f"PEX {name}"] = pex_bench.build_bench(
+                            cell["reference"].read_text(), cell, "schematic", "ref.spice", "0" * 64,
+                        )
+                for label, deck in benches.items():
+                    voltages = expected
+                    if label == "PEX array":
+                        for card in stimulus:
+                            if card.split()[0] in ("vwl", "vbl", "vrwl"):
+                                source, net, tail = card.split(maxsplit=2)
+                                check(f"PEX selected array {source} follows the local driver",
+                                      f"{source}_0 {net}_0 {tail}" in deck.splitlines())
+                        check("PEX array keeps its read-bitline bias and initial conditions",
+                              all(f"vrbl_{c} rbl_{c} 0 dc {{VRBL}}" in deck for c in range(4))
+                              and all(f".ic v({sn})={{VSN_INIT}}" in deck
+                                      for sn in pex_bench.CELLS["array"]["sn_nets"]))
+                        voltages = {"wl_0": -vdd / 4, "bl_0": vdd, "rwl_0": 0,
+                                    "rbl_0": vdd / 2, "sn_0_0": 0}
+                    else:
+                        check(f"{label} binds all five cards as the local driver does",
+                              all(card in deck.splitlines() for card in stimulus))
+                    if simulate:
+                        check_stimulus_voltages(label, deck, voltages, path.parent)
 
 
 def test_reduce_t_ret() -> None:
@@ -401,6 +552,9 @@ def main() -> int:
     test_committed_extracts()
     test_hold_measurements_for()
     test_bench_shape()
+    test_write_wordline_tracks_template()
+    test_array_source_terminals()
+    test_bias_tokens_in_stimulus()
     test_param_block_tracks_vdd()
     test_check_pdk_root_fails_closed()
     test_reduce_t_ret()
