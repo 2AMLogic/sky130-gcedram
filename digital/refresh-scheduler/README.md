@@ -41,9 +41,10 @@ One non-preemptible op at a time; rows refreshed round-robin; the pointer row
 is always the oldest. A refresh is forced ("urgent") when starting an external
 access could push the pointer row's refresh past `INTERVAL`
 (`age >= INTERVAL - T_ROW - T_ACC - GUARD`); otherwise external requests win.
-When no request is pending the scheduler refreshes early ("eager"). Consequence:
-refresh occurs as back-to-back **bursts** of about `N_ROWS * T_ROW` cycles, which
-dominates the worst-case external stall below. A distributed policy would trade
+When no request is pending the scheduler can refresh early ("eager"). During a
+back-to-back burst, refresh starts are `T_ROW + 1` cycles apart. The scheduler
+loads the counter on the start edge, counts down for `T_ROW` cycles, and can
+start the next row on the following edge. A distributed policy would trade
 a lower stall for more complexity; not explored here.
 
 ## Testbench
@@ -82,15 +83,16 @@ the scheduling guard and the start-up sweep). The idle fraction is higher
 (28.84 %) because the eager policy refreshes earlier than needed; that is
 a policy choice, not a requirement.
 
-The formula is an *average*. The worst-case external-access stall measured is
-**1153 cycles (~1.15 us) at the ratified interval**, about 34x one external op
-and ~23 % of the whole refresh interval: an external request can wait through a
-whole 32-row refresh burst plus an op already in flight (1088 + 34 = 1122
-cycles, plus a few extra from ops interleaved inside the burst). So "21.6 %
-overhead" understates the latency cost; any user of this macro sees ~1.15 us
-stalls with this policy. This stall is a result for this *assumed* `N_ROWS` and
-`T_ROW`, not a macro specification. Slack of 3 cycles in the random scenario
-shows the scheduler's guard is tight, as intended.
+The overhead formula averages refresh time across an interval. In the saturating
+run, the longest request-to-accept wait includes the tail of the previous
+external access and a burst of 32 consecutive urgent refreshes. When the bench
+reasserts the request, the previous access has `T_ACC - 2` countdown cycles
+left. The bench also counts the edge that starts the requested access because
+it observes the registered `req_accept` on the next edge. The measured total is
+`32 × (34 + 1) + (34 − 2) + 1 = 1,153`
+cycles, or **1.153 us** at the assumed 1 ns/cycle. That is about 23 % of the
+ratified interval for this traffic pattern and these assumed timings. The
+random scenario had 3 cycles of refresh-deadline slack.
 
 ## Foreground stall metric (row 3b, #392)
 
