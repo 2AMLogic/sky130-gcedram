@@ -25,6 +25,7 @@ import cold_read  # noqa: E402  (issue #534: the cold-screen run of the same var
 import row2e_variant as X  # noqa: E402
 
 V = "rd_w_0p84"
+PRE_REGISTRATION_SHA = "c6739e35"   # the commit that holds README.md section 1 and nothing measured
 RESULTS = X.RESULTS
 C = X.CAMPAIGN[V]
 BASELINE_KLT = X.LC / "klt"
@@ -197,10 +198,16 @@ class CommittedCampaign(unittest.TestCase):
             committed = list(csv.DictReader(f))
         self.assertEqual(len(rows), 1920)
         self.assertEqual(len(committed), 1920)
+        # The committed rows were reduced while HEAD was the pre-registration commit, so no
+        # result of this campaign was committed before the reduction.
+        self.assertEqual({r["repo_git_sha"] for r in committed}, {PRE_REGISTRATION_SHA})
         for row, want in zip(rows, committed):
             got = {k: ("" if v is None else str(v)) for k, v in row.items()}
-            self.assertRegex(got.pop("timestamp_utc"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$")
-            del want["timestamp_utc"]
+            # The two provenance stamps a reduction takes afresh: the clock and HEAD. Every
+            # measurement column is compared.
+            for stamps in (got, want):
+                self.assertRegex(stamps.pop("timestamp_utc"), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+00:00$")
+                self.assertRegex(stamps.pop("repo_git_sha"), r"^[0-9a-f]{7,40}$")
             self.assertEqual(got, want)
 
     def test_committed_column_summary_reproduces_from_its_rows(self):

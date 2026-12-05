@@ -417,10 +417,14 @@ python3 -I $V reduce-centred --run-id 20261205T073943Z --results-dir "$out" \
 python3 -I $V grade --grade-run-id 20261205T080141Z --out-dir "$out"
 ```
 
-The re-reduced rows differ from the committed ones only in `timestamp_utc`,
-and the column summary re-derived from them only in that provenance stamp. The
-centred summary and the grade are byte-identical (the grade reads the committed
-summaries, which its pinned digests require). To run new simulations:
+Re-reducing the reports reproduces the committed rows in every column
+except the two provenance stamps a reduction takes afresh, `timestamp_utc`
+and `repo_git_sha` (the `HEAD` at reduction time: the committed rows carry
+`c6739e35`, the pre-registration commit, which `test_row2e_variant.py`
+pins). The column summary re-derived from those rows differs in the same two
+stamps of its `provenance`. The centred summary and the grade are
+byte-identical (the grade reads the committed summaries, which its pinned
+digests require). To run new simulations:
 
 ```bash
 export PDK_ROOT=~/.ciel    # required: `backend: batch` refuses --pdk-root
