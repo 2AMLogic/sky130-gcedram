@@ -367,3 +367,61 @@ not ratify, and no agent, label or merge changes the status line above.
 - It uses public sources only: the shipped sky130 models, the committed
   netlists and write-ups in this repo, and the public Chipalooza pages cited
   in `docs/chipalooza/challenge-4-proposal.md`.
+
+## 9. Cold-read design recovery: evidence with the proposed write-wordline boost (issue #534, 2026-12-03)
+
+Operator ruling 2026-12-03 (attended `/fleet:decide` round 20261203-r24,
+question r24-gcedram-cold, option 1): keep -40 C as the target and treat the
+cold read failures as design work. **The spec states -40 C as not met; it is
+neither waived nor relaxed.** Nothing in this section changes a threshold, a
+corner set or a status line. It records, beside the rows of section 3, what
+the committed design experiment shows, so the rows can cite it. Conditions on
+every number below, stated once: **`VDD` = 1.8 V only (supply tolerance not
+studied); the selected row's write wordline is boosted to 2.0 V (`vwl_2p0`, a
+PROPOSED variant that is NOT adopted); the read-bitline load is the 10 fF
+schematic ASSUMPTION; there is no extracted-load evidence for this variant
+(row 6a stays ungraded); ideal drivers and precharge; global corners, no
+mismatch.** The 2.0 V write-gate stress has no public reliability basis, and
+the boosted-write results are model extrapolations outside the documented
+`V_GS` 0..1.95 V validity range.
+
+| Row | With the boost (conditional, not adopted) | Without it (baseline) |
+|---|---|---|
+| 2a | pass, 30/30 groups: minimum separation 432.3 mV (sf/125 C fresh); with the real latch loaded, >= 419.2 mV at the enable instant | fs/-40 C fails: 26.7 / 24.5 mV |
+| 2b | pass, 30/30: maximum stored-'1' latency 1.24 ns, maximum read disturb 59.0 mV (sampled 24.5 ns after select) | fs/-40 C: 32/32 stored-'1' cases never reach the droop |
+| 2c | pass, 30/30 groups, 1920/1920 cases at the achieved pre-read levels: stored '0' from \|`d_in`\| >= 74.2 mV in <= 0.315 ns, stored '1' from \|`d_in`\| >= 341 mV in <= 0.117 ns; negative control 30/30 | not graded (the baseline's cold levels are the failing input) |
+| 2d | pass, 30/30: minimum pre-read stored '1' 1.0269 V (fs/-40 C, refresh bound) | fs/-40 C 0.8697 / 0.8665 V; ss/-40 C aged 0.8989 V: below 0.9 V |
+| 2e | **Boosted mismatch ungraded.** The row specifies the smallest passing bitline separation (2a) versus six offset sigmas. The minimum boosted latch-free separation is 432.3 mV. | #507 separately evaluates margin per decision at the committed reference. |
+
+For #507's per-decision diagnostic, the 30 boosted groups have latch-free
+stored-zero minima of 73.61–74.02 mV (`V0_min − 0.825097 V`). With the
+latch attached, group minima of stored-zero `V(rbl) − V(ref)` at enable
+span 74.19–94.02 mV. The 161.6 mV comparison is six times the baseline
+worst-corner offset sigma of 26.93 mV. The boosted path needs its own offset
+characterization. [Baseline offset evidence](../sim/sense-mismatch/README.md)
+
+Row 2d grades the absolute 0.9 V floor after write and before read. At
+sf/125 °C the minimum after-write headroom to that floor is 0.3232 V in the
+baseline and 0.4835 V with the boost. A voltage-floor pass supplies no
+independent validation of the retention model’s assumed 0.9 V allowable
+decay from a 1.8 V write. [Retention derivation](../sim/retention/README.md)
+
+Runs (ngspice-47, open_pdks `f6eeac7`, worker PDK stamp `match` on every
+unit): rows 2a, 2b, 2d
+[`sim/loaded-column/cold-read/results/grades_20261203T100915Z.json`](../sim/loaded-column/cold-read/results/grades_20261203T100915Z.json)
+(run `20261203T100915Z`); row 2c
+[`sim/sense-stage/cold-latch/results/grades_2c_20261203T122309Z.json`](../sim/sense-stage/cold-latch/results/grades_2c_20261203T122309Z.json)
+(run `20261203T122309Z`). The physical limit, the separate 2.0 V write-gate
+stress assessment and the area/power estimate of the boost are the operator
+finding
+[`sim/loaded-column/cold-read/COLD_READ_FINDING.md`](../sim/loaded-column/cold-read/COLD_READ_FINDING.md).
+
+**Status of -40 C after this evidence: still not met.** Rows 2a to 2d pass
+only with a variant that is not adopted, whose 2.0 V gate stress is
+unresolved, with no extracted-load evidence, and row 2e is ungraded. The cost
+estimate assumes the same 5.859/14.788 µm NMOS/PMOS driver on both rails.
+The 1 ns loaded-edge target is unverified. For 4 × 1024 the estimate includes 11.9–87.1 µm² per row for the level shifter,
+2863 µm² for the shared reservoir at 0.1 V ripple and 30.2 µm² for the flying
+capacitor. Switching adds 0.919 pJ per write before conversion loss and
+0.413–1.105 µW per row at refresh-only activity. At 1024 rows the 4.91 ns
+row slot is shorter than the 20 ns write pulse.
