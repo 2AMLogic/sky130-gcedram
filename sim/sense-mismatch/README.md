@@ -701,8 +701,8 @@ Worst case on sigma: **sf/-40 C**, sigma 26.93 mV [25.93, 27.98] (10752 decision
 | fs/27 C | [0.5558, 0.8989] / [0.5701, 0.8989] | +269.3 / +255.0 | +73.8 / +73.8 | yes / yes | +79.3, 1536 / 1536 | -120.1 [-760, +78], 1161 / 1536, 0.271 | -49.5 [-714, +78], 894 / 1536, 0.455 |
 | fs/125 C | [0.2413, 0.8990] / [0.2363, 0.8989] | +583.8 / +588.8 | +73.9 / +73.8 | yes / yes | +87.7, 1536 / 1536 | -345.9 [-730, +59], 1508 / 1536, 0.018 | -246.9 [-729, +74], 1457 / 1536, 0.062 |
 
-* Smallest per-state 2a margin at the committed reference: **73.6 mV** (ff/-40 C refresh_bound; stored '1' +575.0 mV, stored '0' +73.6 mV).
-* Reference outside the 2a window: fs/-40 C fresh (stored-'1' margin -47.1 mV); fs/-40 C refresh_bound (stored-'1' margin -49.3 mV).
+* Among the 28 points inside the 2a window, the smallest signed margin is **+73.6117 mV** for stored '0' at ff/-40 C, refresh-bound.
+* Across all 30 points, the smallest signed margin is **-49.3402 mV** for stored '1' at fs/-40 C, refresh-bound. Only fs/-40 C is outside the window, with a negative stored-'1' margin at both ages (-47.1181 mV fresh).
 * Least negative end-to-end stored-'1' differential: fs/-40 C at SN 0.8665059 V, din mean +38.0 mV, P(correct) 0.1647, wrong sign 0.855.
 
 Stored-'0' level at the enable instant with the latch attached: 0.8993 .. 0.9186 V over the grid (2a latch-free: 0.8987087 .. 0.8991315 V).
@@ -737,13 +737,13 @@ sigma nominal-fit vs din-fit (mV): tt/-40 25.10/25.11; tt/27 22.98/23.30; tt/125
    fits agree within ~1 mV at every corner, so the stored-'0' input is static
    and the larger sigma is the latch's at these conditions, not column noise.
 
-2. **The committed reference is inside the 2a window at 13 of 15 corners and
-   outside it at fs/-40 C.** There the stored-'1' sense level (0.8722151 V
+2. **The committed reference is inside the 2a window at 14 of 15 corners
+   at both ages (28 of 30 corner-age points).** Only fs/-40 C lies outside. There the stored-'1' sense level (0.8722151 V
    fresh, 0.8744372 V refresh-bound) lies 47.1 and 49.3 mV ABOVE the
-   reference. End to end the latch agrees: at fs/-40 C a stored '1' at
-   either pre-read level reads with V(rbl) above the reference (mean
-   differential -3.8 and +38.0 mV), is decided correctly in 592 and 253 of
-   1536 trials, and has the wrong sign in 64 % and 86 % of them. The 2a
+   reference. In the fs/-40 C end-to-end trials at the two pre-read levels,
+   the stored-'1' differential has the wrong sign in 64 % and 86 % of trials,
+   respectively. The mean differentials are -3.8 and +38.0 mV, and the
+   latch decides correctly in 592 and 253 of 1536 trials. The 2a
    failure recorded for fs/-40 C (#395) is therefore also a wrong-sign sense
    decision at the committed reference, not only a separation figure.
 
@@ -776,9 +776,10 @@ sigma nominal-fit vs din-fit (mV): tt/-40 25.10/25.11; tt/27 22.98/23.30; tt/125
    charge injection raises the stored-'0' level from the latch-free 0.899 V
    to as much as 0.9186 V at 125 C); correct in 1534-1536 of 1536 at every
    corner. The five errors are all at -40 C (tt 2, ff 1, sf 2), where +74 mV
-   is 2.7-3.0 sigma of the fitted offset. 1536 near-zero-error trials bound a
-   per-decision error rate only to about 0.2 % (one-sided 95 %); nothing
-   smaller is observed.
+   is 2.7-3.0 sigma of the fitted offset. At each of the 12 corners with
+   zero errors in 1536 trials, the exact one-sided 95 % upper bound is
+   0.195 %. The three corners with observed errors have wider upper bounds
+   in their two-sided Wilson intervals.
 
 6. **The storage level actually read is not the pre-read level.** The select
    edge disturbs the selected row's storage node down by 0.15-0.24 V before
@@ -827,3 +828,212 @@ For a run that outlives one client, `--submit-only -o <dir>` prints the
 shard map; `--attach <dir>/batch-shards.json` (or `--resume` with the same
 `-o`, which also launches shards the client never submitted) collects the
 shards into one report.
+
+## Row 2e re-grade at the committed reference on the Q6 15-point grid (issue #485, 2026-12-02)
+
+**Row 2e fails its per-decision form at every one of the 30 grid points**,
+on the point estimate and on both 95 % sigma bounds. This section is that
+grade. It is pure reduction of two committed JSON files (#484's centred
+summary and the 2a summary): **no simulation was run**, no pre-existing file
+under `results/` was touched, the criterion is the operator-directed
+per-decision form of
+[`spec/row-2e-per-decision-threshold-decision-PROPOSED.md`](../../spec/row-2e-per-decision-threshold-decision-PROPOSED.md)
+(issue #466, ruling `r23-gcedram466`, **PROPOSED, not ratified**), and this
+grade is provisional until both keys sign. The threshold was not lowered, the
+grid was not narrowed and no `STATUS` line changed; `offset_yield_validated`
+stays **false**.
+
+### The rule, and the quantity that is graded
+
+For grid point `i` (process x temperature x age) with the row 2a quantities
+`s1` = max V(rbl|1) and `s0` = min V(rbl|0) at `t_sense`, separation
+`S = s0 - s1`, and the ONE committed reference `V_REF` = 0.825097 V (ASSUMPTION,
+#484, not validated):
+
+* **Per-group half-window**: `S / 2 >= 6 sigma`, equivalently
+  `S >= 12 sigma`. This is the margin a reference at *that point's own*
+  midpoint would leave each stored state. It is the ruling's wording and an
+  **upper bound** on the next quantity.
+* **Per-decision margin (graded)**: `m = min(s0 - V_REF, V_REF - s1) >= 6 sigma`
+  with the **largest** stored-'0' probe-sweep latch offset sigma over all 15 corners (section 4
+  of the #466 decision record). `m <= S / 2`, with
+  equality only where `V_REF` is the point's midpoint. `m` is reported
+  **negative** where the reference lies outside the window; it is never
+  clamped.
+
+Every point uses the same 6-sigma requirement. For the sensitivity check,
+take the largest lower and largest upper endpoint of the individual fits'
+95 % intervals separately. These are per-fit intervals. One failing point
+fails the row. If a fit is unidentifiable, has an open interval, or has
+failed samples, missing values or unresolved trials, the full-grid maximum
+is unknown. Six times the largest usable sigma gives a lower bound on the
+required margin at every point, including corners with an unusable fit.
+Falling below this bound proves failure. Meeting it leaves the point
+ungraded until all fits are usable. A wrong-sign margin fails even without a fitted bound.
+The extrema of the measured margins and half-windows include all 30 points.
+
+All 15 fits in this campaign are usable. At each of 128 seeds the deck
+instantiates 12 stored-'0' latches at the reference and six separate latches
+at each of 12 probe offsets. This gives 84 distinct latch instances per seed
+and 10,752 instance/seed observations per corner. The profile interval assumes
+independent per-instance mismatch draws. At sf/-40 C, the stored-'0' count
+falls from 1,534/1,536 at the fixed reference to 439/768 at +75 mV and
+361/768 at +80 mV. With the bitline precharged to 0.9 V, those probes bracket
+the decision transition near 0.90 V input common mode. The signed margins use
+the fixed 0.825097 V reference, where the nominal stored-'0' common mode is
+0.8625 V and the trials measure decision probability. [Centred deck](sense_mismatch_centred_ref.spice)
+
+### Result: FAIL, 0 of 30 points
+
+The **worst-corner probe-sweep sigma is 26.928 mV at sf/-40 C**, giving a 161.568 mV
+requirement for both states at every point. The same corner sets the endpoint
+checks, 155.5968 and 167.8578 mV. All 30 points fail on each basis. Using each
+corner's local sigma also gives 0/30. Even the smallest fitted sigma,
+17.5125 mV, requires 105.075 mV per state. The largest measured margin is
+74.0345 mV. The table shows each local fit and both margins.
+
+| Corner | Samples | Local sigma (mV) [95 % CI] | Margin fresh / refresh-bound (mV) | Margin / 161.568 mV fresh / refresh-bound | S >= 323.136 mV fresh / refresh-bound |
+|---|---:|---|---|---|---|
+| tt/-40 C | 128 | 25.10 [24.16, 26.09] | +73.7465 / +73.7464 | 0.4564 / 0.4564 | pass / pass |
+| tt/27 C | 128 | 22.98 [22.11, 23.89] | +73.7619 / +73.7613 | 0.4565 / 0.4565 | pass / pass |
+| tt/125 C | 128 | 20.87 [20.07, 21.72] | +73.9122 / +73.7595 | 0.4575 / 0.4565 | pass / pass |
+| ss/-40 C | 128 | 24.70 [23.77, 25.68] | +73.8644 / +73.6126 | 0.4572 / 0.4556 | **fail** / **fail** |
+| ss/27 C | 128 | 22.95 [22.08, 23.88] | +73.8751 / +73.8749 | 0.4572 / 0.4572 | pass / pass |
+| ss/125 C | 128 | 20.05 [19.27, 20.87] | +73.9470 / +73.8551 | 0.4577 / 0.4571 | pass / pass |
+| ff/-40 C | 128 | 26.09 [25.12, 27.11] | +73.6119 / +73.6117 | 0.4556 / 0.4556 | pass / pass |
+| ff/27 C | 128 | 23.79 [22.89, 24.73] | +73.6427 / +73.6380 | 0.4558 / 0.4558 | pass / pass |
+| ff/125 C | 128 | 19.25 [18.50, 20.05] | +73.9055 / +73.6492 | 0.4574 / 0.4558 | pass / pass |
+| sf/-40 C | 128 | 26.93 [25.93, 27.98] | +73.6612 / +73.6610 | 0.4559 / 0.4559 | pass / pass |
+| sf/27 C | 128 | 25.14 [24.20, 26.13] | +73.7097 / +73.6960 | 0.4562 / 0.4561 | pass / pass |
+| sf/125 C | 128 | 21.45 [20.62, 22.32] | +74.0345 / +73.7194 | 0.4582 / 0.4563 | pass / pass |
+| fs/-40 C | 128 | 21.35 [20.53, 22.21] | -47.1181 / -49.3402 | -0.2916 / -0.3054 | **fail** / **fail** |
+| fs/27 C | 128 | 20.27 [19.48, 21.10] | +73.8313 / +73.8311 | 0.4570 / 0.4570 | pass / pass |
+| fs/125 C | 128 | 17.51 [16.82, 18.25] | +73.9064 / +73.8155 | 0.4574 / 0.4569 | pass / pass |
+
+* **Inside the window**, the smallest margin is 73.6117 mV at ff/-40 C
+  refresh-bound (87.9563 mV short). The largest is 74.0345 mV at sf/125 C
+  fresh (87.5335 mV short). The common window over the 28 row-2a-passing
+  groups runs from 0.7514844 V (ss/-40 C stored '1') to 0.8987087 V
+  (ff/-40 C stored '0'), limiting a single reference to about 73.61 mV
+  per state at its tightest point.
+* **Wrong-sign reads at fs/-40 C** give margins of -47.1181 mV fresh and
+  -49.3402 mV refresh-bound. The aged stored-'1' sense level is 0.8744372 V,
+  above the 0.825097 V reference. Rows 2a and 2c cover input separation and
+  correct-sign latch operation. Both fixed pre-read storage levels also
+  fall below row 2d's 0.9 V bound for stored '1'.
+* **Midpoint upper bound (#466).** Full separation `S >= 12 sigma` would
+  leave 6 sigma per state at each group's own midpoint. It passes 26/30 at
+  the worst-corner sigma. Both ages at ss/-40 C and fs/-40 C fail it.
+* **Earlier full-separation rule (#391).** Compare the smallest separation
+  among row-2a-passing groups with 6 sigma. On this campaign, 147.4769 mV
+  at ss/-40 C refresh-bound is below 161.568 mV, so the aggregate fails.
+  The earlier four-corner offset proxy in #429 used 121.12 mV and had no
+  cold sigma measurement. For comparison, using each point's *own* sigma,
+  `S >= 6 sigma` passes 27/30 across both ages (both fs/-40 C points and
+  ss/-40 C refresh-bound fail). This count uses all 30 groups.
+
+### What the grade does not establish (the unresolved tail)
+
+* **Six-sigma extrapolation.** Ruling #466 retains the conventional 6-sigma
+  multiplier to compare designs at one reference. The macro has no array-yield
+  target from which to derive that multiplier. The gf180 SRAM decision reports
+  statistical margins and empirical yield bounds without a numeric yield target.
+  Here six sigma grades the proposed latch margin. [SRAM yield decision](https://github.com/2AMLogic/gf180-sram/blob/41f5f337d7548373e1792aa8b64db2c4ccfe5a2b/spec/target-yield-decision.md)
+
+  At a margin of six sigma, a zero-mean Gaussian offset gives `Phi(-6)` = 9.87e-10 one-sided per decision.
+  At the committed reference, 12 of 15 corners recorded zero stored-'0' errors in
+  1,536 trials each, giving an exact one-sided 95 % upper error bound of
+  `1 - 0.05^(1/1536)` = 1.95e-3 (rounded). At -40 C, tt and sf each recorded
+  2/1,536 errors (two-sided 95 % Wilson error-rate interval 0.000357 to
+  0.004735), and ff recorded 1/1,536 (0.000115 to 0.003679). The grade
+  reports counts and intervals separately for stored '0' and each stored-'1'
+  pre-read level at every corner.
+* **The normal offset model is questioned at one corner.** Pearson
+  chi-square per dof exceeds 2 only at fs/-40 C (29.2857 on 11 dof, 2.66);
+  everywhere else it is 0.24-1.47.
+* **The stored-'1' read is not in sigma.** The grade compares the nominal
+  row 2a sense levels with the latch's own offset. Read-device mismatch and
+  the post-enable droop are reported end to end in the centred summary and
+  are not folded in: at the committed reference, each corner uses the same two
+  pre-read storage levels, 0.8989448 V (window edge) and 0.8665059 V
+  (fs/-40 C level). At the window edge a stored '1' is decided correctly in **1017/1536 at ss/-40 C**
+  (P(correct) 0.662), and at fs/-40 C in 592/1536 (0.385) at the window-edge
+  level and 253/1536 (0.165) at the fs/-40 C level. At fs/27 C the
+  window-edge count is 1161/1536 (0.756). A latch-offset
+  improvement alone would not make the stored-'1' decision at the cold
+  weak-read corners.
+* Not in any number: the reference generator's offset (ideal source),
+  an extracted `C_RBL` (10 fF ASSUMPTION), a supply axis, more than one latch
+  with first-pass sizes.
+* The grade uses the stored-'0' probit fit against the nominal probe
+  differential (`probit_fit_nominal_d`). Its mean offset ranges from -4.32 to
+  +4.15 mV and its 95 % interval excludes zero at 13 of 15 corners. At sf/-40 C
+  this fit gives `mu` = -4.3228 mV and `sigma` = 26.928 mV. Budgeting the
+  magnitude of that mean against a hypothetical six-sigma margin leaves
+  5.84 sigma on the adverse side (Gaussian one-sided error of about 2.6e-9). The proposed
+  criterion uses latch dispersion alone. A future
+  pass claim needs to budget the fitted mean (for example, require
+  `m >= 6 sigma + abs(mu)` for the latch) and demonstrate correct end-to-end
+  reads for both stored states over the grid.
+* The centred deck has no declared seeded-defect negative control or row-specific
+  `klt yield` report. A pass or yield claim needs those records and a
+  mismatch-disabled control. Item 6.analog in the block manifest cites the
+  four-corner stage-only yield report and its control for that earlier deck.
+  The centred campaign supplies the cold offset fits used in this grade.
+
+### Response (filed, not decided here)
+
+The threshold is not lowered and the operating range is not narrowed; the
+fs/-40 C and ss/-40 C points are graded, not dropped (Q6 ruling, `r19-q292`).
+Operator ruling 2026-12-03 (`r24-gcedram-cold`, option 1): -40 C stays the
+target, and the -40 C read failures are design work (**#534**), not a spec
+relaxation. Row 2e at -40 C is therefore a **FAIL, not met**, linked to #534,
+never accepted or relaxed.
+The design work a pass would need is filed as **#507** with the figures above
+for the 10 fF schematic load. At the measured worst-corner sigma of 26.928 mV,
+the common window must extend at least 161.568 mV on each side of the reference
+(323.136 mV total). With the present sense levels and reference, the smallest
+of the 28 positive margins is 73.6117 mV at ff/-40 C, refresh-bound. For all
+28 to meet the criterion, the worst-corner sigma must be at most
+`73.6117 / 6` mV (about 12.2686167 mV, or 12.26 mV as a conservative design
+target). At fs/-40 C, both ages have negative margins and require a cell or
+read-path change. At fs/-40 C the Q6 wiring-only
+load gives 0.110545 V fresh and 0.102376 V aged separation. That case omits
+sense-input capacitance, so these design targets depend on the assumed load.
+[Q6 load comparison](../../spec/macro-pass-conditions-q6-fallback-decision.md#evidence-for-the-known-failure)
+
+### Files and reproduction
+
+| File | Content |
+|---|---|
+| `results/row2e_grade_20261203T191734Z.json` | Worst-corner grade with the stored-'0' probe-sweep operating point: criterion, reference, both input files (path, sha256, run id), the campaign's provenance, all 15 corners x 2 ages with every field of the rule above, `worst_case`, `unresolved_tail`, `claims`, the 30 `failing_points` |
+| `results/row2e_grade_20261203T195415Z.json` | The 20261203T191734Z grade regenerated from the same inputs with two added disclosures (append-only; the earlier grades are kept): `storage_node_capacitance` (`C_SN` = 0.672741 fF from the 2a summary, PROPOSED in `spec/c-sn-re-ratification-PROPOSED.md`, not the ratified retention value, not the bitline load) and `negative_control` (`not_declared` for the centred campaign) |
+
+The limiting inside-window margin uses the ff/-40 C refresh-bound group from
+loaded-column run `20261114T091445Z`. Commit
+`44c793878eb2ee7991fe8c57a52b0bc35f81e0ee` contains its four
+`klt_report_lc_refresh_bound_sel{0,1,2,3}` reports and the decks matching
+their `environment.netlist_sha256` values. Across 32 stored-'0' cases,
+selected row 0, pattern 14 gives the minimum sense level of 0.8987087 V.
+The December baseline rerun covers ss and fs at -40 C.
+[Archived reports](https://github.com/2AMLogic/sky130-gcedram/tree/44c793878eb2ee7991fe8c57a52b0bc35f81e0ee/sim/loaded-column/results) · [Matching decks](https://github.com/2AMLogic/sky130-gcedram/tree/44c793878eb2ee7991fe8c57a52b0bc35f81e0ee/sim/loaded-column/klt)
+
+The correction record gives byte-for-byte reproduction commands for both
+the grade cited in the spec and the historical probe-sweep correction.
+[Correction record](CORRECTION-0485-probe-sweep.md)
+
+```
+python3 -I sim/sense-mismatch/analyze_sense_mismatch.py grade-row2e \
+  sim/sense-mismatch/results/centred_summary_20261202T030351Z.json --out-dir <scratch dir>
+```
+
+writes `row2e_grade_<UTC stamp>.json` (a NEW file; exit 2 rather than
+overwrite). The command verifies the SHA-256 of both committed summaries.
+A different input exits with status 1 before publication. The legacy modes are untouched:
+`test_committed_summaries_reproduce_from_committed_reports` and
+`test_committed_centred_summary_reproduces_from_its_report` still byte-check
+every pre-existing summary, and
+`test_committed_grade_reproduces_from_the_committed_inputs` checks every recorded field in the original and
+corrected grades against their cited inputs.
+`test_committed_margins_match_column_levels` recomputes `separation / 2` and
+`min(s0 - V_ref, V_ref - s1)` for all 30 groups independently.

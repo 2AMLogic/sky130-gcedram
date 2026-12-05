@@ -5,15 +5,18 @@ Run: python3 -I sim/sense-mismatch/test_sense_mismatch.py
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import gzip
 import hashlib
+import io
 import json
 import random
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -630,6 +633,579 @@ class CentredReference(unittest.TestCase):
             req = json.loads(M.CENTRED_REQUEST_PATH.read_text())
             self.assertEqual([m["name"] for m in report["corners"][0]["measurements"]],
                              [m["name"] for m in req["measurements"]])
+
+
+class Row2eGrade(unittest.TestCase):
+    """Row 2e in its per-decision form (issue #466, ruling r23-gcedram466): the grade at
+    #484's committed reference on the Q6 15-point grid (issue #485). The legacy summaries
+    are untouched; the grade is a new append-only JSON derived from them."""
+
+    AGES = ("fresh", "refresh_bound")
+    CENTRED_SUMMARY = RESULTS / "centred_summary_20261202T030351Z.json"
+    ORIGINAL_GRADE = RESULTS / "row2e_grade_20261202T063939Z.json"
+    BASELINE_GRADE = RESULTS / "row2e_grade_20261203T191734Z.json"
+    DISCLOSURE_GRADE = RESULTS / "row2e_grade_20261203T195415Z.json"   # adds C_SN identification and negative-control status
+
+    @staticmethod
+    def _window(s1_v: float, s0_v: float, vref: float) -> dict:
+        return dict(stored1_rbl_max_v=s1_v, stored0_rbl_min_v=s0_v, separation_v=s0_v - s1_v,
+                    passes_2a=(s0_v - s1_v) >= M.ROW2A_MIN_SEPARATION_V,
+                    stored1_margin_v=vref - s1_v, stored0_margin_v=s0_v - vref,
+                    half_window_v=min(vref - s1_v, s0_v - vref),
+                    reference_inside_window=bool(vref > s1_v and s0_v > vref))
+
+    @classmethod
+    def _grid_inputs(cls, s1_v: float, s0_v: float, sigma_mv: float) -> tuple[dict, list[dict]]:
+        """A centred summary and the 30 column groups of the Q6 grid with one uniform window
+        and one uniform sigma, consistent with each other (the grade cross-checks them)."""
+        vref = M.centred_reference()["reference_v"]
+        groups = [dict(scope="column_all_rows", corner=p.removesuffix("_mm"), temp_c=t, age=age,
+                       worst_case_separation_v=s0_v - s1_v, candidate_reference_half_window_v=(s0_v - s1_v) / 2,
+                       v_rbl_sense_stored0_v=dict(min=s0_v, max=s0_v + 1e-6),
+                       v_rbl_sense_stored1_v=dict(min=0.0, max=s1_v))
+                  for p, t in M.CENTRED_CORNERS for age in cls.AGES]
+        dec = dict(trials=1536, correct=1536, errors=0, p_correct=1.0, din_mean_mv=0.0, wrong_sign_fraction=0.0)
+        corners = []
+        for p, t in M.CENTRED_CORNERS:
+            fit = dict(n=10752, fit="ok", sigma_mv=sigma_mv,
+                       sigma_ci95_mv=[round(0.95 * sigma_mv, 4), round(1.05 * sigma_mv, 4)], mu_mv=0.0,
+                       mu_ci95_mv=[-1.0, 1.0], goodness_of_fit=dict(pearson_chi2=11.0, points_used=13, dof=11))
+            corners.append(dict(corner=p, temp_c=t, n_samples=128, n_failed_samples=0, failed_sample_indices=[],
+                                distinct_seeds=128, missing_values=0, n_no_definite_polarity=0,
+                                window_2a_at_reference={age: cls._window(s1_v, s0_v, vref) for age in cls.AGES},
+                                latch_offset=dict(n_decisions=10752, probit_fit_nominal_d=fit),
+                                committed_reference=dict(stored0=dict(dec),
+                                                         stored1={k: dict(dec) for k in ("window_edge", "excluded_worst")})))
+        summary = dict(run_id="X", study="centred", status=A.PROPOSED_RANGE_STATUS, klt_status="pass",
+                       corner_count=1920, klt_errored=0, monte_carlo=dict(n=M.CENTRED_MC_N, seed=M.CENTRED_MC_SEED),
+                       reference=dict(M.centred_reference()), claims=dict(row_2e_graded=False), corners=corners)
+        return summary, groups
+
+    @classmethod
+    def _set_window(cls, summary: dict, groups: list[dict], corner: str, temp_c: int, s1_v: float, s0_v: float) -> None:
+        """Move one corner's window (both ages) in the summary and in the column groups alike."""
+        vref = summary["reference"]["reference_v"]
+        for g in groups:
+            if (g["corner"], g["temp_c"]) == (corner.removesuffix("_mm"), temp_c):
+                g.update(worst_case_separation_v=s0_v - s1_v, candidate_reference_half_window_v=(s0_v - s1_v) / 2,
+                         v_rbl_sense_stored0_v=dict(min=s0_v, max=s0_v + 1e-6),
+                         v_rbl_sense_stored1_v=dict(min=0.0, max=s1_v))
+        for c in summary["corners"]:
+            if (c["corner"], c["temp_c"]) == (corner, temp_c):
+                c["window_2a_at_reference"] = {age: cls._window(s1_v, s0_v, vref) for age in cls.AGES}
+
+    def test_at_the_midpoint_the_per_state_margin_is_the_half_window(self):
+        # Build exact decimal midpoints from integer nanovolts. Include equality,
+        # adjacent input increments and the campaign's measured worst sigma.
+        reference_nv = 825_097_000
+        for sigma, threshold_nv in ((10, 60_000_000), (12, 72_000_000), (20.1864, 121_118_400),
+                                    (26.928, 161_568_000), (40, 240_000_000)):
+            for delta_nv in (-1_000_000, -100, -1, 0, 1, 100, 1_000_000):
+                margin_nv = threshold_nv + delta_nv
+                s0 = (reference_nv + margin_nv) / 1e9
+                s1 = (reference_nv - margin_nv) / 1e9
+                g = A.grade_row2e_point(s0, s1, reference_nv / 1e9, sigma, [sigma, sigma])
+                self.assertAlmostEqual(g["per_state_margin_mv"], g["half_window_mv"], places=9)
+                self.assertAlmostEqual(g["reference_offset_from_midpoint_mv"], 0.0, places=9)
+                for q in ("half_window", "separation", "per_state_margin"):
+                    for suffix in ("", "_ci_upper", "_ci_lower"):
+                        self.assertIs(g[q + "_pass" + suffix], delta_nv >= 0, (sigma, delta_nv, q, suffix))
+
+    def test_full_separation_and_row_2a_include_equality(self):
+        for s0, reaches_6sigma in ((0.961568, True), (0.9615679, False)):
+            p = A.grade_row2e_point(s0, 0.8, 0.825097, 26.928, [26.928, 26.928])
+            for suffix in ("", "_ci_upper", "_ci_lower"):
+                self.assertIs(p["full_separation_6sigma_pass" + suffix], reaches_6sigma)
+        summary, groups = self._grid_inputs(0.6, 1.1, 20)
+        for s0, passes_2a in ((0.9, True), (0.8999999, False)):
+            self._set_window(summary, groups, "fs_mm", -40, 0.8, s0)
+            d = A.grade_row2e_centred(summary, groups, run_id="R")
+            p = next(c for c in d["corners"] if (c["corner"], c["temp_c"]) == ("fs_mm", -40))["points"]["fresh"]
+            self.assertIs(p["passes_2a"], passes_2a)
+            # Only a 2a member can fail the earlier 6-sigma full-separation rule.
+            self.assertEqual(d["grade"]["smallest_2a_passing_separation_vs_6sigma"], "FAIL" if passes_2a else "PASS")
+
+    def test_one_committed_reference_leaves_less_than_the_half_window(self):
+        # the per-group half-window is what a reference at THAT group's midpoint would
+        # leave; one macro reference misses most midpoints, so it is an upper bound on m
+        s1, s0, sigma = 0.70, 1.10, 20.0                 # separation 400 mV: half-window 200 mV vs 120 mV
+        mid, ci = (s0 + s1) / 2, [19.0, 21.0]
+        self.assertTrue(A.grade_row2e_point(s0, s1, mid, sigma, ci)["half_window_pass"])
+        g = A.grade_row2e_point(s0, s1, mid + 0.1, sigma, ci)
+        self.assertEqual(g["half_window_pass"], True)            # the ideal per-group form passes
+        self.assertEqual(g["separation_pass"], True)             # ... as does separation >= 12 sigma
+        self.assertEqual(g["per_state_margin_pass"], False)      # the graded quantity fails: 100 mV < 120
+        self.assertAlmostEqual(g["per_state_margin_mv"], 100.0)
+        self.assertAlmostEqual(g["half_window_mv"], 200.0)
+        self.assertAlmostEqual(g["reference_offset_from_midpoint_mv"], 100.0)
+        self.assertEqual(g["limiting_state"], "stored0")
+        self.assertAlmostEqual(g["per_state_margin_ratio"], 100.0 / 120.0)
+        g1 = A.grade_row2e_point(s0, s1, mid - 0.1, sigma, ci)    # symmetric: stored '1' loses instead
+        self.assertEqual(g1["limiting_state"], "stored1")
+        self.assertAlmostEqual(g1["per_state_margin_mv"], 100.0)
+        self.assertAlmostEqual(g1["reference_offset_from_midpoint_mv"], -100.0)
+
+    def test_negative_margin_is_graded_fail_and_never_clamped(self):
+        # fs/-40 C refresh-bound at the committed reference: the stored-'1' sense level
+        # 0.8744372 V lies ABOVE it, so the stored-'1' margin is negative
+        ci = [20.5284, 22.2126]
+        g = A.grade_row2e_point(0.8989, 0.8744372, 0.825097, 21.3483, ci)
+        self.assertAlmostEqual(g["stored1_margin_mv"], -49.3402, places=4)
+        self.assertAlmostEqual(g["per_state_margin_mv"], -49.3402, places=4)   # not 0, not |.|
+        self.assertLess(g["per_state_margin_ratio"], 0)
+        self.assertEqual(g["limiting_state"], "stored1")
+        self.assertFalse(g["reference_inside_window"])
+        for key in ("per_state_margin_pass", "per_state_margin_pass_ci_upper", "per_state_margin_pass_ci_lower",
+                    "half_window_pass"):
+            self.assertFalse(g[key], key)
+        g0 = A.grade_row2e_point(0.80, 0.70, 0.825097, 20.0, [19.0, 21.0])   # stored '0' below the reference
+        self.assertLess(g0["stored0_margin_mv"], 0)
+        self.assertEqual(g0["limiting_state"], "stored0")
+        self.assertFalse(g0["per_state_margin_pass"])
+
+    def test_sigma_interval_keeps_the_conservative_direction(self):
+        # margin 124 mV against sigma 20 [19.0, 21.5]: passes on the estimate and the lower
+        # bound, fails on the upper bound; the upper bound is never the looser requirement
+        s1, s0 = 0.70, 0.948
+        g = A.grade_row2e_point(s0, s1, (s0 + s1) / 2, 20.0, [19.0, 21.5])
+        self.assertAlmostEqual(g["per_state_margin_mv"], 124.0)
+        self.assertAlmostEqual(g["threshold_6sigma_mv"], 120.0)
+        self.assertEqual(g["threshold_6sigma_ci95_mv"], [114.0, 129.0])
+        self.assertEqual(g["threshold_12sigma_ci95_mv"], [228.0, 258.0])
+        self.assertTrue(g["per_state_margin_pass"])
+        self.assertFalse(g["per_state_margin_pass_ci_upper"])
+        self.assertTrue(g["per_state_margin_pass_ci_lower"])
+        self.assertLess(g["threshold_6sigma_ci95_mv"][0], g["threshold_6sigma_mv"])
+        self.assertGreater(g["threshold_6sigma_ci95_mv"][1], g["threshold_6sigma_mv"])
+        # an open interval is not a pass on that side
+        g_open = A.grade_row2e_point(s0, s1, (s0 + s1) / 2, 20.0, [19.0, None])
+        self.assertIsNone(g_open["per_state_margin_pass_ci_upper"])
+        self.assertEqual(g_open["threshold_6sigma_ci95_mv"], [114.0, None])
+
+    def test_grid_passes_only_when_every_point_passes(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)       # 225.1 mV vs 120 mV at every point
+        g = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(g["grade"]["point"], "PASS")
+        self.assertEqual(g["grade"]["ci_upper"], "PASS")
+        self.assertEqual(g["grade"]["ci_lower"], "PASS")
+        self.assertEqual((g["grid"]["n_corners"], g["grid"]["n_points"]), (15, 30))
+        self.assertEqual((g["grade"]["n_points_pass"], g["grade"]["n_points_fail"]), (30, 0))
+        self.assertEqual(g["grade"]["failing_points"], [])
+        self.assertEqual([(c["corner"], c["temp_c"]) for c in g["corners"]], M.CENTRED_CORNERS)
+        self.assertEqual([(c["corner"], c["temp_c"]) for c in g["corners"] if c["corner_grade"] != "pass"], [])
+        self.assertTrue(g["claims"]["row_2e_graded"])
+        # one corner short by 20 mV fails the grid and is named with both of its ages
+        vref = summary["reference"]["reference_v"]
+        self._set_window(summary, groups, "fs_mm", -40, 0.60, vref + 0.100)
+        g = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual((g["grade"]["point"], g["grade"]["ci_upper"], g["grade"]["ci_lower"]), ("FAIL", "FAIL", "FAIL"))
+        self.assertEqual((g["grade"]["n_points_pass"], g["grade"]["n_points_fail"]), (28, 2))
+        self.assertEqual([(p["corner"], p["temp_c"], p["age"]) for p in g["grade"]["failing_points"]],
+                         [("fs_mm", -40, "fresh"), ("fs_mm", -40, "refresh_bound")])
+        self.assertAlmostEqual(g["grade"]["failing_points"][0]["per_state_margin_mv"], 100.0)
+        self.assertAlmostEqual(g["grade"]["failing_points"][0]["shortfall_mv"], 20.0)
+        self.assertEqual(g["grade"]["failing_points"][0]["limiting_state"], "stored0")
+        self.assertEqual(g["worst_case"]["per_state_margin"]["corner"], "fs_mm")
+        self.assertEqual(g["worst_case"]["per_state_margin"]["temp_c"], -40)
+        # the point estimate is the grade; the CI bounds are reported beside it. A point that
+        # passes on the estimate and fails on the upper bound fails the conservative grade only
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)       # 175 mV: 6 sigma upper = 126 mV, passes
+        g = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual((g["grade"]["point"], g["grade"]["ci_upper"]), ("PASS", "PASS"))
+        self._set_window(summary, groups, "ss_mm", 27, 0.60, vref + 0.125)   # 125 mV: < 126, > 120, > 114
+        g = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual((g["grade"]["point"], g["grade"]["ci_upper"], g["grade"]["ci_lower"]), ("PASS", "FAIL", "PASS"))
+        self.assertEqual(g["grade"]["n_points_fail_ci_upper"], 2)
+
+    def test_grid_uses_largest_sigma_and_each_largest_interval_endpoint(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        fits = [c["latch_offset"]["probit_fit_nominal_d"] for c in summary["corners"]]
+        fits[2].update(sigma_mv=24.0, sigma_ci95_mv=[21.0, 25.0])
+        fits[3].update(sigma_mv=23.0, sigma_ci95_mv=[22.0, 28.0])
+        # This corner passes its local 120 mV requirement. The worst corner requires 144 mV.
+        vref = summary["reference"]["reference_v"]
+        self._set_window(summary, groups, "tt_mm", -40, 0.60, vref + 0.140)
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(d["grade"]["n_points_fail"], 2)
+        for p in d["corners"][0]["points"].values():
+            self.assertEqual(p["threshold_6sigma_mv"], 144.0)
+            self.assertEqual(p["threshold_6sigma_ci95_mv"], [132.0, 168.0])
+            self.assertTrue(p["per_state_margin_pass_ci_lower"])
+            self.assertFalse(p["per_state_margin_pass_ci_upper"])
+
+    def test_error_bounds_use_only_trials_at_each_reference_condition(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        cr = summary["corners"][0]["committed_reference"]
+        cr["stored1"]["window_edge"] = dict(trials=100, errors=1, correct=99, p_correct=0.99)
+        cr["stored1"]["excluded_worst"] = dict(trials=0, errors=0, correct=0)
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        corner = d["corners"][0]
+        self.assertEqual(corner["latch_offset"]["n_decisions"], 10752)
+        self.assertNotIn("empirical_error_rate_upper95", corner)
+        self.assertNotIn("error_rate_upper95", d["unresolved_tail"]["empirical_resolution"])
+        ref = corner["end_to_end_at_reference"]
+        self.assertEqual(ref["stored0"]["error_rate_upper95_zero_errors"], 0.00194845)  # 0 / 1536
+        error = ref["stored1"]["window_edge"]
+        self.assertEqual(error["error_rate_ci95"], [0.001767, 0.054486])  # Wilson interval for 1 / 100
+        self.assertNotIn("error_rate_upper95_zero_errors", error)
+        empty = ref["stored1"]["excluded_worst"]
+        self.assertNotIn("error_rate_upper95_zero_errors", empty)
+        self.assertIsNone(empty.get("error_rate_ci95"))
+
+    def test_legacy_full_separation_uses_only_groups_passing_2a(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        self._set_window(summary, groups, "ss_mm", -40, 0.80, 0.89)  # 90 mV fails 2a
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(d["grade"]["smallest_2a_passing_separation_vs_6sigma"], "PASS")
+        self._set_window(summary, groups, "ss_mm", -40, 0.80, 0.91)  # 110 mV passes 2a, fails 6 sigma
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(d["grade"]["smallest_2a_passing_separation_vs_6sigma"], "FAIL")
+
+    def test_unresolvable_corner_prevents_a_pass(self):
+        # the grid above passes everywhere; a corner whose sigma cannot be graded turns
+        # that PASS into NOT_GRADABLE, never leaves it a pass, whatever the margins say
+        for field, value, reason in (("fit", "not_identifiable", "offset_fit_not_identifiable"),
+                                     ("sigma_ci95_mv", [19.0, None], "sigma_interval_open"),
+                                     ("n_no_definite_polarity", 3, "unresolved_trials"),
+                                     ("n_failed_samples", 1, "failed_samples"),
+                                     ("missing_values", 2, "missing_values")):
+            summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+            c = summary["corners"][3]
+            if field in ("fit", "sigma_ci95_mv"):
+                c["latch_offset"]["probit_fit_nominal_d"][field] = value
+                if field == "fit":
+                    c["latch_offset"]["probit_fit_nominal_d"] = dict(n=10752, fit="not_identifiable")
+            else:
+                c[field] = value
+            g = A.grade_row2e_centred(summary, groups, run_id="R")
+            self.assertEqual(g["grade"]["point"], "NOT_GRADABLE", field)
+            self.assertEqual(g["grade"]["n_points_not_gradable"], 30, field)
+            self.assertEqual(len(g["grade"]["not_gradable_points"]), 30)
+            self.assertEqual(g["corners"][0]["not_gradeable_reason"], "worst_corner_unknown")
+            bad = g["corners"][3]
+            self.assertEqual(bad["corner_grade"], "not_gradable", field)
+            self.assertEqual(bad["not_gradeable_reason"], reason, field)
+            self.assertIsNone(bad["points"]["fresh"]["per_state_margin_pass"], field)
+        # a failing point is still reported as a failure beside a corner that cannot be graded
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        vref = summary["reference"]["reference_v"]
+        self._set_window(summary, groups, "fs_mm", -40, 0.60, vref + 0.100)
+        summary["corners"][3]["n_no_definite_polarity"] = 3
+        g = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual((g["grade"]["n_points_fail"], g["grade"]["n_points_not_gradable"]), (2, 28))
+
+    def test_unusable_local_fit_preserves_failures_from_the_known_sigma(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        c = next(c for c in summary["corners"] if (c["corner"], c["temp_c"]) == ("fs_mm", -40))
+        c["n_no_definite_polarity"] = 1
+        # Both 110 mV windows pass 2a but fail the earlier 120 mV requirement.
+        # Check a wrong-sign margin and an inside-window margin below the known bound.
+        for s1, s0 in ((0.84, 0.95), (0.78, 0.89)):
+            self._set_window(summary, groups, "fs_mm", -40, s1, s0)
+            d = A.grade_row2e_centred(summary, groups, run_id="R")
+            grade = d["grade"]
+            for basis in ("point", "ci_upper", "ci_lower", "smallest_2a_passing_separation_vs_6sigma"):
+                self.assertEqual(grade[basis], "FAIL", basis)
+            self.assertEqual((grade["n_points_pass"], grade["n_points_fail"], grade["n_points_not_gradable"]), (0, 2, 28))
+            self.assertEqual([(p["corner"], p["age"]) for p in grade["failing_points"]],
+                             [("fs_mm", age) for age in self.AGES])
+            self.assertEqual(d["operator_disposition"]["n_points_fail_at_target_temp"], 2)
+            corner = next(c for c in d["corners"] if (c["corner"], c["temp_c"]) == ("fs_mm", -40))
+            self.assertFalse(corner["fit_gradeable"])
+            self.assertEqual(corner["corner_grade"], "fail")
+            self.assertTrue(corner["gradeable"])
+            for p in corner["points"].values():
+                self.assertEqual(p["threshold_6sigma_mv"], 120)
+                for q in ("per_state_margin", "separation", "half_window", "full_separation_6sigma"):
+                    for suffix in ("", "_ci_upper", "_ci_lower"):
+                        self.assertIs(p[q + "_pass" + suffix], False)
+            for key in ("per_state_margin", "half_window", "half_window_passing_2a"):
+                self.assertEqual(d["worst_case"][key]["corner"], "fs_mm", key)
+            if s1 < summary["reference"]["reference_v"]:
+                self.assertEqual(d["worst_case"]["per_state_margin_ratio_inside_window"]["corner"], "fs_mm")
+
+    def test_measured_extrema_survive_an_entirely_unusable_sigma_grid(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        self._set_window(summary, groups, "fs_mm", -40, 0.78, 0.89)
+        for c in summary["corners"]:
+            c["n_failed_samples"] = 1
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual(d["grade"]["n_points_not_gradable"], 30)
+        worst = d["worst_case"]
+        for key in ("per_state_margin", "half_window", "half_window_passing_2a"):
+            self.assertEqual(worst[key]["corner"], "fs_mm")
+            self.assertIsNone(worst[key]["sigma_mv"])
+        for key in ("sigma", "per_state_margin_ratio_best", "per_state_margin_ratio_inside_window"):
+            self.assertIsNone(worst[key])
+        # A negative margin fails even the zero lower bound on any sigma.
+        self._set_window(summary, groups, "fs_mm", -40, 0.84, 0.95)
+        d = A.grade_row2e_centred(summary, groups, run_id="R")
+        self.assertEqual((d["grade"]["n_points_fail"], d["grade"]["n_points_not_gradable"]), (2, 28))
+        self.assertIsNone(d["worst_case"]["per_state_margin"]["shortfall_mv"])
+
+    def test_grade_refuses_a_reference_or_a_grid_that_is_not_the_committed_one(self):
+        summary, groups = self._grid_inputs(0.60, 1.10, 20.0)
+        moved = json.loads(json.dumps(summary))
+        moved["reference"]["reference_v"] = 0.80                       # the pre-#484 fixed reference
+        with self.assertRaisesRegex(ValueError, "reference"):
+            A.grade_row2e_centred(moved, groups, run_id="R")
+        partial = json.loads(json.dumps(summary))
+        partial["corners"] = partial["corners"][:4]                     # a restricted-set study
+        with self.assertRaisesRegex(ValueError, "15-point"):
+            A.grade_row2e_centred(partial, groups, run_id="R")
+        reordered = json.loads(json.dumps(summary))
+        reordered["corners"] = reordered["corners"][::-1]              # same grid, any order: graded in grid order
+        self.assertEqual([(c["corner"], c["temp_c"]) for c in A.grade_row2e_centred(reordered, groups, run_id="R")["corners"]],
+                         M.CENTRED_CORNERS)
+        other = json.loads(json.dumps(summary))
+        other["study"] = "stage"
+        with self.assertRaisesRegex(ValueError, "centred"):
+            A.grade_row2e_centred(other, groups, run_id="R")
+        inconsistent = json.loads(json.dumps(summary))
+        groups2 = json.loads(json.dumps(groups))
+        groups2[0]["v_rbl_sense_stored1_v"]["max"] = 0.61              # the column summary moved under the campaign
+        with self.assertRaisesRegex(ValueError, "disagree"):
+            A.grade_row2e_centred(inconsistent, groups2, run_id="R")
+
+    def test_grade_main_writes_a_new_timestamped_file_and_refuses_to_overwrite(self):
+        committed = self.CENTRED_SUMMARY
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / committed.name                      # the committed campaign, graded into a scratch dir
+            src.write_bytes(committed.read_bytes())
+            args = ["grade-row2e", str(src), "--run-id", "20000101T000000Z"]
+            self.assertEqual(A.main(args), 0)
+            out = Path(td) / "row2e_grade_20000101T000000Z.json"        # next to its input, like every analyzer
+            self.assertTrue(out.exists())
+            d = json.loads(out.read_text())
+            self.assertEqual((d["run_id"], d["study"], d["grade"]["point"]), ("20000101T000000Z", "row2e_grade", "FAIL"))
+            recorded_source = M.REPO / d["sources"]["centred_summary"]["path"]
+            self.assertEqual(recorded_source.resolve(), src.resolve())
+            self.assertEqual(d["sources"]["centred_summary"]["sha256"], hashlib.sha256(src.read_bytes()).hexdigest())
+            self.assertEqual(d["sources"]["centred_summary"]["run_id"], "20261202T030351Z")
+            # a committed input is cited by its repository-relative path, never by a machine's
+            self.assertEqual(d["sources"]["loaded_column_summary"]["path"], "sim/loaded-column/results/summary_20261114T091445Z.json")
+            self.assertEqual(A.main(args), 2)                           # refuses to overwrite
+            into = Path(td) / "elsewhere"
+            self.assertEqual(A.main(["grade-row2e", str(src), "--run-id", "20000101T000001Z", "--out-dir", str(into)]), 0)
+            self.assertEqual((into / "row2e_grade_20000101T000001Z.json").exists(), True)
+            # the default run id is a UTC stamp in the repository's format, never a reused name
+            self.assertRegex(A.row2e_run_id(), r"^\d{8}T\d{6}Z$")
+            # a restricted-set summary is refused (exit 1) and writes nothing: never graded as the Q6 grid
+            full = json.loads(src.read_text())
+            (Path(td) / "centred_summary_Y.json").write_text(json.dumps(dict(full, corners=full["corners"][:4])))
+            self.assertEqual(A.main(["grade-row2e", str(Path(td) / "centred_summary_Y.json"), "--run-id", "Y"]), 1)
+            self.assertFalse((Path(td) / "row2e_grade_Y.json").exists())
+            self.assertEqual(A.main(["grade-row2e", str(Path(td) / "missing.json"), "--run-id", "Z"]), 1)
+            (Path(td) / "mismatch_summary_W.json").write_text(json.dumps(dict(full, study="stage")))
+            self.assertEqual(A.main(["grade-row2e", str(Path(td) / "mismatch_summary_W.json"), "--run-id", "W"]), 1)
+            self.assertEqual(list(Path(td).glob("row2e_grade_*")), [out])        # the refusals wrote nothing
+        # the default mode is untouched: its usage still takes the report path
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), self.assertRaises(SystemExit) as cm:
+            A.main(["--help"])
+        self.assertEqual(cm.exception.code, 0)
+        self.assertIn("klt_report_[cell_]<RUN_ID>.json[.gz]", buf.getvalue())
+
+    def test_grade_main_refuses_other_campaigns_before_publication(self):
+        grade = json.loads(self.DISCLOSURE_GRADE.read_text())
+        centred = M.REPO / grade["sources"]["centred_summary"]["path"]
+        loaded = M.REPO / grade["sources"]["loaded_column_summary"]["path"]
+        for source, section, field, changed in (
+            (centred, "monte_carlo", "seed", 12345),
+            (centred, "assumptions", "c_rbl_f", 2e-14),
+            (centred, "assumptions", "vrbl_v", 0.95),
+            (loaded, "assumptions", "c_sn_ff", "1.106463"),
+        ):
+            with self.subTest(field=field), tempfile.TemporaryDirectory() as td:
+                doc = json.loads(source.read_bytes())
+                doc[section][field] = changed
+                altered = Path(td) / source.name
+                altered.write_text(json.dumps(doc))
+                out = Path(td) / "grades"
+                centred_input = altered if source == centred else centred
+                loaded_input = altered if source == loaded else loaded
+                error = io.StringIO()
+                with patch.object(M, "LOADED_COLUMN_SUMMARY", loaded_input), contextlib.redirect_stderr(error):
+                    status = A.main(["grade-row2e", str(centred_input), "--run-id", "other", "--out-dir", str(out)])
+                self.assertEqual(status, 1)
+                self.assertIn(f"{source.name}: expected committed SHA-256", error.getvalue())
+                self.assertFalse(out.exists())
+
+    def test_committed_grade_reproduces_from_the_committed_inputs(self):
+        docs = sorted(RESULTS.glob("row2e_grade_[0-9]*.json"))
+        self.assertIn(self.ORIGINAL_GRADE, docs)
+        self.assertIn(self.BASELINE_GRADE, docs)
+        self.assertIn(self.DISCLOSURE_GRADE, docs)
+        for doc in docs:
+            with self.subTest(grade=doc.name):
+                d = json.loads(doc.read_text())
+                centred = M.REPO / d["sources"]["centred_summary"]["path"]
+                loaded = M.REPO / d["sources"]["loaded_column_summary"]["path"]
+                got = A.grade_row2e_from_files(centred, loaded, run_id=d["run_id"])
+                if doc == self.ORIGINAL_GRADE:
+                    # The original grade predates the probe-sweep operating-point description.
+                    del got["criterion"]["sigma_basis"]
+                if doc != self.DISCLOSURE_GRADE:
+                    # Earlier grades (append-only) predate the two disclosures.
+                    del got["storage_node_capacitance"], got["negative_control"]
+                    del got["sources"]["loaded_column_summary"]["c_sn_ff"]
+                self.assertEqual(got, d)
+
+    def test_disclosure_grade_identifies_c_sn_and_negative_control_status(self):
+        d = json.loads(self.DISCLOSURE_GRADE.read_text())
+        self.assertEqual(d["storage_node_capacitance"]["c_sn_ff"], "0.672741")
+        self.assertEqual(d["sources"]["loaded_column_summary"]["c_sn_ff"], "0.672741")
+        self.assertTrue(d["storage_node_capacitance"]["proposed_by"].endswith("c-sn-re-ratification-PROPOSED.md"))
+        self.assertEqual(d["negative_control"]["negative_control"], "not_declared")
+        self.assertEqual(d["negative_control"]["campaign"], "centred")
+
+    def test_committed_grade_carries_the_cold_ruling_and_reproduction_keeps_it(self):
+        d = json.loads(self.BASELINE_GRADE.read_text())
+        od = d["operator_disposition"]
+        self.assertEqual((od["ruling"], od["issue"], od["target_temp_c"], od["disposition"]),
+                         ("r24-gcedram-cold", "#534", -40, "FAIL"))
+        self.assertTrue(od["url"].endswith("/issues/534"))
+        self.assertEqual((od["n_points_at_target_temp"], od["n_points_fail_at_target_temp"]), (10, 10))
+        # a fresh reproduction (a scratch run id) emits the same link, not just the committed bytes
+        committed = self.CENTRED_SUMMARY
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / committed.name
+            src.write_bytes(committed.read_bytes())
+            self.assertEqual(A.main(["grade-row2e", str(src), "--run-id", "20000101T000002Z"]), 0)
+            got = json.loads((Path(td) / "row2e_grade_20000101T000002Z.json").read_text())
+            self.assertEqual(got["operator_disposition"], od)
+
+    def test_concurrent_grade_writers_publish_exactly_one_file(self):
+        import concurrent.futures
+        committed = self.CENTRED_SUMMARY
+        with tempfile.TemporaryDirectory() as td:
+            srcs = []
+            for i in range(6):                                  # separately named copies, one shared run id
+                src = Path(td) / f"copy{i}_{committed.name}"
+                src.write_bytes(committed.read_bytes())
+                srcs.append(src)
+            barrier = __import__("threading").Barrier(len(srcs))
+
+            def run(src):
+                barrier.wait()
+                return A.write_new_json(Path(td) / "row2e_grade_C.json", {"src": src.name})
+
+            with concurrent.futures.ThreadPoolExecutor(len(srcs)) as ex:
+                results = list(ex.map(run, srcs))
+            self.assertEqual(sorted(results), [False] * 5 + [True])     # exactly one winner, losers refused
+            self.assertEqual(len(json.loads((Path(td) / "row2e_grade_C.json").read_text())), 1)
+            self.assertEqual(sorted(x.name for x in Path(td).glob("row2e_grade_*")), ["row2e_grade_C.json"])
+            self.assertEqual([x for x in Path(td).glob(".row2e_grade_*")], [])   # no temp file left behind
+            # through the CLI: the loser gets exit 2 and the survivor is untouched
+            before = (Path(td) / "row2e_grade_C.json").read_bytes()
+            self.assertEqual(A.main(["grade-row2e", str(srcs[0]), "--run-id", "C"]), 2)
+            self.assertEqual((Path(td) / "row2e_grade_C.json").read_bytes(), before)
+
+    def test_committed_margins_match_column_levels(self):
+        d = json.loads(self.BASELINE_GRADE.read_text())
+        # independent recompute of the graded quantity from the two committed inputs only
+        vref = d["reference"]["reference_v"]
+        self.assertEqual(vref, 0.825097)
+        pts = {(c["corner"], c["temp_c"], a): p for c in d["corners"] for a, p in c["points"].items()}
+        self.assertEqual(len(pts), 30)
+        inside = []
+        for g in M.column_groups():
+            s1, s0 = g["v_rbl_sense_stored1_v"]["max"], g["v_rbl_sense_stored0_v"]["min"]
+            p = pts[(g["corner"] + "_mm", g["temp_c"], g["age"])]
+            self.assertEqual(p["reference_inside_window"], s1 < vref < s0)
+            if s1 < vref < s0:
+                inside.append((g["corner"], g["temp_c"]))
+            self.assertAlmostEqual(p["per_state_margin_mv"], min(s0 - vref, vref - s1) * 1e3, places=6)
+            self.assertAlmostEqual(p["half_window_mv"], g["worst_case_separation_v"] / 2 * 1e3, places=6)
+            self.assertEqual(p["separation_pass"], g["worst_case_separation_v"] * 1e3 >= p["threshold_12sigma_mv"])
+        self.assertEqual((len(inside), len(set(inside))), (28, 14))
+
+    def test_committed_grade_records_the_measured_failure(self):
+        d = json.loads(self.BASELINE_GRADE.read_text())
+        self.assertEqual(d["status"], A.PROPOSED_RANGE_STATUS)
+        self.assertEqual(d["criterion"]["sigma_per_decision"], 6.0)
+        self.assertEqual(d["criterion"]["separation_sigma"], 12.0)
+        self.assertEqual(d["reference"]["reference_v"], 0.825097)
+        self.assertEqual(d["grid"]["process"], ["tt", "ss", "ff", "sf", "fs"])
+        self.assertEqual(d["grid"]["temperature_c"], [-40, 27, 125])
+        self.assertEqual(d["grid"]["ages"], ["fresh", "refresh_bound"])
+        self.assertEqual(d["grid"]["supply_v"], 1.8)
+        # every one of the 30 points fails on the point estimate and on both CI bounds
+        self.assertEqual((d["grade"]["point"], d["grade"]["ci_upper"], d["grade"]["ci_lower"]), ("FAIL",) * 3)
+        self.assertEqual((d["grade"]["n_points_pass"], d["grade"]["n_points_fail"], d["grade"]["n_points_not_gradable"]),
+                         (0, 30, 0))
+        # worst-case offset: sf/-40 C, 26.928 mV [25.9328, 27.9763], 10752 decisions of 128 samples
+        w = d["worst_case"]["sigma"]
+        self.assertEqual((w["corner"], w["temp_c"]), ("sf_mm", -40))
+        self.assertEqual(w["sigma_mv"], 26.928)
+        self.assertEqual(w["sigma_ci95_mv"], [25.9328, 27.9763])
+        self.assertEqual((w["n_decisions"], w["n_samples"]), (10752, 128))
+        self.assertEqual(d["worst_case"]["temperature_c"], -40)              # the worst-case temperature, stated
+        self.assertEqual(d["worst_case"]["sigma_by_ci_upper"]["corner"], "sf_mm")
+        # worst per-state margin: the stored-'1' sense level at fs/-40 C lies above the reference
+        m = d["worst_case"]["per_state_margin"]
+        self.assertEqual((m["corner"], m["temp_c"], m["age"], m["limiting_state"]), ("fs_mm", -40, "refresh_bound", "stored1"))
+        self.assertAlmostEqual(m["per_state_margin_mv"], -49.3402, places=4)
+        self.assertLess(m["per_state_margin_ratio"], 0)
+        # A common sigma makes the extrema follow the actual margins.
+        r = d["worst_case"]["per_state_margin_ratio_inside_window"]
+        self.assertEqual((r["corner"], r["temp_c"], r["age"]), ("ff_mm", -40, "refresh_bound"))
+        self.assertAlmostEqual(r["per_state_margin_mv"], 73.6117, places=4)
+        self.assertAlmostEqual(r["per_state_margin_ratio"], 0.4556, places=4)
+        self.assertAlmostEqual(r["shortfall_mv"], 87.9563, places=4)
+        b = d["worst_case"]["per_state_margin_ratio_best"]
+        self.assertEqual((b["corner"], b["temp_c"], b["age"]), ("sf_mm", 125, "fresh"))
+        self.assertAlmostEqual(b["per_state_margin_ratio"], 0.4582, places=4)
+        # #466's midpoint upper bound and #391's smallest 2a-passing separation.
+        self.assertEqual((d["grade"]["n_points_separation_pass"], d["grade"]["n_points_half_window_pass"]), (26, 26))
+        self.assertEqual(d["grade"]["smallest_2a_passing_separation_vs_6sigma"], "FAIL")
+        hw = d["worst_case"]["half_window"]
+        self.assertEqual((hw["corner"], hw["temp_c"], hw["age"]), ("fs_mm", -40, "refresh_bound"))
+        self.assertAlmostEqual(hw["half_window_mv"], 12.2400, places=4)
+        hwp = d["worst_case"]["half_window_passing_2a"]
+        self.assertEqual((hwp["corner"], hwp["temp_c"], hwp["age"]), ("ss_mm", -40, "refresh_bound"))
+        self.assertAlmostEqual(hwp["half_window_mv"], 73.7384, places=4)
+        ss = next(c for c in d["corners"] if (c["corner"], c["temp_c"]) == ("ss_mm", -40))["points"]["refresh_bound"]
+        self.assertAlmostEqual(ss["per_state_margin_mv"], 73.6126, places=4)
+        self.assertAlmostEqual(ss["per_state_margin_ratio"], 0.4556, places=4)
+        self.assertFalse(ss["separation_pass"])                             # 147.5 mV < 12 sigma = 323.136 mV
+        ff = next(c for c in d["corners"] if (c["corner"], c["temp_c"]) == ("ff_mm", -40))["points"]["refresh_bound"]
+        self.assertTrue(ff["separation_pass"])                              # 648.6 mV >= 323.136 mV ...
+        self.assertFalse(ff["per_state_margin_pass"])                       # ... yet 73.6 mV < 161.568 mV
+        # every corner carries its PVT point, counts, sigma and mu with intervals, and the fit quality
+        for c in d["corners"]:
+            self.assertEqual((c["n_samples"], c["n_failed_samples"], c["n_no_definite_polarity"]), (128, 0, 0))
+            f = c["latch_offset"]
+            self.assertEqual(f["fit"], "ok")
+            self.assertLess(f["sigma_ci95_mv"][0], f["sigma_mv"])
+            self.assertGreater(f["sigma_ci95_mv"][1], f["sigma_mv"])
+            self.assertLess(f["mu_ci95_mv"][0], f["mu_mv"])
+            self.assertGreater(f["mu_ci95_mv"][1], f["mu_mv"])
+            self.assertEqual(c["corner_grade"], "fail")
+            for p in c["points"].values():
+                self.assertEqual(p["sigma_mv"], w["sigma_mv"])
+                self.assertEqual(p["sigma_ci95_mv"], w["sigma_ci95_mv"])
+        # what the grade does not claim
+        cl = d["claims"]
+        self.assertTrue(cl["row_2e_graded"])
+        for k in ("offset_yield_validated", "array_level_yield", "reference_validated", "ratified",
+                  "threshold_lowered", "operating_range_narrowed", "status_flipped_to_ratified",
+                  "read_device_spread_folded_into_latch_sigma", "extracted_c_rbl", "supply_tolerance_studied"):
+            self.assertFalse(cl[k], k)
+        # the unresolved tail is stated with the rate the trials can resolve
+        t = d["unresolved_tail"]
+        self.assertEqual(t["model_one_sided_error_at_threshold"], 9.86588e-10)
+        observed = {(c["corner"], c["temp_c"]): c["end_to_end_at_reference"]["stored0"] for c in d["corners"]}
+        self.assertEqual({key: v["errors"] for key, v in observed.items() if v["errors"]},
+                         {("tt_mm", -40): 2, ("ff_mm", -40): 1, ("sf_mm", -40): 2})
+        for v in observed.values():
+            self.assertEqual(v["trials"], 1536)
+            if v["errors"]:
+                self.assertNotIn("error_rate_upper95_zero_errors", v)
+                self.assertEqual(v["error_rate_ci95"], [round(1 - p, 6) for p in reversed(v["p_correct_ci95"])])
+            else:
+                self.assertEqual(v["error_rate_upper95_zero_errors"], 0.00194845)
+        self.assertEqual([(e["corner"], e["temp_c"]) for e in t["goodness_of_fit_exceptions"]], [("fs_mm", -40)])
 
 
 if __name__ == "__main__":
