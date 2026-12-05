@@ -251,7 +251,8 @@ class Baselines(Tmp):
         self.assertEqual(sb["single_prov"]["input_content_hash"], "sha256:synth")
         self.assertEqual((sb["base"]["ratified"][0], sb["base"]["isolated"][0]), (2, 3))
         self.assertEqual(sb["base"]["ratified"][2]["c_gate_read_transistor_ff"], "0.55")
-        self.assertEqual([sb["ratified"]["source"], sb["isolated"]["source"]], [f"{csv_path}:2", f"{csv_path}:3"])
+        self.assertEqual([sb["ratified"]["source"], sb["isolated"]["source"]],
+                         [f"{C.rel(csv_path)}:2", f"{C.rel(csv_path)}:3"])
         self.assertAlmostEqual(sb["isolated"]["retention_time_s"], 5.4e-06)
         with self.assertRaises(C.ComparisonError):
             C.load_single_and_baselines(csv_path, {"extract_json": single, "net": "sn_9_9"})
