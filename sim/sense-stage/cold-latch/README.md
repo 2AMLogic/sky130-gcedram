@@ -69,7 +69,7 @@ V(rbl|1)` at the enable instant **with the real latch loaded** -- row 2a's own
 caveat is "re-run with the real sense cell loaded". "Drift" is the largest
 |V(rbl) at enable - the source case's latch-free `v_rbl_sense_v`|.
 
-| Corner | T (C) | Age | stored '0': min d_in, max t_dec | stored '1': min |d_in|, max t_dec | separation at enable (latch loaded) | max V(rbl) drift vs 2a | resolves | 2c |
+| Corner | T (C) | Age | stored '0': min d_in, max t_dec | stored '1': signed d_in closest to zero, max t_dec | separation at enable (latch loaded) | max V(rbl) drift vs 2a | resolves | 2c |
 |---|---:|---|---|---|---:|---:|---:|---|
 | tt | -40 | fresh | +74.3 mV, 0.223 ns | -607.1 mV, 0.079 ns | 647.1 mV | 0.61 mV | 64/64 | pass |
 | tt | -40 | refresh bound | +74.3 mV, 0.223 ns | -608.3 mV, 0.079 ns | 648.3 mV | 0.64 mV | 64/64 | pass |
