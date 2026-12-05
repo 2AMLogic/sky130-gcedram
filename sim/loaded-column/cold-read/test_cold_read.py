@@ -32,6 +32,26 @@ def run_cli(directory, command, *args):
 
 
 class ColdReadTests(unittest.TestCase):
+    def test_write_stress_uses_same_time_terminal_samples(self):
+        runs = [("write_stress_20261203T135052Z.csv", C.FULL_GRID),
+                ("write_stress_10ps_20261203T135428Z.csv", [("fs", -40), ("ss", 27)])]
+        writes = {"first write 0", "after write 0", "0->0", "1->0", "0->1", "1->1"}
+        for filename, grid in runs:
+            with (RESULTS / filename).open(newline="") as f:
+                rows = list(csv.DictReader(f))
+            expected = {(c, t, w) for c, t in grid for w in writes}
+            self.assertCountEqual(((r["corner"], int(r["temp_c"]), r["write"]) for r in rows), expected)
+            for r in rows:
+                t, wl, bl, sn = (float(r[k]) for k in ("time_s", "wl_v", "bl_v", "sn_v"))
+                for key, value in (("wl_minus_sn_v", wl - sn), ("bl_minus_sn_v", bl - sn),
+                                   ("wl_minus_bl_v", wl - bl), ("bulk_minus_sn_v", -sn)):
+                    self.assertAlmostEqual(float(r[key]), value, places=7)
+                if r["write"] == "after write 0":
+                    self.assertEqual((t, wl), (99.5e-9, 0))
+                else:
+                    start = 1e-9 if r["write"] == "first write 0" else 26e-9
+                    self.assertTrue(start <= t <= start + 20.1e-9)
+
     def test_variants_change_only_their_named_knob(self):
         base = C.knobs("baseline")
         for v, ch in C.VARIANTS.items():

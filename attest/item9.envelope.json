@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 262/262 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 294/294 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 262,
-    "passed_count": 262,
+    "check_count": 294,
+    "passed_count": 294,
     "checks": [
       {
         "check": "present",
@@ -1037,6 +1037,20 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/loaded-column/cold-read/rail-cost/klt/rail_cost_probe.spice",
+        "passed": true,
+        "content_hash": "sha256:4d867e46e081e04e974d471bb258381c43c72a149bffc2d50bfc1452cdb94978"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/rail-cost/klt/request_rail_cost.json",
+        "passed": true,
+        "content_hash": "sha256:5f68551dd924931df7082d4a06cd69d535cfab8fd08015cff18c5f749176e4cb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/loaded-column/extracted-crbl/decks/crbl_2f_fresh.spice",
         "passed": true,
         "content_hash": "sha256:38415c7f4335f7dd0420ca8975fc9990590e8b4ca85def8996a682df6c45904b"
@@ -1674,6 +1688,216 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ff_125.spice",
+        "passed": true,
+        "content_hash": "sha256:079aeda1b2976db4357ab63674bf7d06789ede1b22d404f92babaed5723a9afb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ff_27.spice",
+        "passed": true,
+        "content_hash": "sha256:549cb3f815512ba9649cd5bbfbee78fcbbeb976c5714f527cae3e49f4a518d38"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ff_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:51371211a56bb8004b9e44ed8ce16de316124f32261bffefece565b846c921e1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_fs_125.spice",
+        "passed": true,
+        "content_hash": "sha256:5e6a5969e2a0da32adda312dedffc81f47ddff7ab186498da523f352d460713b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_fs_27.spice",
+        "passed": true,
+        "content_hash": "sha256:fe837cd0d101df5aace280026c70bb3bef3859bd6b296f8506908408ac76fce7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_fs_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:df691dab55fcfe8cefe75e73d1535a297eabc46f47d23bf71a517fcc5d5e16a2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_sf_125.spice",
+        "passed": true,
+        "content_hash": "sha256:321abf524c95402049cac76762078892af0a2890c3be18b265a94c1d390358d2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_sf_27.spice",
+        "passed": true,
+        "content_hash": "sha256:c580e0a20e4812398f8c73027b14fbc96d82ff30aa2765b2c298ac8c0479b73a"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_sf_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:2d89ee3f67216a378aa294093e59a499fca5c557889fd25fef16bfa24ae79b28"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ss_125.spice",
+        "passed": true,
+        "content_hash": "sha256:0d30bb52108fc847063a17b0535575352a3b0b4ecb0f2fa97de0027f100d5f83"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ss_27.spice",
+        "passed": true,
+        "content_hash": "sha256:bed0b2890f8e263e7c5178cec6a766de152d0372fed9b1ba76171d766554a54d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ss_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:4d6e483ce96ac9848f2ce5cd73db03d02d552beca8859e22fc9d509f1c6a734d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_tt_125.spice",
+        "passed": true,
+        "content_hash": "sha256:35f1311cec5687390cc46f93fff55536f2c0728a8d6e82262bad42ca1535167d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_tt_27.spice",
+        "passed": true,
+        "content_hash": "sha256:af86e33a723abf71a167e30f645ca009d7493d806a6da27359960411b82caa31"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_tt_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:a3ea2ce34f7143afd869bd06eb507f946cc59a3088a500be9353856040f11c6f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ff_125.json",
+        "passed": true,
+        "content_hash": "sha256:342bc92bb43ea7faa0826d3a147981dc28e38ade6a3f87e16d932e7a88f35462"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ff_27.json",
+        "passed": true,
+        "content_hash": "sha256:6579a85ee15dfdce4ec648d6267fd1ce277d61fd735bb6464564697a1f41c94b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ff_m40.json",
+        "passed": true,
+        "content_hash": "sha256:201379e6be3de1898963354429d7feb1667dc6c03a8de6aacd866a8303fd3264"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_fs_125.json",
+        "passed": true,
+        "content_hash": "sha256:08e3d1efc9149a56ab5366e13de8f8f95c58aac74ca5195b92a2938f910498d1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_fs_27.json",
+        "passed": true,
+        "content_hash": "sha256:88f3f00f55663c86b7ae0570bb4b776cd87b3b4733c647f9ec91fc9c96f463aa"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_fs_m40.json",
+        "passed": true,
+        "content_hash": "sha256:e55c012bacfaec6052b64326f8514884509e898734fb46c5cbde2b1beb7f2853"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_sf_125.json",
+        "passed": true,
+        "content_hash": "sha256:a57ee9d6d575a064bd1fb7d1d548021d9d9264d4f8b1cb0962866608e258ed60"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_sf_27.json",
+        "passed": true,
+        "content_hash": "sha256:ff4d8f8c220726be013f24c69b970be5ec296592afdf04a7678ade4afdbe5a2b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_sf_m40.json",
+        "passed": true,
+        "content_hash": "sha256:37a5ee783f5ba578a3a80d01c8f4bc8c222733a9cf07dd41a0b170469fb36a51"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ss_125.json",
+        "passed": true,
+        "content_hash": "sha256:a0354f70ca99b8d5860500aedbc206fb1a655177f1871a3afa10551b7fed2ba6"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ss_27.json",
+        "passed": true,
+        "content_hash": "sha256:ad0a1c0e1c21f53a4aa8ac903190791d3e810e8415e20a1d72fbcc6d44198e37"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ss_m40.json",
+        "passed": true,
+        "content_hash": "sha256:aba96363730253c598b0b6e8d094d1df0b097997da97a2f9b7aa81a575d4e3f9"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_tt_125.json",
+        "passed": true,
+        "content_hash": "sha256:23a55974e740066b58b7e467147dfdc79158ce2cfcd5f6df53457ed32c5c5c35"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_tt_27.json",
+        "passed": true,
+        "content_hash": "sha256:1f1e41a6a620153dcc8815e891b46864207be573f700a25d5d6b0c717973f8b5"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_tt_m40.json",
+        "passed": true,
+        "content_hash": "sha256:376656b214d27f074432deedd885ccd760c95667ca2a0815eef7d4c0bb33c580"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/sense-stage/request.json",
         "passed": true,
         "content_hash": "sha256:1e482ac1f0335bef807b91a4559379da3258e04cc494d3b9fe5cc28ff803f93a"
@@ -1872,7 +2096,7 @@
         "path": "attest/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:6d24e82740a960c6cbd412599d2dd5cf8c934b5ab50f5605760da843615843bb"
+      "content_hash": "sha256:879e84dc3760156ce8c829240b244ba8a69a8b80c86210a1c5d67ec2954b02c2"
     }
   }
 }
