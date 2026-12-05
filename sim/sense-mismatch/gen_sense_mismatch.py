@@ -23,7 +23,9 @@ Stdlib only. Writes, next to this file:
   offsets of the reference fit the latch input-referred offset sigma per corner
   (probit); stored-'1' instances at the committed reference grade it against the
   stored-'1' level, including the 2a-failing fs/-40 C group. Nothing here grades
-  row 2e (that is issue #485).
+  row 2e (that is issue #485). A design variant (issue #507) is rendered from the same builder
+  with its read-device card and its own row 2a summary at the committed reference;
+  ``sim/sense-mismatch/row2e-variant/`` drives that.
 
 Why replicas inside one deck: the sky130 ``*_mm`` sections draw the Vth
 mismatch term with ``AGAUSS`` inside each device subcircuit's ``.param``
@@ -514,14 +516,24 @@ def _centred_header(ref: dict | None = None) -> list[str]:
 
 
 def build_centred_netlist(c_sn_f: float, *, groups: list[dict] | None = None,
-                          ref: dict | None = None) -> str:
+                          ref: dict | None = None, rd_card: tuple[str, str] | None = None,
+                          extra_header: list[str] | None = None) -> str:
     """``groups`` / ``ref``: ``column_groups()`` / ``centred_reference()`` preloaded by a caller
-    (``render``) that reads the committed 2a summary once for every centred file."""
+    (``render``) that reads the committed 2a summary once for every centred file.
+
+    ``rd_card`` (issue #507): a DESIGN VARIANT's read-device ``(model, params)`` card that
+    replaces the design ``M_RD`` card, so a bitcell / read-path change is measured at the
+    committed reference. ``extra_header``: banner lines inserted after the title line that
+    name the variant. Both default to the committed deck, byte for byte."""
     (wr_m, wr_p), (rd_m, rd_p) = G.design_cell_cards()
+    if rd_card is not None:
+        (rd_m, rd_p) = rd_card
     if ref is None:
         ref = centred_reference(groups)
     vref = ref["reference_v"]
     L = _centred_header(ref)
+    if extra_header:
+        L[1:1] = extra_header
     a = L.append
     for key, g in centred_stored1_groups(groups, ref).items():
         rbl1 = _s7(g["v_rbl_sense_stored1_v"]["max"])
@@ -563,12 +575,14 @@ def build_centred_netlist(c_sn_f: float, *, groups: list[dict] | None = None,
     return "\n".join(L)
 
 
-def build_centred_request(*, groups: list[dict] | None = None, ref: dict | None = None) -> dict:
+def build_centred_request(*, groups: list[dict] | None = None, ref: dict | None = None,
+                          netlist_name: str | None = None) -> dict:
     """Q6 15-corner Monte Carlo campaign of the centred-reference deck: all 15 points
     (cold corners included, no ``exclude``), ``CENTRED_MC_N`` samples per corner with the
     recorded base seed, sharded into fleet jobs under the whole-job ceiling. The
     transient starts from the operating point (``CENTRED_ANALYSIS_ARGS``, no ``uic``).
-    ``groups`` / ``ref``: as ``build_centred_netlist``."""
+    ``groups`` / ``ref``: as ``build_centred_netlist``. ``netlist_name``: the deck a
+    design variant's request points at (issue #507); the committed deck by default."""
     names = [p["name"] for p in centred_instances(groups, ref)]
     corners, excl = _corners(CENTRED_CORNERS)
     base = G.sense_stage_meas(names, t_stop_s=T_STOP_S)
@@ -578,7 +592,7 @@ def build_centred_request(*, groups: list[dict] | None = None, ref: dict | None 
         meas += base[3 * k: 3 * k + 3]
         if n.startswith("c1_"):        # the level actually read (the select edge disturbs it)
             meas.append(find_at(f"vsn_{n}", f"sn_{n}_0", f"{t_en_ns}n"))
-    req = klt_request(CENTRED_NETLIST_PATH.name, corners, CENTRED_ANALYSIS_ARGS, meas, 900,
+    req = klt_request(netlist_name or CENTRED_NETLIST_PATH.name, corners, CENTRED_ANALYSIS_ARGS, meas, 900,
                       exclude=excl, monte_carlo=mc_block(CENTRED_MC_N, CENTRED_MC_SEED))
     req["batch"] = dict(CENTRED_BATCH)
     return req
