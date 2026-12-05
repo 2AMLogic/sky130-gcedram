@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 62/62 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 63/63 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 62,
-    "passed_count": 62,
+    "check_count": 63,
+    "passed_count": 63,
     "checks": [
       {
         "check": "present",
@@ -188,6 +188,19 @@
           "python3",
           "-I",
           "sim/sense-stage/test_sense_stage.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Row 2e design-variant campaign (issue #507) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -771,7 +784,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:bab3b756167ea09b654168618cf48551785768be19973c2ba66ca45297935291"
+      "content_hash": "sha256:e57e3fe5f2f6401147e30889840b257825ea54443226ce725cddd280895d288f"
     }
   }
 }

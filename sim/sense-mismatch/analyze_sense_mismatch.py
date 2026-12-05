@@ -417,16 +417,18 @@ def summarize_cell(rows: list[dict]) -> dict:
 
 
 # ------------------------------------------------------ centred reference (issue #484)
-def centred_rows(rep: dict) -> list[dict]:
+def centred_rows(rep: dict, insts: list[dict] | None = None) -> list[dict]:
     """One row per (Monte Carlo sample, instance) of the centred deck. ``nominal_d_mv``
     is the precharge-referenced input differential of a stored-'0' instance
-    (VRBL - reference; empty for stored '1', whose differential the column sets)."""
+    (VRBL - reference; empty for stored '1', whose differential the column sets).
+    ``insts``: the deck's instances (``M.centred_instances()`` by default; a design
+    variant passes its own, issue #507)."""
     vref = M.centred_reference()["reference_v"]
     rows = []
     for c in rep["corners"]:
         mc = c.get("monte_carlo") or {}
         meas = measurements_of(c)
-        for i in M.centred_instances():
+        for i in (M.centred_instances() if insts is None else insts):
             n = i["name"]
             din, dend, tdec = meas.get(f"din_{n}"), meas.get(f"dend_{n}"), meas.get(f"tdec_{n}")
             dec = decided(dend)
@@ -457,10 +459,17 @@ def _dec_stats(rr: list[dict]) -> dict:
                 din_max_mv=None if not dins else round(dins[-1], 4))
 
 
-def summarize_centred_corner(rows: list[dict]) -> dict:
+def summarize_centred_corner(rows: list[dict], groups: list[dict] | None = None,
+                             levels: dict[str, float] | None = None) -> dict:
     """One Q6 corner: the committed reference against that corner's 2a window, the latch
-    offset fitted from the stored-'0' sweep, and the decisions at the committed reference."""
+    offset fitted from the stored-'0' sweep, and the decisions at the committed reference.
+    ``groups`` / ``levels``: the 2a column groups and the stored-'1' pre-read levels of the
+    deck the rows came from (``M.column_groups()`` / ``M.centred_stored1_levels()`` by
+    default; a design variant passes its own, issue #507). The reference itself is always
+    the committed one."""
     vref = M.centred_reference()["reference_v"]
+    gs = M.column_groups() if groups is None else groups
+    lv = M.centred_stored1_levels() if levels is None else levels
     base, temp = rows[0]["corner"], rows[0]["temp_c"]
     res: dict = dict(corner=base, temp_c=temp)
     res.update(_sample_counts(rows))
@@ -468,7 +477,7 @@ def summarize_centred_corner(rows: list[dict]) -> dict:
     res["n_no_definite_polarity"] = sum(1 for r in rows if r["decided"] in ("none", "unresolved"))
     win = {}
     for age in ("fresh", "refresh_bound"):
-        g = next(g for g in M.column_groups() if g["corner"] == base.removesuffix("_mm")
+        g = next(g for g in gs if g["corner"] == base.removesuffix("_mm")
                  and g["temp_c"] == temp and g["age"] == age)
         s1, s0 = g["v_rbl_sense_stored1_v"]["max"], g["v_rbl_sense_stored0_v"]["min"]
         m1, m0 = vref - s1, s0 - vref
@@ -510,7 +519,7 @@ def summarize_centred_corner(rows: list[dict]) -> dict:
         n_decisions=len(defin), probit_fit_nominal_d=fit_nom, probit_fit_din=fit_din,
         replica_disagreements=disagree)
     stored1 = {}
-    for key, lvl in M.centred_stored1_levels().items():
+    for key, lvl in lv.items():
         rr = [r for r in c1 if r["sn_level_v"] == lvl]
         sns = sorted(r["sn_at_enable_v"] for r in rr if r["sn_at_enable_v"] is not None)
         wrong_sign = sum(1 for r in rr if r["din_v"] is not None and r["din_v"] > 0)
@@ -596,14 +605,19 @@ def centred_provenance(rep: dict) -> dict:
     )
 
 
-def centred_summary(rep: dict, summ: list[dict], run_id: str) -> dict:
+def centred_summary(rep: dict, summ: list[dict], run_id: str, *, levels: dict[str, float] | None = None,
+                    extra: dict | None = None) -> dict:
+    """``levels``: the stored-'1' pre-read levels of the deck the report came from
+    (``M.centred_stored1_levels()`` by default). ``extra``: further top-level fields of a
+    design variant's campaign, written after the fixed ones (issue #507)."""
     return dict(
         run_id=run_id, study="centred", status=PROPOSED_RANGE_STATUS,
         scope=("end-to-end 4-row column + latch at ONE committed centred reference over the Q6 15-point grid "
                "(tt/ss/ff/sf/fs x -40/27/125 C), VDD=1.8 V, sky130 *_mm sections (MC_MM_SWITCH=1); PROPOSED, "
                "not ratified (spec/macro-pass-conditions-q6-fallback-decision.md)"),
         **centred_provenance(rep),
-        reference=dict(M.centred_reference(), stored1_pre_read_levels_v=M.centred_stored1_levels()),
+        reference=dict(M.centred_reference(),
+                       stored1_pre_read_levels_v=M.centred_stored1_levels() if levels is None else levels),
         assumptions=dict(t_window_s=T_WINDOW_S, resolve_v=RESOLVE_V, c_rbl_f=M.G.C_RBL_F, vrbl_v=M.G.VRBL_V,
                          t_en_after_select_s=M.G.T_EN_S - M.G.T_READ_S, t_stop_s=M.T_STOP_S,
                          transient_start="operating point (no uic); .ic levels held, then released",
@@ -620,6 +634,7 @@ def centred_summary(rep: dict, summ: list[dict], run_id: str) -> dict:
                     read_device_spread_folded_into_latch_sigma=False),
         worst_case=centred_worst_case(summ),
         corners=summ,
+        **(extra or {}),
     )
 
 
@@ -747,8 +762,15 @@ def write_new_json(path: Path, doc: dict) -> bool:
         os.unlink(tmp)
 
 
-def grade_row2e_from_files(centred_summary: Path, loaded_column_summary: Path, *, run_id: str) -> dict:
-    """Grade the two archived summaries whose campaign conditions are reported in row 2e."""
+def grade_row2e_from_files(centred_summary: Path, loaded_column_summary: Path, *, run_id: str,
+                           expected_sha256: tuple[str, str] | None = None,
+                           variant: dict | None = None) -> dict:
+    """Grade the two archived summaries whose campaign conditions are reported in row 2e.
+    ``expected_sha256``: the ``(centred, loaded-column)`` digests the two inputs must carry;
+    the archived #484 / #485 pair by default, a design variant's own pair otherwise (issue
+    #507). ``variant``: the variant's declaration, recorded in the grade."""
+    want_centred, want_loaded = expected_sha256 or (ROW2E_CENTRED_SHA256, ROW2E_LOADED_COLUMN_SHA256)
+
     def read_input(path: Path, expected_sha256: str) -> tuple[dict, dict]:
         resolved = path.resolve()
         data = resolved.read_bytes()
@@ -759,12 +781,15 @@ def grade_row2e_from_files(centred_summary: Path, loaded_column_summary: Path, *
         source_path = resolved.relative_to(M.REPO) if resolved.is_relative_to(M.REPO) else path
         return doc, dict(path=str(source_path), sha256=digest, run_id=doc["run_id"])
 
-    centred, centred_source = read_input(centred_summary, ROW2E_CENTRED_SHA256)
-    loaded, loaded_source = read_input(loaded_column_summary, ROW2E_LOADED_COLUMN_SHA256)
+    centred, centred_source = read_input(centred_summary, want_centred)
+    loaded, loaded_source = read_input(loaded_column_summary, want_loaded)
+    if variant is not None and centred.get("design_variant"):
+        variant = dict(variant, declared_in_centred_summary=centred["design_variant"])
     loaded_source["c_sn_ff"] = loaded["assumptions"]["c_sn_ff"]
     groups = [g for g in loaded["groups"] if g["scope"] == "column_all_rows"]
     return grade_row2e_centred(centred, groups, run_id=run_id,
-                               sources=dict(centred_summary=centred_source, loaded_column_summary=loaded_source))
+                               sources=dict(centred_summary=centred_source, loaded_column_summary=loaded_source),
+                                variant=variant)
 
 
 def _row2e_fit_problem(c: dict) -> str | None:
@@ -832,12 +857,15 @@ def _row2e_corner(key: tuple[str, int], c: dict, by_group: dict, vref: float, fi
     )
 
 
-def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sources: dict | None = None) -> dict:
+def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sources: dict | None = None,
+                        variant: dict | None = None) -> dict:
     """Grade row 2e in its per-decision form on the Q6 15-point grid: #484's committed centred
     summary (per-corner sigma and the reference) joined with the 30 ``column_all_rows`` groups
     of the committed 2a summary. Pure -- nothing is read or written; the CLI passes the file
     provenance in ``sources``. Refuses (ValueError) a summary that is not the committed
-    reference over the full grid, so a restricted-set study is never graded as the Q6 grid."""
+    reference over the full grid, so a restricted-set study is never graded as the Q6 grid.
+    ``variant`` (issue #507): the declaration of a design variant whose own two summaries
+    are graded the same way at the same reference; it is recorded as ``design_variant``."""
     if summary.get("study") != "centred":
         raise ValueError(f"not a centred-reference summary (study {summary.get('study')!r}): row 2e is graded "
                          "only at the committed reference")
@@ -1031,6 +1059,7 @@ def grade_row2e_centred(summary: dict, groups: list[dict], *, run_id: str, sourc
                     read_device_spread_folded_into_latch_sigma=False, extracted_c_rbl=False,
                     supply_tolerance_studied=False),
         corners=out,
+        **({"design_variant": variant} if variant is not None else {}),
     )
 
 
@@ -1038,20 +1067,52 @@ def grade_row2e_main(argv: list[str]) -> int:
     """``grade-row2e <centred_summary.json> [--run-id ID] [--out-dir DIR]``: grade row 2e from the
     committed centred summary and write ``row2e_grade_<RUN_ID>.json`` as a NEW file next to
     it (exit 2 rather than overwrite; exit 1 and nothing written when either input differs
-    from the archived campaign)."""
+    from the archived campaign).
+
+    A DESIGN VARIANT's campaign (issue #507) is graded with ``--loaded-column-summary``,
+    ``--input-sha256 CENTRED,LOADED`` and ``--design-variant ID`` together: its own two
+    summaries at the digests the variant's record pins, so nothing is graded against the
+    archived baseline pair by accident. Same criterion, same committed reference; the output
+    is ``row2e_grade_<ID>_<RUN_ID>.json``."""
     ap = argparse.ArgumentParser(prog="analyze_sense_mismatch.py grade-row2e",
                                  description="Grade spec row 2e (per-decision form, issue #466) at the committed "
                                              "centred reference on the Q6 15-point grid (issue #485).")
     ap.add_argument("centred_summary", type=Path, help="results/centred_summary_<RUN_ID>.json of #484's campaign")
     ap.add_argument("--run-id", default=None, help="run id of the grade file (default: the current UTC stamp)")
     ap.add_argument("--out-dir", type=Path, default=None, help="output directory (default: next to the summary)")
+    ap.add_argument("--loaded-column-summary", type=Path, default=None,
+                    help="results/summary_<RUN_ID>.json of a design variant's own row-2a campaign (issue #507); "
+                         "the committed 2a summary by default")
+    ap.add_argument("--input-sha256", default=None, metavar="CENTRED,LOADED",
+                    help="expected SHA-256 of a design variant's two inputs, CENTRED,LOADED (64 hex digits each); "
+                         "the archived #484/#485 pair by default")
+    ap.add_argument("--design-variant", default=None, metavar="ID",
+                    help="design variant being graded (issue #507): recorded in the grade and in the file name")
     a = ap.parse_args(argv)
+    variant_options = (bool(a.design_variant), bool(a.loaded_column_summary), bool(a.input_sha256))
+    if any(variant_options) and not all(variant_options):
+        print("--design-variant, --loaded-column-summary and --input-sha256 name a design variant's grade "
+              "together: give all three or none", file=sys.stderr)
+        return 2
+    parts = a.input_sha256.split(",") if a.input_sha256 else []
+    if parts and (len(parts) != 2 or not all(len(p) == 64 and all(c in "0123456789abcdef" for c in p) for p in parts)):
+        print("--input-sha256 takes two 64-hex-digit SHA-256 digests, CENTRED,LOADED", file=sys.stderr)
+        return 2
     run_id = a.run_id or row2e_run_id()
-    out = (a.out_dir or a.centred_summary.parent) / f"{ROW2E_GRADE_PREFIX}_{run_id}.json"
+    prefix = f"{ROW2E_GRADE_PREFIX}_{a.design_variant}" if a.design_variant else ROW2E_GRADE_PREFIX
+    out = (a.out_dir or a.centred_summary.parent) / f"{prefix}_{run_id}.json"
     if not check_new_outputs(out):
         return 2
+    variant = None
+    if a.design_variant:
+        variant = dict(id=a.design_variant, issue="#507",
+                       statement=("a DESIGN VARIANT's two summaries graded with the unchanged row 2e criterion at the "
+                                  "committed reference; not the baseline design, not adopted, and no spec value"))
+        variant["input_sha256"] = dict(centred_summary=parts[0], loaded_column_summary=parts[1])
     try:
-        grade = grade_row2e_from_files(a.centred_summary, M.LOADED_COLUMN_SUMMARY, run_id=run_id)
+        grade = grade_row2e_from_files(a.centred_summary, a.loaded_column_summary or M.LOADED_COLUMN_SUMMARY,
+                                       run_id=run_id, expected_sha256=tuple(parts) if parts else None,
+                                       variant=variant)
     except (OSError, ValueError, KeyError, TypeError, IndexError) as e:
         print(f"row 2e grade not produced from {a.centred_summary}: {e}", file=sys.stderr)
         return 1

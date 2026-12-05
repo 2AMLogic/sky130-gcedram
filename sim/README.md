@@ -319,9 +319,16 @@ transient starts from the operating point, not `uic`, which the other decks
 use; why, and what that means for their stored-level axis, is in the
 `sense-mismatch` README (issue #501). It grades nothing.
 
+Update (2026-12-05, issue #507): a design variant is measured the way row 2e is
+graded, beside the baseline and at the same committed reference, by
+[`sense-mismatch/row2e-variant/`](sense-mismatch/row2e-variant/README.md):
+the read device widened to 0.84 um. Row 2e still fails at all 30 points and the
+binding margin is 1.3 .. 2.4 mV lower; nothing is adopted.
+
 ```bash
 python3 -I sim/sense-mismatch/gen_sense_mismatch.py
 python3 -I sim/sense-mismatch/test_sense_mismatch.py
+python3 -I sim/sense-mismatch/row2e-variant/test_row2e_variant.py
 ```
 
 ## `sense-opstart/` -- operating-point-start re-run of the end-to-end sense decks (issue #501)
