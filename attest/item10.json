@@ -82,6 +82,14 @@
       ]
     },
     {
+      "name": "Row 2e design-variant campaign (issue #507) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
+      ]
+    },
+    {
       "name": "Refresh-operation (sense + write-back) checks",
       "argv": [
         "python3",

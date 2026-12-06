@@ -1037,3 +1037,51 @@ every pre-existing summary, and
 corrected grades against their cited inputs.
 `test_committed_margins_match_column_levels` recomputes `separation / 2` and
 `min(s0 - V_ref, V_ref - s1)` for all 30 groups independently.
+
+## Row 2e design variant: read-device sizing `rd_w_0p84` (issue #507, 2026-12-05)
+
+Issue #507 scopes the design work a row 2e pass would need. Its first lever is
+measured in [`row2e-variant/`](row2e-variant/README.md), with this directory's
+own generators, sampling and grader, at the committed reference: the read
+device `M_RD` widened from 0.42 to 0.84 µm at L = 0.15 µm, nothing else
+changed. The rationale and the expected change in the stored-'1' discharge
+were committed before either campaign ran. **Nothing is adopted**: the design
+of record, its netlist and the layout are unchanged, and nothing under
+`results/` above was touched.
+
+**Row 2e fails at all 30 points with the variant, as it does at baseline**
+([variant grade](row2e-variant/results/row2e_grade_rd_w_0p84_20261205T080141Z.json),
+run `20261205T080141Z`, on two new fleet campaigns, `20261205T073328Z` for the
+row 2a levels and `20261205T073943Z` for the centred mismatch deck at n = 128,
+seed 20261202484):
+
+* Worst-corner latch sigma **27.0815 mV [26.0712, 28.147] at sf/-40 C**,
+  0.14 .. 0.63 mV above the baseline fit at every corner. The requirement is
+  162.489 mV per state.
+* The 28 inside-window margins span **71.2041 .. 72.7470 mV**, stored '0'
+  limiting at every point, 1.2875 .. 2.4076 mV **below** the baseline at the
+  same point; `m / 6 sigma` is 0.4382 .. 0.4477 (baseline 0.4556 .. 0.4582).
+* fs/-40 C stays wrong-sign: -31.1748 mV fresh, -33.7414 mV refresh-bound
+  (baseline -47.1181 and -49.3402 mV).
+
+Why the margin fell rather than rose: at the committed reference the binding
+edge is the stored-'0' bitline level, and with a stored '0' the wider, off
+read device droops the bitline further before the sense instant (2.16 .. 3.70
+mV from its pre-read float level, against 0.87 .. 1.29 mV at baseline). Where
+the read is strong the stored-'1' level also rose (less discharge), because
+the wider gate kicks the selected storage node down about twice as far at the
+read-wordline fall.
+
+The latch offset did not move, and the stored-'1' spread narrowed, as the
+model's mismatch term predicts: at ss/-40 C the stored-'1' decision at the
+window-edge level is correct in 1333 of 1536 trials against 1017 at baseline.
+Those trials sit at the variant's own pre-read levels, 21 .. 22 mV above the
+baseline's, so they are not at level parity. The same row 2a campaign measured
+the selected-node read disturb rising from 0.0606 V to 0.1118 V at most (19 of
+64 cases above 0.1 V at sf/125 C fresh), above row 2b's 0.1 V ASSUMPTION.
+
+What this leaves open is unchanged from the #507 targets: the latch-offset
+reduction for the 28 inside-window points and a stored-level or read-drive
+change for fs/-40 C. The per-point table, the stored-'1' counts for every
+corner and the reproduction commands are in
+[`row2e-variant/README.md`](row2e-variant/README.md).

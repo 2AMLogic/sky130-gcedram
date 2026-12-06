@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 294/294 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 312/312 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 294,
-    "passed_count": 294,
+    "check_count": 312,
+    "passed_count": 312,
     "checks": [
       {
         "check": "present",
@@ -1590,6 +1590,132 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:cf77b7b04c0c9c9da8f908c2576a586a1ec8c8a5a9054c347e34e9d113245b7e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:5f9ada838e858fd1d6c73876a830b73323c3ba47281b69df6e6fc44beae7d411"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_fresh_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:accce3b2dc7349dc68f477d8330d2d9d315cf017465f026c99d434c9f29e0ba1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_fresh_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:ac8ba5ac765393ffc67f9157c39ae1c28f173bf86ea0423843b0a2e3401683c3"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:ebf789e2f5807fa83342621cd99a1e6c02685a922a35d038fb0510505b263479"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_refresh_bound_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:d8286cb9a0f41885a2e780cee7440c4d6e664581d28e9d2c7cc3f1633174f150"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_refresh_bound_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:7e2c5dcab8da66f69db0b6b98039609c9f55f7b03e5b54fccadfa617e2f67f36"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_refresh_bound_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:bb4297ba811337cfe202abb13bdd38fe7595b0cbb4ea6e2e3f81d2f100779338"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_fresh_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:bf714028167822a938fed1e0946b25987a274626243888f443f66269cd15ca6e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_fresh_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:f1adbdd93d29b27192b87f6d2c68de49ef14ff4b06ca8a3a5bcefb63e9586b39"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_fresh_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:178da794a7bce8fdc478d1722f3b500a3c483cde5a20923b56d411ef17cb51bb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_fresh_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:768209605eeb3ecd6c5ea8282213f082836c791abda9cbb0943f929c9a982e60"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_refresh_bound_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:83029b3d361a67d25eff85134aedddf8e4e7e394010e4afc7a912b423b292585"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_refresh_bound_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:32852b8df530cd6f98b7285dc747b8a8d2f0c4ccf248f71dec29df33a0c6ecea"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_refresh_bound_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:d6a70df256b4d248d997b40cc2845d9d48934ce20203866a3b27c0a1fd81f727"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_refresh_bound_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:43d976eda9ca18c79b1c59ac79cb7555a20a26f6c6e1d3bb16b974c7c17dce38"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_row2e_centred_rd_w_0p84.json",
+        "passed": true,
+        "content_hash": "sha256:21259ec33163d8407510852e2515cb05a2aa7e9a34f0955f41ea0ec3bf52d39f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/sense_mismatch_centred_rd_w_0p84.spice",
+        "passed": true,
+        "content_hash": "sha256:4310a5b0882914ec426522ba5719dc7ffae8d4018b47a6716f620db9c8b083f1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/sense-mismatch/sense_mismatch.spice",
         "passed": true,
         "content_hash": "sha256:dc1a8251d36694e0f4aa6ad3b8b18a19e3e0f5815413bc6361fba928f3f31497"
@@ -2096,7 +2222,7 @@
         "path": "attest/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:879e84dc3760156ce8c829240b244ba8a69a8b80c86210a1c5d67ec2954b02c2"
+      "content_hash": "sha256:aaff482942837d6fa7483250b77316173aab12ba94caffc12b95b5f0333dea29"
     }
   }
 }
