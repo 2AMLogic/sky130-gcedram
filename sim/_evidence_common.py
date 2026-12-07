@@ -416,13 +416,30 @@ def parse_cards(path: Path) -> dict[str, tuple[list[str], str, str]]:
     return out
 
 
+def parse_bitcell_cards(path: Path) -> dict[str, tuple[str, str]]:
+    """`{'M_WR': (model, trailing params), 'M_RD': ...}` parsed verbatim from
+    `design/gain_cell_2t.spice` (continuation lines joined). Unlike
+    `parse_cards`, internal whitespace in the parameter string (e.g. the two
+    spaces before `nrs=` from `+ nrs=`) is preserved so committed deck bytes
+    do not move; raises RuntimeError if either device is missing."""
+    devs = {}
+    for line in join_lines(Path(path).read_text()).splitlines():
+        m = re.match(r"^X(M_WR|M_RD)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$", line)
+        if m:
+            devs[m.group(1)] = (m.group(6), m.group(7).strip())
+    if set(devs) != {"M_WR", "M_RD"}:
+        raise RuntimeError("could not parse M_WR/M_RD from design/gain_cell_2t.spice")
+    return devs
+
+
 # --------------------------------------------------------------------------
 # Worker PDK stamp gate (issue #377 / #171) -- the fail-closed check a
 # reducer runs on a `klt sim` batch report before letting it qualify a new
-# evidence record. `run_leakage_sweep.py` carries the original inline copy
-# (kept: its docstring names the #168 incident); this shared shape exists
-# so the G4 refresh reducers apply the identical rule instead of retyping
-# it: only `environment.remote.worker_environment.pdk_stamp_comparison
+# evidence record. The leakage reducer carried the original inline copy
+# (its docstring names the #168 incident) and, since issue #439, delegates
+# here like every other gated reducer -- loaded-column, retention and
+# bitcell-transient included -- instead of retyping the rule: only
+# `environment.remote.worker_environment.pdk_stamp_comparison
 # .status == "match"` qualifies, and a missing block or stamp text that
 # does not name the pinned commit is a failure, never a pass.
 # --------------------------------------------------------------------------
@@ -546,6 +563,102 @@ def c_sn_provenance_json(prov: dict) -> dict:
             "in evidence (c_sn_provenance_json)"
         ) from None
     return out
+
+
+# --------------------------------------------------------------------------
+# Analyzer I/O helpers (issue #487) -- the report-id parse, append-only
+# output guard, clean-report gate, CSV/summary writers, fleet-job list and
+# monotone-from-above search that aged-read, closed-loop-refresh,
+# refresh-op, sense-stage, write-disturb and refresh-energy each retyped
+# inline (three spellings of the run-id parse, one of them leaking a gzip
+# handle and three unable to read the committed `.json.gz` spelling). Each
+# helper reproduces the inline copy's bytes and stderr message exactly: the
+# emitted files are pinned by the committed evidence (sim/check_append_only.py)
+# and the messages and exit codes 0/1/2 are every bench's CLI contract.
+# --------------------------------------------------------------------------
+
+def report_run_id(path: Path, prefix: str = "klt_report_") -> str:
+    """`<RUN_ID>` of a klt report file name `{prefix}<RUN_ID>.json` or
+    `.json.gz` (klt reports are committed under both spellings): the gzip
+    suffix, then the `.json` suffix, then `prefix` are stripped in that
+    order. `prefix` is the family's stem -- `klt_report_{variant}_` for
+    closed-loop-refresh -- and a name that does not carry it raises
+    ValueError, so a caller can refuse it with its own exit 2 instead of
+    writing a mis-named output."""
+    name = Path(path).name
+    if name.endswith(".gz"):
+        name = name[:-len(".gz")]
+    if name.endswith(".json"):
+        name = name[:-len(".json")]
+    if not name.startswith(prefix):
+        raise ValueError(f"report name {Path(path).name!r} does not start with {prefix!r}")
+    return name[len(prefix):]
+
+
+def check_new_outputs(*paths: Path) -> bool:
+    """Append-only guard of every analyzer (CLAUDE.md: sim/ results are
+    append-only evidence): False after naming the first existing path on
+    stderr (the caller's exit 2) if any output already exists, else True.
+    Call it BEFORE loading the report, so a refusal never parses a
+    (possibly large, gzipped) report first."""
+    for p in paths:
+        if p.exists():
+            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
+            return False
+    return True
+
+
+def check_clean_report(rep: dict) -> bool:
+    """Clean-report gate of every analyzer: True only for a `pass` report
+    with no errored corner; otherwise names the status and the errored
+    count on stderr (the caller's exit 1) and returns False."""
+    if rep.get("status") != "pass" or rep.get("errored"):
+        print(f"report status {rep.get('status')!r}, {rep.get('errored')} errored corners: results not produced",
+              file=sys.stderr)
+        return False
+    return True
+
+
+def write_dict_csv(path: Path, rows: list[dict], *, lineterminator: str | None = None) -> None:
+    """Write `rows` as a CSV whose header is the first row's keys, in
+    order. `lineterminator=None` keeps the csv module's default dialect
+    (`\\r\\n`, the bytes the committed points CSVs carry);
+    `lineterminator="\\n"` is write-disturb's spelling."""
+    kw = {} if lineterminator is None else {"lineterminator": lineterminator}
+    with path.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]), **kw)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def write_summary_json(path: Path, summary: dict, *, indent: int = 1, default=None) -> None:
+    """Write `json.dumps(summary, indent=indent, default=default)` plus one
+    trailing newline -- the exact bytes of every committed
+    `*_summary_*.json`. `default=str` is refresh-energy's spelling; the
+    default (`None`) raises on a non-serialisable value before the file is
+    opened, exactly like the inline `write_text(json.dumps(...) + "\\n")`
+    did."""
+    path.write_text(json.dumps(summary, indent=indent, default=default) + "\n")
+
+
+def batch_fleet_jobs(rep: dict) -> list[str]:
+    """Sorted unique non-empty `job_id`s of the batch fleet jobs in a klt
+    report's `environment.remote.fleet` ([] when absent) -- the
+    `batch_fleet_jobs` key of the aged-read and closed-loop summaries."""
+    remote = (rep.get("environment") or {}).get("remote") or {}
+    return sorted({f.get("job_id") for f in (remote.get("fleet") or []) if f.get("job_id")})
+
+
+def min_passing_tail(ok: list[bool]) -> int | None:
+    """Lowest index `k` such that every entry from `k` on passes -- the
+    monotone-from-above threshold of refresh-op's minimal passing pulse
+    and sense-stage's minimum resolvable level -- or None when `ok` is
+    empty or its last entry fails (nothing at or above the top of the grid
+    passes)."""
+    k = len(ok)
+    while k > 0 and ok[k - 1]:
+        k -= 1
+    return None if k == len(ok) else k
 
 
 # --------------------------------------------------------------------------

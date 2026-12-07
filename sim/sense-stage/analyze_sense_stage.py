@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reduce a `klt sim` report of sim/sense-stage/ into per-corner findings (issue #60).
 
-Stdlib only. Reads a committed ``results/klt_report_<RUN_ID>.json`` and writes
+Stdlib only. Reads a committed ``results/klt_report_<RUN_ID>.json[.gz]`` and writes
 NEW files next to it (never overwrites; refuses if they exist):
 
 * ``sense_points_<RUN_ID>.csv``   one row per (corner, temperature, instance)
@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import sys
 from pathlib import Path
 
@@ -39,12 +38,16 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import DELTA_V_V  # noqa: E402
+from _evidence_common import check_clean_report, check_new_outputs  # noqa: E402
 from _evidence_common import decided as _decided  # noqa: E402
+from _evidence_common import load_json  # noqa: E402
 from _evidence_common import measurements_of  # noqa: E402
+from _evidence_common import min_passing_tail  # noqa: E402
 from _evidence_common import tdec_in_window  # noqa: E402
 from _evidence_common import PROPOSED_RANGE_SCOPE  # noqa: E402
 from _evidence_common import PROPOSED_RANGE_STATUS  # noqa: E402
 from _evidence_common import klt_provenance  # noqa: E402
+from _evidence_common import report_run_id, write_dict_csv, write_summary_json  # noqa: E402
 import gen_sense_stage as G  # noqa: E402
 
 T_WINDOW_S = 5e-9              # ASSUMPTION: decision must complete within 5 ns of enable
@@ -66,7 +69,7 @@ def load_phase3_writes() -> dict[tuple[str, int], float]:
     return out
 
 
-def point(kind: str, meas: dict, name: str) -> dict:
+def point(meas: dict, name: str) -> dict:
     din, dend, tdec = meas.get(f"din_{name}"), meas.get(f"dend_{name}"), meas.get(f"tdec_{name}")
     return dict(din=din, dend=dend, tdec=tdec)
 
@@ -84,7 +87,7 @@ def summarize_corner(corner: dict, writes: dict) -> tuple[list[dict], dict]:
     rows, pts = [], {}
     for inst in G.instances():
         n = inst["name"]
-        p = point(inst["kind"], meas, n)
+        p = point(meas, n)
         pts[n] = (inst, p)
         expect = "1" if (inst["kind"] == "cell1" or (inst["kind"] == "stage" and inst["d_mv"] < 0)) else "0"
         rows.append(dict(
@@ -109,18 +112,15 @@ def summarize_corner(corner: dict, writes: dict) -> tuple[list[dict], dict]:
         z = [(i["sn"], p) for (i, p) in pts.values() if i["kind"] == "cell0" and i["dref"] == dref]
         zero_ok = all(resolves(p, "0") for _, p in z)
         passing = [resolves(p, "1") for _, p in lv]
-        # monotone-from-above threshold
-        k = len(lv)
-        while k > 0 and passing[k - 1]:
-            k -= 1
-        if k == len(lv):
+        k = min_passing_tail(passing)              # monotone-from-above threshold
+        if k is None:
             lo = hi = None
         else:
             hi = lv[k][0]                       # lowest level from which all higher levels resolve
             lo = lv[k - 1][0] if k > 0 else None  # highest failing level below it (None: all above sweep floor... )
         aw = writes.get((corner["process"], corner["temperature_c"]))
-        tdec_hi = next((p["tdec"] for s, p in lv if s == hi), None) if k < len(lv) else None
-        din_hi = next((p["din"] for s, p in lv if s == hi), None) if k < len(lv) else None
+        tdec_hi = next((p["tdec"] for s, p in lv if s == hi), None) if k is not None else None
+        din_hi = next((p["din"] for s, p in lv if s == hi), None) if k is not None else None
         entry = dict(
             stored0_all_resolve=zero_ok,
             sn1_min_resolvable_upper_bound_v=hi,
@@ -156,8 +156,10 @@ def summarize_corner(corner: dict, writes: dict) -> tuple[list[dict], dict]:
     return rows, res
 
 
-def report_variant(rep: dict) -> str | None:
-    """Issue #88 variant id from the report's netlist path (None = the default deck)."""
+def report_variant(rep: dict, variants: dict | None = None) -> str | None:
+    """Issue #88 variant id from the report's netlist path (None = the default deck).
+    ``variants`` is ``G.variants()``; pass it when the caller already holds the registry."""
+    variants = G.variants() if variants is None else variants
     net = rep.get("netlist") or {}
     name = Path(net.get("path", "") if isinstance(net, dict) else str(net)).name
     if name in ("", G.NETLIST_PATH.name):
@@ -165,7 +167,7 @@ def report_variant(rep: dict) -> str | None:
     if not (name.startswith("sense_stage_") and name.endswith(".spice")):
         raise ValueError(f"unrecognised sense-stage netlist {name!r}")
     vid = name[len("sense_stage_"):-len(".spice")]
-    if vid not in G.variants():
+    if vid not in variants:
         raise ValueError(f"unknown sense-stage variant {vid!r}")
     return vid
 
@@ -174,16 +176,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="results/klt_report_<RUN_ID>.json")
     a = ap.parse_args(argv)
-    rep = json.loads(a.report.read_text())
-    run_id = a.report.stem.split("klt_report_", 1)[1]
+    run_id = report_run_id(a.report)
     pts_csv = a.report.with_name(f"sense_points_{run_id}.csv")
     sum_json = a.report.with_name(f"sense_summary_{run_id}.json")
-    for p in (pts_csv, sum_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    if rep.get("status") != "pass" or rep.get("errored"):
-        print(f"report status {rep.get('status')!r}, {rep.get('errored')} errored corners: results not produced", file=sys.stderr)
+    if not check_new_outputs(pts_csv, sum_json):
+        return 2
+    rep = load_json(a.report)
+    if not check_clean_report(rep):
         return 1
     writes = load_phase3_writes()
     rows, corners = [], []
@@ -191,12 +190,10 @@ def main(argv: list[str] | None = None) -> int:
         r, s = summarize_corner(c, writes)
         rows += r
         corners.append(s)
-    with pts_csv.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-    variant = report_variant(rep)
-    c_rbl_f = G.C_RBL_F if variant is None else G.variants()[variant]["c_rbl_f"]
+    write_dict_csv(pts_csv, rows)
+    variants = G.variants()
+    variant = report_variant(rep, variants)
+    c_rbl_f = G.C_RBL_F if variant is None else variants[variant]["c_rbl_f"]
     summary = dict(
         run_id=run_id,
         status=PROPOSED_RANGE_STATUS,
@@ -209,7 +206,7 @@ def main(argv: list[str] | None = None) -> int:
         corners=corners,
     )
     if variant is not None:  # issue #88; the default (issue #60) summary keeps its exact shape
-        v = G.variants()[variant]
+        v = variants[variant]
         summary["variant"] = dict(
             id=variant, c_rbl_label=v["c_rbl_label"], cell_card=v["card"],
             reference_dummy_load="same C_RBL as rbl (ideal matched dummy load)",
@@ -218,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
             n_rows_ratified=False)
         summary["claims"]["extracted_c_rbl"] = v["c_rbl_label"].startswith("EXTRACTED-4-ROW")
         summary["claims"]["n_rows_ratified"] = False
-    sum_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(sum_json, summary)
     print(f"wrote {pts_csv.name} and {sum_json.name}")
     return 0
 

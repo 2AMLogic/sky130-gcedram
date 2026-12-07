@@ -164,6 +164,71 @@ class Generated(unittest.TestCase):
         self.assertEqual(G.DELTA_V_V, 0.9)
 
 
+class SharedArrayEmitter(unittest.TestCase):
+    """Issue #511: the extracted-array instance emitter (``emit_array_instance``, ``mos_card``,
+    ``array_nets``) lives in this module and is shared with ``sim/refresh-energy``; each deck
+    supplies only its own net mapping (``node_fn``) and the negative-control widening (``leaky``).
+    The committed deck of EACH generator pins the shared output byte for byte, and the dependent
+    is checked against its source so a re-inlined copy cannot come back untested (as in
+    ``sim/sense-stage/test_sense_stage.py`` ``SharedDeckEmitters``)."""
+
+    @staticmethod
+    def instance_elements(deck_lines: list[str], inst: str) -> list[str]:
+        """The extracted-array element cards (``xm`` / ``r`` / ``c``) of instance ``inst``, in deck order."""
+        return [ln for ln in deck_lines if any(Generated.elem(ln, p, inst) for p in ("xm", "r", "c"))]
+
+    def test_shared_emitter_reproduces_the_committed_write_disturb_deck(self):
+        arr = G.parse_array()
+        deck = G.NETLIST_PATH.read_text().splitlines()
+        n_elem = len(arr["mos"]) + len(arr["res"]) - 1 + len(arr["cap"])       # Rvsubs_dctie not emitted
+        for sc in G.scenarios():
+            inst = sc["name"]
+            out: list[str] = []
+            G.emit_array_instance(out.append, arr, inst, leaky=sc["leaky"])
+            self.assertEqual(out, self.instance_elements(deck, inst), inst)
+            self.assertEqual(len(out), n_elem, inst)
+
+    def test_refresh_energy_deck_is_the_same_emitter_with_its_own_node_fn(self):
+        sys.path.insert(0, str(G.REPO / "sim" / "refresh-energy"))
+        import gen_refresh_energy as RE                                    # noqa: E402
+        arr = G.parse_array()
+        deck = RE.NETLIST_PATH.read_text().splitlines()
+        for inst in RE.instances():
+            n = inst["name"]
+            out: list[str] = []
+            G.emit_array_instance(out.append, arr, n, node_fn=RE.node_name)
+            self.assertEqual(out, self.instance_elements(deck, n), n)
+            # the net mapping is the ONLY difference between the two decks: here GND / vsubs stay on
+            # the instance's own nets (returned through its own sources), not ideal ground
+            self.assertNotIn(" 0 ", " ".join(out))
+            self.assertIn(f" gnd_{n} ", " ".join(out) + " ")
+
+    def test_mos_card_routes_every_terminal_through_node_fn_and_widens_only_write_devices(self):
+        arr = G.parse_array()
+        wr = next(m for m in arr["mos"] if G.is_write_device(m[2]))
+        rd = next(m for m in arr["mos"] if not G.is_write_device(m[2]))
+        self.assertEqual(G.mos_card(wr, "i"), G.mos_card(wr, "i", False))
+        self.assertEqual(G.mos_card(wr, "i"), G.mos_card(wr, "i", node_fn=G.node_name))
+        nodes = G.mos_card(wr, "i", node_fn=lambda nd, _inst: f"<{nd}>").split()[1:5]
+        self.assertEqual(nodes, [f"<{nd}>" for nd in wr[1:5]])
+        self.assertNotEqual(G.mos_card(wr, "i", True), G.mos_card(wr, "i"))
+        self.assertEqual(G.mos_card(rd, "i", True), G.mos_card(rd, "i"))
+
+    def test_array_nets_are_the_sorted_distinct_mos_and_resistor_terminals(self):
+        arr = G.parse_array()
+        expect = {nd for m in arr["mos"] for nd in m[1:4]} | {nd for r in arr["res"] for nd in r[1:3]}
+        nets = G.array_nets(arr)
+        self.assertEqual(nets, sorted(expect))
+        self.assertEqual(len(nets), len(set(nets)))
+        self.assertIn("sn_0_0", nets)
+
+    def test_refresh_energy_does_not_reinline_the_shared_emitter(self):
+        src = (G.REPO / "sim" / "refresh-energy" / "gen_refresh_energy.py").read_text()
+        self.assertFalse("def mos_card(" in src, "refresh-energy re-inlined the extracted-array MOS card; use WD.emit_array_instance")
+        self.assertIn("WD.emit_array_instance(", src)
+        self.assertIn("WD.array_nets(", src)
+
+
 class Analysis(unittest.TestCase):
     def run_synth(self, rep: dict):
         td = tempfile.TemporaryDirectory()
@@ -257,6 +322,16 @@ class Analysis(unittest.TestCase):
             p.write_text(json.dumps({"status": "error", "errored": 10, "corners": []}))
             self.assertEqual(A.main([str(p)]), 1)
             self.assertEqual(list(Path(td).glob("disturb_*")), [])
+
+    def test_gzipped_report_reduces_like_the_plain_one(self):
+        import gzip
+        d, _s = self.run_synth(synthetic_report())
+        with tempfile.TemporaryDirectory() as td:
+            gz = Path(td) / "klt_report_SYN.json.gz"
+            gz.write_bytes(gzip.compress((d / "klt_report_SYN.json").read_bytes()))
+            self.assertEqual(A.main([str(gz)]), 0)
+            for name in ("disturb_summary_SYN.json", "disturb_points_SYN.csv", "disturb_halfselect_SYN.csv"):
+                self.assertEqual((Path(td) / name).read_text(), (d / name).read_text(), name)
 
     def test_missing_values_are_counted_not_hidden(self):
         rep = synthetic_report()

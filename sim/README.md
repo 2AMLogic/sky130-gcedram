@@ -310,9 +310,46 @@ uses [`request.json`](sense-mismatch/request.json) and
 [`request_cell.json`](sense-mismatch/request_cell.json) then reduces with
 [`analyze_sense_mismatch.py`](sense-mismatch/analyze_sense_mismatch.py).
 
+Update (2026-12-02, issue #484): the centred-reference deck
+[`request_row2e_centred.json`](sense-mismatch/request_row2e_centred.json)
+(`sense_mismatch_centred_ref.spice`) commits ONE sense reference, 0.825097 V,
+recomputed from the 2a evidence and labelled ASSUMPTION, and is the one run
+here over the full Q6 15-point grid, -40 C included (n = 128 per corner). Its
+transient starts from the operating point, not `uic`, which the other decks
+use; why, and what that means for their stored-level axis, is in the
+`sense-mismatch` README (issue #501). It grades nothing.
+
+Update (2026-12-05, issue #507): a design variant is measured the way row 2e is
+graded, beside the baseline and at the same committed reference, by
+[`sense-mismatch/row2e-variant/`](sense-mismatch/row2e-variant/README.md):
+the read device widened to 0.84 um. Row 2e still fails at all 30 points and the
+binding margin is 1.3 .. 2.4 mV lower; nothing is adopted.
+
 ```bash
 python3 -I sim/sense-mismatch/gen_sense_mismatch.py
 python3 -I sim/sense-mismatch/test_sense_mismatch.py
+python3 -I sim/sense-mismatch/row2e-variant/test_row2e_variant.py
+```
+
+## `sense-opstart/` -- operating-point-start re-run of the end-to-end sense decks (issue #501)
+
+The end-to-end decks of [`sense-stage/`](sense-stage/README.md) (#60) and
+[`sense-mismatch/`](sense-mismatch/README.md) (#81) start with `uic`, which
+cancels the select-edge disturbance of the storage node, so their
+"stored '1' level" is the level during the read rather than the pre-read
+level a written cell has. This bench re-emits those five decks (the #60
+default, its three current `C_RBL` variants and the #81 Monte Carlo cell
+deck) byte-identical modulo comment lines, drops `uic` so the `.ic` levels
+are held during the operating point and released (as `loaded-column/`
+does), adds `vsn_*` storage-node measurements, and restates both
+stored-level findings on the pre-read axis, each quoted next to the
+committed `uic` run it replaces. Existing evidence is untouched and no
+`spec/` file changes. See [`sense-opstart/README.md`](sense-opstart/README.md);
+results in [`sense-opstart/results/`](sense-opstart/results/).
+
+```bash
+python3 -I sim/sense-opstart/gen_sense_opstart.py
+python3 -I sim/sense-opstart/test_sense_opstart.py
 ```
 
 ## `column-periphery/` -- designed precharge/write-path slice versus ideal sources (issue #114)

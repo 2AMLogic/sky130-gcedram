@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 154/154 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 312/312 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 154,
-    "passed_count": 154,
+    "check_count": 312,
+    "passed_count": 312,
     "checks": [
       {
         "check": "present",
@@ -361,6 +361,692 @@
         "path": "sim/loaded-column/cold-corner/tb_cold_variant.spice.tmpl",
         "passed": true,
         "content_hash": "sha256:f47cd6ea234b0a61d9aed7a59abc7afd3ea17e3d791feec6aa0291f363021b00"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/lc_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:5126a5a375ef65afde2deca44465867d6d066eea8d9b64e85a0d1b63b3e22ca1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/lc_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:bd7cfe938d110b49f229d7887535284fee78d99fbe9aefb6a0620944fc877ae7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/lc_fresh_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:3b51277002471ab12531c4b0db0b19d3750bc610fb3cd0caad1fb12307bd474b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/lc_fresh_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:cdd3f06f091507f7ce517b6645ed13dd4284ab85fda182dc8e9a78b27af29b64"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/lc_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:4b609de46393b52972b1eebb7200f69ca86ff973f9b8d4fd74a5d1f3979a659d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/lc_refresh_bound_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:a6a73d69688ed0ccbd35074b006f53fd7cc7d40145d7699fed0bc6fb745de8f1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/lc_refresh_bound_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:d7d5a8432a7b674fdb752180da36d4059ffd70366f98df54579146ee7da5defd"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/lc_refresh_bound_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:a2adbd1bdcdc2a3a937ecc53b92eb9a5cfcf59a51d1130db3c49559a9e6ed86d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/request_lc_fresh_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:bb2840036d05f746e9e1ed3fcbc6681b73019954a8b5740e876c2812ca7b24fd"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/request_lc_fresh_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:ed9b7214306a6de49f69d2e7c90ab34633546fa096d37d3752364c4bd201c409"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/request_lc_fresh_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:2b504d0a80fc1b0c3231c2d85eb6a09b5574c6fff8823a0e1b9859480c0559d4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/request_lc_fresh_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:f07a6b157dedafaaf5b1b3eb03dd3344d929d763e006a8eee4e1c6b73575f4d0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/request_lc_refresh_bound_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:0a71e4ad17a1418c9729ec9e571b2b87e66513a508ffebb9ec82cac604cbd4ff"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/request_lc_refresh_bound_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:d4b3b4e08c72ed32ff1175a012f6e7924275e37bfffe062635b125d023be9497"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/request_lc_refresh_bound_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:b25f805147761688433db159477166d4a83a34919d25ad3aa29b1e6d12a103a4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/baseline/request_lc_refresh_bound_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:470f17dacfecdca53b7c3df5c4992134fbe680033ad9b9678ea9f8e701ddf6f4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/lc_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:cf77b7b04c0c9c9da8f908c2576a586a1ec8c8a5a9054c347e34e9d113245b7e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/lc_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:5f9ada838e858fd1d6c73876a830b73323c3ba47281b69df6e6fc44beae7d411"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/lc_fresh_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:accce3b2dc7349dc68f477d8330d2d9d315cf017465f026c99d434c9f29e0ba1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/lc_fresh_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:ac8ba5ac765393ffc67f9157c39ae1c28f173bf86ea0423843b0a2e3401683c3"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/lc_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:ebf789e2f5807fa83342621cd99a1e6c02685a922a35d038fb0510505b263479"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/lc_refresh_bound_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:d8286cb9a0f41885a2e780cee7440c4d6e664581d28e9d2c7cc3f1633174f150"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/lc_refresh_bound_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:7e2c5dcab8da66f69db0b6b98039609c9f55f7b03e5b54fccadfa617e2f67f36"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/lc_refresh_bound_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:bb4297ba811337cfe202abb13bdd38fe7595b0cbb4ea6e2e3f81d2f100779338"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/request_lc_fresh_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:bb2840036d05f746e9e1ed3fcbc6681b73019954a8b5740e876c2812ca7b24fd"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/request_lc_fresh_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:ed9b7214306a6de49f69d2e7c90ab34633546fa096d37d3752364c4bd201c409"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/request_lc_fresh_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:2b504d0a80fc1b0c3231c2d85eb6a09b5574c6fff8823a0e1b9859480c0559d4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/request_lc_fresh_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:f07a6b157dedafaaf5b1b3eb03dd3344d929d763e006a8eee4e1c6b73575f4d0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/request_lc_refresh_bound_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:0a71e4ad17a1418c9729ec9e571b2b87e66513a508ffebb9ec82cac604cbd4ff"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/request_lc_refresh_bound_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:d4b3b4e08c72ed32ff1175a012f6e7924275e37bfffe062635b125d023be9497"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/request_lc_refresh_bound_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:b25f805147761688433db159477166d4a83a34919d25ad3aa29b1e6d12a103a4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rd_w_0p84/request_lc_refresh_bound_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:470f17dacfecdca53b7c3df5c4992134fbe680033ad9b9678ea9f8e701ddf6f4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/lc_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:82e9bf8b98d0d975247fe5fe2ac76a2d5565cf9446e502078bd64bda2deed031"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/lc_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:21eb563ed919e58282478d4caa463363995418b025fbe75c794965e4494f08d1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/lc_fresh_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:0c12c57f571c4167ada5450507e347b0d7b693d295da6321341c0c462f2dfa1b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/lc_fresh_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:1b086813045fd937c2d2d43298d4410706be72b70f508a3380835d3a1d69b139"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/lc_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:602c556d9f0e0c260077999a75c1a9760c36e1b1d023d31939c2a65bafbaedac"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/lc_refresh_bound_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:31444e21e7f6659f8dc4f705857d4c17597f41077c18bdba2297febb934b7804"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/lc_refresh_bound_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:5f2239633374227563199f4883641647e89d68351a03d3465a17c56a6231cb80"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/lc_refresh_bound_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:6681e2997e3d8678c4a5c1c2bffc5dbbd8e96ae7538268f97e872752191f34e2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/request_lc_fresh_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:bb2840036d05f746e9e1ed3fcbc6681b73019954a8b5740e876c2812ca7b24fd"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/request_lc_fresh_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:ed9b7214306a6de49f69d2e7c90ab34633546fa096d37d3752364c4bd201c409"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/request_lc_fresh_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:2b504d0a80fc1b0c3231c2d85eb6a09b5574c6fff8823a0e1b9859480c0559d4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/request_lc_fresh_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:f07a6b157dedafaaf5b1b3eb03dd3344d929d763e006a8eee4e1c6b73575f4d0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/request_lc_refresh_bound_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:0a71e4ad17a1418c9729ec9e571b2b87e66513a508ffebb9ec82cac604cbd4ff"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/request_lc_refresh_bound_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:d4b3b4e08c72ed32ff1175a012f6e7924275e37bfffe062635b125d023be9497"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/request_lc_refresh_bound_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:b25f805147761688433db159477166d4a83a34919d25ad3aa29b1e6d12a103a4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2/request_lc_refresh_bound_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:470f17dacfecdca53b7c3df5c4992134fbe680033ad9b9678ea9f8e701ddf6f4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/lc_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:82e9bf8b98d0d975247fe5fe2ac76a2d5565cf9446e502078bd64bda2deed031"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/lc_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:21eb563ed919e58282478d4caa463363995418b025fbe75c794965e4494f08d1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/lc_fresh_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:0c12c57f571c4167ada5450507e347b0d7b693d295da6321341c0c462f2dfa1b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/lc_fresh_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:1b086813045fd937c2d2d43298d4410706be72b70f508a3380835d3a1d69b139"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/lc_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:602c556d9f0e0c260077999a75c1a9760c36e1b1d023d31939c2a65bafbaedac"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/lc_refresh_bound_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:31444e21e7f6659f8dc4f705857d4c17597f41077c18bdba2297febb934b7804"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/lc_refresh_bound_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:5f2239633374227563199f4883641647e89d68351a03d3465a17c56a6231cb80"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/lc_refresh_bound_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:6681e2997e3d8678c4a5c1c2bffc5dbbd8e96ae7538268f97e872752191f34e2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/request_lc_fresh_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:bf714028167822a938fed1e0946b25987a274626243888f443f66269cd15ca6e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/request_lc_fresh_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:f1adbdd93d29b27192b87f6d2c68de49ef14ff4b06ca8a3a5bcefb63e9586b39"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/request_lc_fresh_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:178da794a7bce8fdc478d1722f3b500a3c483cde5a20923b56d411ef17cb51bb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/request_lc_fresh_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:768209605eeb3ecd6c5ea8282213f082836c791abda9cbb0943f929c9a982e60"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/request_lc_refresh_bound_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:83029b3d361a67d25eff85134aedddf8e4e7e394010e4afc7a912b423b292585"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/request_lc_refresh_bound_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:32852b8df530cd6f98b7285dc747b8a8d2f0c4ccf248f71dec29df33a0c6ecea"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/request_lc_refresh_bound_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:d6a70df256b4d248d997b40cc2845d9d48934ce20203866a3b27c0a1fd81f727"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/rwl_m0p2_grid/request_lc_refresh_bound_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:43d976eda9ca18c79b1c59ac79cb7555a20a26f6c6e1d3bb16b974c7c17dce38"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/lc_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:dcf81d2c1138d138b97ba968467d52d9584ad78e98127e01fb624d2a6a20c110"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/lc_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:c9a23daf174ab6650837f1db52e68e6e0efad4e9756fbe7155b3ddd2509fadc3"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/lc_fresh_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:9e5a2725e0858816f61a83b7d0e6b183d8be95b5b7f1bcb7a92c25864cb8ddca"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/lc_fresh_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:de15d0c84b6952e92a0bd235e07d92f1b9705abe7c905e1a88730ff74006a60e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/lc_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:4505bf5b621368b1f7c3128ebe9ab9d406cb6ac06368decb4c7e6cdd6ee41109"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/lc_refresh_bound_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:d0ddb06f0cbfdc0ff7039eae5e906999a52c65b7080414a61e496f7c527fc819"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/lc_refresh_bound_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:86cb893410e4ccef9a68299cd907cdd774be9e35c2ff2ce1629b1a10a78f8af1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/lc_refresh_bound_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:7e267e36c9874b2d2ef9440ddc70f760aa41b96eccac36b5f78ec9a82800dac7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/request_lc_fresh_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:bb2840036d05f746e9e1ed3fcbc6681b73019954a8b5740e876c2812ca7b24fd"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/request_lc_fresh_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:ed9b7214306a6de49f69d2e7c90ab34633546fa096d37d3752364c4bd201c409"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/request_lc_fresh_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:2b504d0a80fc1b0c3231c2d85eb6a09b5574c6fff8823a0e1b9859480c0559d4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/request_lc_fresh_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:f07a6b157dedafaaf5b1b3eb03dd3344d929d763e006a8eee4e1c6b73575f4d0"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/request_lc_refresh_bound_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:0a71e4ad17a1418c9729ec9e571b2b87e66513a508ffebb9ec82cac604cbd4ff"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/request_lc_refresh_bound_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:d4b3b4e08c72ed32ff1175a012f6e7924275e37bfffe062635b125d023be9497"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/request_lc_refresh_bound_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:b25f805147761688433db159477166d4a83a34919d25ad3aa29b1e6d12a103a4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0/request_lc_refresh_bound_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:470f17dacfecdca53b7c3df5c4992134fbe680033ad9b9678ea9f8e701ddf6f4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/lc_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:dcf81d2c1138d138b97ba968467d52d9584ad78e98127e01fb624d2a6a20c110"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/lc_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:c9a23daf174ab6650837f1db52e68e6e0efad4e9756fbe7155b3ddd2509fadc3"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/lc_fresh_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:9e5a2725e0858816f61a83b7d0e6b183d8be95b5b7f1bcb7a92c25864cb8ddca"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/lc_fresh_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:de15d0c84b6952e92a0bd235e07d92f1b9705abe7c905e1a88730ff74006a60e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/lc_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:4505bf5b621368b1f7c3128ebe9ab9d406cb6ac06368decb4c7e6cdd6ee41109"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/lc_refresh_bound_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:d0ddb06f0cbfdc0ff7039eae5e906999a52c65b7080414a61e496f7c527fc819"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/lc_refresh_bound_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:86cb893410e4ccef9a68299cd907cdd774be9e35c2ff2ce1629b1a10a78f8af1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/lc_refresh_bound_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:7e267e36c9874b2d2ef9440ddc70f760aa41b96eccac36b5f78ec9a82800dac7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/request_lc_fresh_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:bf714028167822a938fed1e0946b25987a274626243888f443f66269cd15ca6e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/request_lc_fresh_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:f1adbdd93d29b27192b87f6d2c68de49ef14ff4b06ca8a3a5bcefb63e9586b39"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/request_lc_fresh_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:178da794a7bce8fdc478d1722f3b500a3c483cde5a20923b56d411ef17cb51bb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/request_lc_fresh_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:768209605eeb3ecd6c5ea8282213f082836c791abda9cbb0943f929c9a982e60"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/request_lc_refresh_bound_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:83029b3d361a67d25eff85134aedddf8e4e7e394010e4afc7a912b423b292585"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/request_lc_refresh_bound_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:32852b8df530cd6f98b7285dc747b8a8d2f0c4ccf248f71dec29df33a0c6ecea"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/request_lc_refresh_bound_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:d6a70df256b4d248d997b40cc2845d9d48934ce20203866a3b27c0a1fd81f727"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/klt/vwl_2p0_grid/request_lc_refresh_bound_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:43d976eda9ca18c79b1c59ac79cb7555a20a26f6c6e1d3bb16b974c7c17dce38"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/rail-cost/klt/rail_cost_probe.spice",
+        "passed": true,
+        "content_hash": "sha256:4d867e46e081e04e974d471bb258381c43c72a149bffc2d50bfc1452cdb94978"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-read/rail-cost/klt/request_rail_cost.json",
+        "passed": true,
+        "content_hash": "sha256:5f68551dd924931df7082d4a06cd69d535cfab8fd08015cff18c5f749176e4cb"
       },
       {
         "check": "present",
@@ -890,9 +1576,142 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/sense-mismatch/request_row2e_centred.json",
+        "passed": true,
+        "content_hash": "sha256:858b3254eda8477d3e2c5a3ffe9477786a59544d7450137f82a54f6923bfd6fc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/sense-mismatch/request_row2e_control.json",
         "passed": true,
         "content_hash": "sha256:ab8191df928de7109fa2d264cb3bc2246d19d3771e4b1ff0866b4da7b154f691"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:cf77b7b04c0c9c9da8f908c2576a586a1ec8c8a5a9054c347e34e9d113245b7e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:5f9ada838e858fd1d6c73876a830b73323c3ba47281b69df6e6fc44beae7d411"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_fresh_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:accce3b2dc7349dc68f477d8330d2d9d315cf017465f026c99d434c9f29e0ba1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_fresh_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:ac8ba5ac765393ffc67f9157c39ae1c28f173bf86ea0423843b0a2e3401683c3"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:ebf789e2f5807fa83342621cd99a1e6c02685a922a35d038fb0510505b263479"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_refresh_bound_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:d8286cb9a0f41885a2e780cee7440c4d6e664581d28e9d2c7cc3f1633174f150"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_refresh_bound_sel2.spice",
+        "passed": true,
+        "content_hash": "sha256:7e2c5dcab8da66f69db0b6b98039609c9f55f7b03e5b54fccadfa617e2f67f36"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/lc_refresh_bound_sel3.spice",
+        "passed": true,
+        "content_hash": "sha256:bb4297ba811337cfe202abb13bdd38fe7595b0cbb4ea6e2e3f81d2f100779338"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_fresh_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:bf714028167822a938fed1e0946b25987a274626243888f443f66269cd15ca6e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_fresh_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:f1adbdd93d29b27192b87f6d2c68de49ef14ff4b06ca8a3a5bcefb63e9586b39"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_fresh_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:178da794a7bce8fdc478d1722f3b500a3c483cde5a20923b56d411ef17cb51bb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_fresh_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:768209605eeb3ecd6c5ea8282213f082836c791abda9cbb0943f929c9a982e60"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_refresh_bound_sel0.json",
+        "passed": true,
+        "content_hash": "sha256:83029b3d361a67d25eff85134aedddf8e4e7e394010e4afc7a912b423b292585"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_refresh_bound_sel1.json",
+        "passed": true,
+        "content_hash": "sha256:32852b8df530cd6f98b7285dc747b8a8d2f0c4ccf248f71dec29df33a0c6ecea"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_refresh_bound_sel2.json",
+        "passed": true,
+        "content_hash": "sha256:d6a70df256b4d248d997b40cc2845d9d48934ce20203866a3b27c0a1fd81f727"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_lc_refresh_bound_sel3.json",
+        "passed": true,
+        "content_hash": "sha256:43d976eda9ca18c79b1c59ac79cb7555a20a26f6c6e1d3bb16b974c7c17dce38"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/request_row2e_centred_rd_w_0p84.json",
+        "passed": true,
+        "content_hash": "sha256:21259ec33163d8407510852e2515cb05a2aa7e9a34f0955f41ea0ec3bf52d39f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-mismatch/row2e-variant/klt/rd_w_0p84/sense_mismatch_centred_rd_w_0p84.spice",
+        "passed": true,
+        "content_hash": "sha256:4310a5b0882914ec426522ba5719dc7ffae8d4018b47a6716f620db9c8b083f1"
       },
       {
         "check": "present",
@@ -911,9 +1730,296 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/sense-mismatch/sense_mismatch_centred_ref.spice",
+        "passed": true,
+        "content_hash": "sha256:74d58fa73d98ae95e9a0fae8aa744d91dd02c43c73dc01005ca07e4162150cdc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/sense-mismatch/sense_mismatch_control.spice",
         "passed": true,
         "content_hash": "sha256:4056b298aa6cd48525dc6a24c37fe52ff406193e0d7e1d263e7e705a54d6fe63"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_cell_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:57f50420f3bac19422dba690d23d8d066ef0bd978c0b205889df7f5523729fc8"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_crbl_2f_p244_l293_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:f046531e048d6d5e7686bba1be2587dfc928b5c92af22d03cfd535f1314b5262"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_crbl_ext4row_layoutcard_p244_l293_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:dba0289154e57879a5a1df02634287c49438988668ce0fbb9ff3a5a279050dfd"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_crbl_ext4row_p244_l293_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:2b310bfe83b3c113b82c0c660261de33375fc26891713549e18ef35d3eb459f9"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/request_opstart.json",
+        "passed": true,
+        "content_hash": "sha256:0cdde36cf78a5290d5ec0ab86b9ad9d8cfd63f2efd3a1ab68de982a72ef17ba2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_mismatch_cell_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:f5cf00e3f19f34dc0c18596044e01ae03bbb07fec7525ea7430b4a153d9c1465"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_stage_crbl_2f_p244_l293_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:8e43fd6b680cf10d80850bd0cd6de21aa346dbcfa1c6755efeeaa607dd918f67"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_stage_crbl_ext4row_layoutcard_p244_l293_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:ebc3533e97e78ff738606c3cfb2af9c546f1e695d99ddca91d66ab8d841b3ef4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_stage_crbl_ext4row_p244_l293_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:9df322d747648dbbd16c8f6d4e6161611875cd09d01d1f113f355eee52a55de7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-opstart/sense_stage_opstart.spice",
+        "passed": true,
+        "content_hash": "sha256:2062d935db907b8ca8f72419b59b1a74d8b540a80d602e6a49b40fa623ea48ad"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ff_125.spice",
+        "passed": true,
+        "content_hash": "sha256:079aeda1b2976db4357ab63674bf7d06789ede1b22d404f92babaed5723a9afb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ff_27.spice",
+        "passed": true,
+        "content_hash": "sha256:549cb3f815512ba9649cd5bbfbee78fcbbeb976c5714f527cae3e49f4a518d38"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ff_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:51371211a56bb8004b9e44ed8ce16de316124f32261bffefece565b846c921e1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_fs_125.spice",
+        "passed": true,
+        "content_hash": "sha256:5e6a5969e2a0da32adda312dedffc81f47ddff7ab186498da523f352d460713b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_fs_27.spice",
+        "passed": true,
+        "content_hash": "sha256:fe837cd0d101df5aace280026c70bb3bef3859bd6b296f8506908408ac76fce7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_fs_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:df691dab55fcfe8cefe75e73d1535a297eabc46f47d23bf71a517fcc5d5e16a2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_sf_125.spice",
+        "passed": true,
+        "content_hash": "sha256:321abf524c95402049cac76762078892af0a2890c3be18b265a94c1d390358d2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_sf_27.spice",
+        "passed": true,
+        "content_hash": "sha256:c580e0a20e4812398f8c73027b14fbc96d82ff30aa2765b2c298ac8c0479b73a"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_sf_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:2d89ee3f67216a378aa294093e59a499fca5c557889fd25fef16bfa24ae79b28"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ss_125.spice",
+        "passed": true,
+        "content_hash": "sha256:0d30bb52108fc847063a17b0535575352a3b0b4ecb0f2fa97de0027f100d5f83"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ss_27.spice",
+        "passed": true,
+        "content_hash": "sha256:bed0b2890f8e263e7c5178cec6a766de152d0372fed9b1ba76171d766554a54d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_ss_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:4d6e483ce96ac9848f2ce5cd73db03d02d552beca8859e22fc9d509f1c6a734d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_tt_125.spice",
+        "passed": true,
+        "content_hash": "sha256:35f1311cec5687390cc46f93fff55536f2c0728a8d6e82262bad42ca1535167d"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_tt_27.spice",
+        "passed": true,
+        "content_hash": "sha256:af86e33a723abf71a167e30f645ca009d7493d806a6da27359960411b82caa31"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/latch_tt_m40.spice",
+        "passed": true,
+        "content_hash": "sha256:a3ea2ce34f7143afd869bd06eb507f946cc59a3088a500be9353856040f11c6f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ff_125.json",
+        "passed": true,
+        "content_hash": "sha256:342bc92bb43ea7faa0826d3a147981dc28e38ade6a3f87e16d932e7a88f35462"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ff_27.json",
+        "passed": true,
+        "content_hash": "sha256:6579a85ee15dfdce4ec648d6267fd1ce277d61fd735bb6464564697a1f41c94b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ff_m40.json",
+        "passed": true,
+        "content_hash": "sha256:201379e6be3de1898963354429d7feb1667dc6c03a8de6aacd866a8303fd3264"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_fs_125.json",
+        "passed": true,
+        "content_hash": "sha256:08e3d1efc9149a56ab5366e13de8f8f95c58aac74ca5195b92a2938f910498d1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_fs_27.json",
+        "passed": true,
+        "content_hash": "sha256:88f3f00f55663c86b7ae0570bb4b776cd87b3b4733c647f9ec91fc9c96f463aa"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_fs_m40.json",
+        "passed": true,
+        "content_hash": "sha256:e55c012bacfaec6052b64326f8514884509e898734fb46c5cbde2b1beb7f2853"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_sf_125.json",
+        "passed": true,
+        "content_hash": "sha256:a57ee9d6d575a064bd1fb7d1d548021d9d9264d4f8b1cb0962866608e258ed60"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_sf_27.json",
+        "passed": true,
+        "content_hash": "sha256:ff4d8f8c220726be013f24c69b970be5ec296592afdf04a7678ade4afdbe5a2b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_sf_m40.json",
+        "passed": true,
+        "content_hash": "sha256:37a5ee783f5ba578a3a80d01c8f4bc8c222733a9cf07dd41a0b170469fb36a51"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ss_125.json",
+        "passed": true,
+        "content_hash": "sha256:a0354f70ca99b8d5860500aedbc206fb1a655177f1871a3afa10551b7fed2ba6"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ss_27.json",
+        "passed": true,
+        "content_hash": "sha256:ad0a1c0e1c21f53a4aa8ac903190791d3e810e8415e20a1d72fbcc6d44198e37"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_ss_m40.json",
+        "passed": true,
+        "content_hash": "sha256:aba96363730253c598b0b6e8d094d1df0b097997da97a2f9b7aa81a575d4e3f9"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_tt_125.json",
+        "passed": true,
+        "content_hash": "sha256:23a55974e740066b58b7e467147dfdc79158ce2cfcd5f6df53457ed32c5c5c35"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_tt_27.json",
+        "passed": true,
+        "content_hash": "sha256:1f1e41a6a620153dcc8815e891b46864207be573f700a25d5d6b0c717973f8b5"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/sense-stage/cold-latch/klt/request_latch_tt_m40.json",
+        "passed": true,
+        "content_hash": "sha256:376656b214d27f074432deedd885ccd760c95667ca2a0815eef7d4c0bb33c580"
       },
       {
         "check": "present",
@@ -1100,7 +2206,7 @@
         "role": "tools",
         "passed": true,
         "value": {
-          "klt": "0.9.1",
+          "klt": "0.9.2",
           "ngspice": "47"
         }
       }
@@ -1116,7 +2222,7 @@
         "path": "attest/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:955a6cd67a94031735b7b7c188d7db7af5f006502570dbbfa8710c3144d4bc22"
+      "content_hash": "sha256:aaff482942837d6fa7483250b77316173aab12ba94caffc12b95b5f0333dea29"
     }
   }
 }

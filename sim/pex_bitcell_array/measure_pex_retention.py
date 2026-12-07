@@ -32,7 +32,7 @@ with ``KLT_PEX_SIDE`` naming the leg. Each invocation:
    threshold is THAT LEG'S OWN ``v_sn_hold_start_v`` minus the 0.9 V sense
    margin, and ``t_ret_tran_s`` is the first subsequent falling crossing,
    cubic-interpolated between the 4 nearest crossed rungs of the fixed
-   ``.meas`` level ladder (``reduce_bitcell_transient.ladder_crossing``
+   ``.meas`` level ladder (``reduce_bitcell_transient.resolve_ladder_t_ret``
    verbatim; the ladder ``WHEN ... TD`` values are relative to the hold
    start). An unreachable threshold (at/below the 0.05 V floor -- a
    write-margin failure, not a retention result) or a threshold whose rungs
@@ -54,11 +54,9 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import hashlib
 import json
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -73,14 +71,19 @@ sys.path.insert(0, str(SIM_DIR / "retention"))
 sys.path.insert(0, str(STUDY_DIR))
 
 from _evidence_common import (  # noqa: E402
+    DEFAULT_PDK_VARIANT,
     PDK_OPEN_PDKS_COMMIT,
+    load_json,
     measurements_of,
-    read_open_pdks_commit,
+    pdk_revision_problems,
     resolve_pdk_root,
+    sha256_hex,
     worker_pdk_stamp_problems,
+    write_summary_json,
 )
 import gen_bitcell_transient as G  # noqa: E402
 import run_bitcell_transient as R  # noqa: E402
+from derive_retention import load_extracted_c_sn  # noqa: E402
 
 import pex_bench  # noqa: E402
 
@@ -91,13 +94,7 @@ SIM_TIMEOUT_S = 3600
 #: `gen_bitcell_transient.py` seeds its own windows from), used for BOTH
 #: cells and BOTH legs so every paired corner shares one window. It sizes
 #: the observation window only -- it never enters a measured value.
-from derive_retention import load_extracted_c_sn  # noqa: E402
-
 C_SN_SEED_FF, _ = load_extracted_c_sn(R.EXTRACT_JSON, "sn")
-
-
-def sha256_of(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def klt_argv() -> list[str]:
@@ -117,13 +114,9 @@ def klt_argv() -> list[str]:
 
 def check_pdk_root() -> Path:
     root = resolve_pdk_root(None)
-    variant = root / "sky130A"
-    commit = read_open_pdks_commit(variant)
-    if commit != PDK_OPEN_PDKS_COMMIT:
-        raise SystemExit(
-            f"PDK_ROOT={root} resolves to open_pdks {commit!r}, pinned is "
-            f"{PDK_OPEN_PDKS_COMMIT!r}"
-        )
+    problems = pdk_revision_problems(root / DEFAULT_PDK_VARIANT)
+    if problems:
+        raise SystemExit(f"PDK_ROOT={root} is not at the pinned revision: " + "; ".join(problems))
     return root
 
 
@@ -139,7 +132,7 @@ def run_leg(cell: dict, side: str, netlist: Path, results_dir: Path) -> dict:
     p = G.params()
     t_hold = p["THOLD_START"]
 
-    netlist_sha = sha256_of(netlist)
+    netlist_sha = sha256_hex(netlist)
     dut_text = netlist.read_text()
     problems = pex_bench.dut_problems(dut_text, cell)
     if problems:
@@ -158,8 +151,8 @@ def run_leg(cell: dict, side: str, netlist: Path, results_dir: Path) -> dict:
         "pdk_root_commit": PDK_OPEN_PDKS_COMMIT,
         "c_sn_seed_ff": f"{C_SN_SEED_FF:.6f}",
     }
-    _unique(results_dir / f"provenance_{cell_key(cell)}_{side}.json").write_text(
-        json.dumps(provenance, indent=2) + "\n"
+    write_summary_json(
+        _unique(results_dir / f"provenance_{cell_key(cell)}_{side}.json"), provenance, indent=2
     )
 
     audit = {
@@ -194,7 +187,7 @@ def run_leg(cell: dict, side: str, netlist: Path, results_dir: Path) -> dict:
             SIM_TIMEOUT_S,
             extra_options=G.MEAS_PRECISION,
         )
-        _unique(request).write_text(json.dumps(req, indent=2) + "\n")
+        write_summary_json(_unique(request), req, indent=2)
         argv = klt + [
             "sim",
             str(request),
@@ -214,7 +207,7 @@ def run_leg(cell: dict, side: str, netlist: Path, results_dir: Path) -> dict:
                 f"{proc.stdout[-2000:]}\n{proc.stderr[-2000:]}\n"
             )
             raise SystemExit(1)
-        rep = json.loads(report.read_text())
+        rep = load_json(report)
         reports.append((stem, report, rep))
 
         for c in rep["corners"]:
@@ -271,8 +264,8 @@ def run_leg(cell: dict, side: str, netlist: Path, results_dir: Path) -> dict:
         )
         raise SystemExit(3)
 
-    _unique(results_dir / f"audit_{cell_key(cell)}_{side}.json").write_text(
-        json.dumps(audit, indent=2) + "\n"
+    write_summary_json(
+        _unique(results_dir / f"audit_{cell_key(cell)}_{side}.json"), audit, indent=2
     )
     return {"corners": doc_corners}
 

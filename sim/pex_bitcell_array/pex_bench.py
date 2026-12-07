@@ -58,7 +58,7 @@ import run_bitcell_transient as R  # noqa: E402
 #: same name -- extract.md "SPICE model binding").
 NFET_MODEL = "sky130_fd_pr__nfet_01v8"
 
-from reduce_bitcell_transient import ladder_crossing  # noqa: E402
+from reduce_bitcell_transient import resolve_ladder_t_ret  # noqa: E402
 
 #: Ratified worst-case single-cell retention benchmark,
 #: spec/retention-refresh-budget.md §5 (the §7 5.03 us refresh interval is
@@ -225,32 +225,6 @@ def dut_problems(text: str, cell: dict) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _g(x: float) -> str:
-    return f"{x:.6e}"
-
-
-def _param_block() -> str:
-    """The write/read/hold phase block, byte-identical in shape to
-    `bitcell_d1.spice`'s (parsed out of the committed template, the single
-    source of truth -- never retyped here)."""
-    p = G.params()
-    return "\n".join(
-        [
-            f".param VDD    = {p['VDD']:g}",
-            f".param VRBL   = {p['VDD'] / 2.0:g}",
-            f".param TEDGE       = {_g(p['TEDGE'])}",
-            f".param TWL_ON      = {_g(p['TWL_ON'])}",
-            f".param TWL_OFF     = {_g(p['TWL_OFF'])}",
-            f".param TBL_OFF     = {_g(p['TBL_OFF'])}",
-            f".param TRWL_ON     = {_g(p['TRWL_ON'])}",
-            f".param TRWL_OFF    = {_g(p['TRWL_OFF'])}",
-            f".param THOLD_START = {_g(p['THOLD_START'])}",
-            ".param VBL_DATA = 1.8",
-            ".param VSN_INIT = 0",
-        ]
-    )
-
-
 def hold_measurements_for(cell: dict, window: float) -> list[dict]:
     """The stored-'1 hold `.meas` set of `gen_bitcell_transient.
     hold_measurements(1, window)`, re-pointed at THIS cell's selected
@@ -274,8 +248,8 @@ def hold_measurements_for(cell: dict, window: float) -> list[dict]:
 def reduce_t_ret(m: dict, window_s: float) -> dict:
     """Reduce one corner's hold measurements (the names
     `hold_measurements_for` emits) into the `t_ret_tran_s` row of the
-    `klt pex` measurement document, reusing the bitcell-transient study's
-    crossing reduction verbatim (`reduce_bitcell_transient.ladder_crossing`):
+    `klt pex` measurement document, through the bitcell-transient study's
+    single ladder reduction (`reduce_bitcell_transient.resolve_ladder_t_ret`):
     the threshold is THIS leg's own `v_sn_hold_start_v` minus the 0.9 V
     sense margin, and the crossing is the cubic interpolation over the 4
     nearest crossed ladder rungs. The ladder `WHEN ... TD` values are
@@ -288,23 +262,20 @@ def reduce_t_ret(m: dict, window_s: float) -> dict:
     crossing), `message` (cause + observation window, unresolved rows
     only) and the audit fields."""
     vhs = m["v_sn_hold_start_v"]
-    thr = vhs - DELTA_V_V
-    ladder = {mv / 1000: m.get(G.ladder_name(mv)) for mv in G.LADDER_MV}
-    if thr <= R.THRESHOLD_FLOOR_V:
-        t_ret = None
+    res = resolve_ladder_t_ret(m, DELTA_V_V)
+    thr, ladder, t_ret = res["threshold_v"], res["ladder"], res["t_ret_tran_s"]
+    if not res["threshold_reachable"]:
         cause = (
             f"threshold {thr:.6f} V at or below the {R.THRESHOLD_FLOOR_V} V floor: "
             "written level below delta_v (write-margin failure, not a retention "
             "result)"
         )
-    else:
-        t_ret = ladder_crossing(thr, ladder)
-        if t_ret is None:
-            cause = (
-                f"threshold {thr:.6f} V outside the crossed .meas ladder "
-                f"({G.LADDER_MV[0]}-{G.LADDER_MV[-1]} mV) within the "
-                f"{window_s:.6e} s observation window"
-            )
+    elif t_ret is None:
+        cause = (
+            f"threshold {thr:.6f} V outside the crossed .meas ladder "
+            f"({G.LADDER_MV[0]}-{G.LADDER_MV[-1]} mV) within the "
+            f"{window_s:.6e} s observation window"
+        )
     return {
         "v_sn_hold_start_v": vhs,
         "threshold_v": thr,
@@ -326,38 +297,41 @@ def _x_line(cell: dict) -> str:
     return f"Xdut {' '.join(nets)} {cell['top']}"
 
 
+def _line0(card: str, source: str, net: str) -> str:
+    """A single-cell waveform card re-pointed at the array's row-0/col-0
+    line: same waveform, source and node renamed with the `_0` index."""
+    header = re.match(
+        rf"\s*{source}[\s,]+(?:(?P<pair>\()[\s,]*)?{net}[\s,]+"
+        r"(?P<ground>0|gnd)(?=[\s,)]|$)",
+        G.spice_card_code(card),
+        re.IGNORECASE,
+    )
+    if not header:
+        raise BenchError(f"{source} card not in the expected form: {card!r}")
+    return f"{source}_0 {header['pair'] or ''}{net}_0 {card[header.start('ground'):]}"
+
+
 def _stimulus(cell: dict) -> str:
     """Write/read/hold stimulus, the single-cell sequence verbatim for the
     bitcell; the array drives the selected row/column (0, 0) with every
     unselected line held at its documented idle bias."""
     if cell["top"] == "gain_cell_2t_layout_0":
-        return "\n".join(
-            [
-                "vwl  wl  0 pulse(0 {VDD} {TWL_ON} {TEDGE} {TEDGE} {TWL_OFF-TWL_ON-TEDGE} 1)",
-                "vbl  bl  0 pwl(0 {VBL_DATA} {TBL_OFF} {VBL_DATA} {TBL_OFF+TEDGE} 0)",
-                "vrwl rwl 0 pwl(0 {VDD} {TRWL_ON} {VDD} {TRWL_ON+TEDGE} 0 {TRWL_OFF} 0 {TRWL_OFF+TEDGE} {VDD})",
-                "vrbl rbl 0 dc {VRBL}",
-                ".ic v(sn)={VSN_INIT}",
-            ]
-        )
+        return G.single_cell_stimulus()
+    cards = G.stimulus_cards(names=("vwl", "vbl", "vrwl"))
     lines = ["* selected row 0 / column 0: the single-cell write/read sequence"]
     for r in range(4):
         if r == 0:
-            lines.append(
-                "vwl_0 wl_0 0 pulse(0 {VDD} {TWL_ON} {TEDGE} {TEDGE} {TWL_OFF-TWL_ON-TEDGE} 1)"
-            )
+            lines.append(_line0(cards["vwl"], "vwl", "wl"))
         else:
             lines.append(f"vwl_{r} wl_{r} 0 dc 0")
     for c in range(4):
         if c == 0:
-            lines.append("vbl_0 bl_0 0 pwl(0 {VBL_DATA} {TBL_OFF} {VBL_DATA} {TBL_OFF+TEDGE} 0)")
+            lines.append(_line0(cards["vbl"], "vbl", "bl"))
         else:
             lines.append(f"vbl_{c} bl_{c} 0 dc 0")
     for r in range(4):
         if r == 0:
-            lines.append(
-                "vrwl_0 rwl_0 0 pwl(0 {VDD} {TRWL_ON} {VDD} {TRWL_ON+TEDGE} 0 {TRWL_OFF} 0 {TRWL_OFF+TEDGE} {VDD})"
-            )
+            lines.append(_line0(cards["vrwl"], "vrwl", "rwl"))
         else:
             lines.append(f"vrwl_{r} rwl_{r} 0 dc {{VDD}}")
     for c in range(4):
@@ -390,7 +364,7 @@ def build_bench(dut_text: str, cell: dict, side: str, netlist_path: str, sha: st
             "* storage-node wiring capacitance exactly once.",
             f"* {side}-leg DUT, inlined verbatim from {netlist_path} (sha256:{sha}).",
             "*",
-            _param_block(),
+            G.param_block(1),
             dut_text.rstrip("\n"),
             "",
             _x_line(cell),

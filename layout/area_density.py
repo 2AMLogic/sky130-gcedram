@@ -40,17 +40,17 @@ from __future__ import annotations
 
 import argparse
 import datetime
-import hashlib
 import json
 import re
-import struct
 import subprocess
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from gdsio import gds_real, gds_records  # noqa: E402
+from gdsio import gds_dbu_um, gds_records, gds_xy  # noqa: E402
+sys.path.insert(0, str(HERE.parent / "sim"))
+from _evidence_common import sha256_hex  # noqa: E402
 N_ROWS, N_COLS = 4, 4  # layout/array_topology.py defaults (checked below)
 
 # --- ASSUMPTIONS (labelled; not measured) -----------------------------------
@@ -103,11 +103,11 @@ def gds_extents(path: Path) -> dict:
     xs, ys = [], []
     for rtype, _, body in gds_records(path.read_bytes()):
         if rtype == 0x03 and dbu_um is None:  # UNITS: (db/user, db/m)
-            dbu_um = gds_real(body[8:16]) * 1e6
+            dbu_um = gds_dbu_um(body)
         elif rtype == 0x10:  # XY
-            vals = struct.unpack(">%di" % (len(body) // 4), body)
-            xs += vals[0::2]
-            ys += vals[1::2]
+            pts = gds_xy(body)
+            xs += [x for x, _ in pts]
+            ys += [y for _, y in pts]
     return {"x0": min(xs) * dbu_um, "y0": min(ys) * dbu_um,
             "x1": max(xs) * dbu_um, "y1": max(ys) * dbu_um}
 
@@ -143,10 +143,6 @@ def klt_version() -> str:
                               text=True, timeout=20).stdout.strip() or "unknown"
     except (OSError, subprocess.SubprocessError):
         return "klt not on PATH (not needed to compute; version not recorded)"
-
-
-def sha256(p: Path) -> str:
-    return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def main() -> int:
@@ -208,9 +204,9 @@ def main() -> int:
         "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "klt_version_on_host": klt_version(),
         "inputs": {
-            "layout_json_sha256": sha256(layout_json),
-            "mos_json_sha256": sha256(mos_json),
-            "gds_sha256": sha256(gds),
+            "layout_json_sha256": sha256_hex(layout_json),
+            "mos_json_sha256": sha256_hex(mos_json),
+            "gds_sha256": sha256_hex(gds),
             **({"paths": [str(x.relative_to(HERE.parent)) if x.is_relative_to(HERE.parent) else str(x)
                           for x in (layout_json, mos_json, gds)]}
                if a.layout_json != HERE / "gain_cell_2t_array.layout.json" else {}),

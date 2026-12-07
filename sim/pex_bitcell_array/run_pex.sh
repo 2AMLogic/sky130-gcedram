@@ -25,7 +25,9 @@
 # Environment:
 #   PDK_ROOT        pinned open_pdks install (default ~/.ciel; the harness
 #                   validates the SOURCES stamp against the repo pin)
-#   GCEDRAM_KLT_BIN override for the pinned klt binary
+#   GCEDRAM_KLT_BIN the pinned klt to run. Unset or empty selects the
+#                   study-local venv below, which needs uv to build only
+#                   when it does not hold klt yet.
 set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
@@ -34,17 +36,16 @@ RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 WORK="$STUDY/work"
 mkdir -p "$WORK" "$STUDY/results"
 
-command -v uv >/dev/null || { echo "uv is required to build the pinned klt" >&2; exit 1; }
-
-# Pinned klt 0.9.1 in a study-local venv (gitignored). The harness re-probes
-# the version before every use, so a stale venv cannot silently serve a
-# different klt.
+# Pinned klt 0.9.1 in a study-local venv (gitignored), the default when
+# GCEDRAM_KLT_BIN names none. The harness re-probes the version before
+# every use, so a stale venv cannot silently serve a different klt.
 KLT_VENV="$WORK/klt-0.9.1"
-if [ ! -x "$KLT_VENV/bin/klt" ]; then
+KLT_BIN="${GCEDRAM_KLT_BIN:-$KLT_VENV/bin/klt}"
+if [ -z "${GCEDRAM_KLT_BIN:-}" ] && [ ! -x "$KLT_VENV/bin/klt" ]; then
+    command -v uv >/dev/null || { echo "uv is required to build the pinned klt" >&2; exit 1; }
     uv venv "$KLT_VENV" >/dev/null
     uv pip install --quiet --python "$KLT_VENV/bin/python" "klayout-tools==0.9.1"
 fi
-KLT_BIN="${GCEDRAM_KLT_BIN:-$KLT_VENV/bin/klt}"
 export GCEDRAM_KLT_BIN="$KLT_BIN"
 "$KLT_BIN" --version
 

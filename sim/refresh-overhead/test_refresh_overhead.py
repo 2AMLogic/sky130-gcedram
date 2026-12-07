@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests for refresh_overhead.py (issue #59). Run:
     python3 -I sim/refresh-overhead/test_refresh_overhead.py"""
+import gzip
 import json
 import math
 import sys
@@ -129,6 +130,34 @@ class EvalMeasuredGate(unittest.TestCase):
                          "--measured-csv", str(measured)])
             rows = list(_csv.DictReader(measured.open())) if measured.exists() else []
             return rc, rows
+
+    def test_find_report_discovers_by_the_summary_run_id_or_an_explicit_one(self):
+        """find_report locates klt_report_<run_id>.json[.gz] next to the summary. The run id may be
+        passed when the summary is already parsed (#513): then it takes precedence and the summary
+        is not read again."""
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            summary = d / "refresh_op_summary_TEST.json"
+            summary.write_text(json.dumps(self._summary()))
+            self.assertIsNone(E.find_report(summary))
+            (d / "klt_report_TEST.json").write_text("{}")
+            self.assertEqual(E.find_report(summary), d / "klt_report_TEST.json")
+            (d / "klt_report_OTHER.json.gz").write_bytes(gzip.compress(b"{}"))
+            self.assertEqual(E.find_report(summary, "OTHER"), d / "klt_report_OTHER.json.gz")
+
+    def test_rerun_skips_keys_already_present(self):
+        """Rows already present for a (run, basis, fraction, retention row, N_rows) key are skipped
+        (#513: the key set is R.existing_keys over KEY_COLS), so a second run appends nothing."""
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / "refresh_op_summary_TEST.json").write_text(json.dumps(self._summary()))
+            (d / "klt_report_TEST.json").write_text(json.dumps(self._report("match")))
+            measured = d / "measured.csv"
+            args = [str(d / "refresh_op_summary_TEST.json"), "--measured-csv", str(measured)]
+            self.assertEqual(E.main(args), 0)
+            first = measured.read_bytes()
+            self.assertEqual(E.main(args), 0)
+            self.assertEqual(measured.read_bytes(), first)
 
     def test_match_report_appends_identity_selected_bases_only(self):
         rc, rows = self._run("match")

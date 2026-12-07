@@ -91,6 +91,7 @@ from _evidence_common import (
     load_json,
     repo_git_sha,
     resolve_pdk_root,
+    worker_pdk_stamp_problems,
 )
 
 LEAKAGE_CSV = SIM_RETENTION_DIR.parent / "leakage" / "results" / "leakage_results.csv"
@@ -236,9 +237,11 @@ def parse_toxe_epsrox(model_file: Path) -> tuple[float, float]:
 def matched_batch_job_ids(reports_dir: Path) -> set[str]:
     """Batch job ids (issue #377) whose committed klt report under
     `reports_dir` proves the run's worker PDK stamp comparison was "match"
-    -- i.e. the worker resolved the same open_pdks revision the submitter
-    pinned. Fail closed: a report that is unreadable, or whose comparison
-    is missing or not "match", contributes no job id."""
+    and the worker's stamp text names the repo pin -- i.e. the worker
+    executed the pinned open_pdks revision, not merely the same revision
+    the submitter resolved locally. Fail closed: a report that is
+    unreadable, or whose comparison is missing, not "match", or whose
+    stamp text does not name the pin, contributes no job id."""
     matched: set[str] = set()
     for report_path in sorted(reports_dir.glob("klt_report_*.json*")):
         try:
@@ -248,10 +251,8 @@ def matched_batch_job_ids(reports_dir: Path) -> set[str]:
         if not isinstance(report, dict):
             continue
         remote = (report.get("environment") or {}).get("remote") or {}
-        worker_env = remote.get("worker_environment") or {}
-        stamp_cmp = worker_env.get("pdk_stamp_comparison") or {}
         job_id = remote.get("job_id")
-        if stamp_cmp.get("status") == "match" and job_id:
+        if not worker_pdk_stamp_problems(report) and job_id:
             matched.add(job_id)
     return matched
 
@@ -326,12 +327,20 @@ def compute_cox_and_cgate(toxe_m: float, epsrox: float, w_um: float, l_um: float
     return cox_area_ff_per_um2, c_gate_ff
 
 
-def load_extracted_c_sn(extract_json_path: Path, net_name: str) -> tuple[float, dict]:
+def load_extracted_c_sn(
+    extract_json_path: Path, net_name: str, *, data: dict | None = None
+) -> tuple[float, dict]:
     """EXTRACTED (issue #7): total storage-node parasitic capacitance from a
     committed post-layout `klt extract --parasitics --critical-net <net>`
     JSON report -- NOT a closed-form computation (unlike compute_cox_and_cgate)
     and NOT a qualitative margin-factor ASSUMPTION (unlike the MARGIN_FACTORS
     path 3T-min still uses).
+
+    `data` (keyword-only, issue #471): the already-parsed report, for a caller
+    that holds it (e.g. compare_array_c_sn.load_report); the file is then not
+    read again. Without it the report is read from `extract_json_path` as
+    before. Either way the path must be a committed file (it is cited in the
+    provenance) and the same `parasitics` / net checks apply.
 
     Total = the net's own lumped ground capacitance (`parasitics.nets[].
     capacitance_ff` -- junction/overlap/routing-to-substrate, from the
@@ -351,7 +360,8 @@ def load_extracted_c_sn(extract_json_path: Path, net_name: str) -> tuple[float, 
             "run the `klt extract --parasitics --critical-net "
             f"{net_name}` command documented in EXTRACTED_C_SN_SOURCES first"
         )
-    data = json.loads(extract_json_path.read_text())
+    if data is None:
+        data = json.loads(extract_json_path.read_text())
     parasitics = data.get("parasitics")
     if not parasitics:
         raise RuntimeError(
@@ -466,15 +476,12 @@ def main(argv: list[str] | None = None) -> int:
     if not check_env(leakage_csv, model_file):
         return 1
 
-    worst = load_worst_case_leakage(leakage_csv)
-    corner = worst["corner"]
     temp_c = worst["temp_c"]
     ileak_a = float(worst["ileak_a"])
     w_um = float(worst["w_um"])
     l_um = float(worst["l_um"])
     device = worst["device"]
 
-    model_file = resolve_model_file(pdk_root, args.pdk_model_variant, corner)
     toxe_m, epsrox = parse_toxe_epsrox(model_file)
     cox_ff_per_um2, c_gate_ff = compute_cox_and_cgate(toxe_m, epsrox, w_um, l_um)
 

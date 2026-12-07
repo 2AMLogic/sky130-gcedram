@@ -32,6 +32,15 @@ only that study reports it. `decided()` here is the single column-periphery
 binding of `_evidence_common.decided()` to this bench's threshold; per-BENCH
 threshold bindings remain deliberately separate (sense-stage and sense-mismatch
 each keep their own), which is the judgement #245 recorded.
+
+It also hosts the other helpers both analyzers share (issue #468), which used to
+be two copies each: the `run` provenance envelope a summary carries
+(`run_metadata`), the append-only refuse-to-overwrite guard
+(`ensure_new_outputs`), and the metrics that are offsets from the timeline's
+50 % points (`precharge_metrics`, `decision_time`) -- the settle time and
+decision time both CLIs subtract `T_PRE_MID_S` / `T_EN_MID_S` from. Each
+analyzer still builds its own metric dict around them, in its own key order,
+because that order is what the committed summary JSONs serialise.
 """
 from __future__ import annotations
 
@@ -69,3 +78,35 @@ def compliance(r1: dict, r0: dict) -> dict:
     return dict(settle_within_budget=ok_a, release_level_within_tol=ok_b,
                 correct_decision=ok_c, decision_within_window=ok_d,
                 compliant=ok_a and ok_b and ok_c and ok_d)
+
+
+def run_metadata(rep: dict, run_id: str, scope: str) -> dict:
+    """The provenance envelope both analyzers stamp on a summary as ``run``: the run id, the
+    netlist / model-library hashes and the fleet job the report records, the klt version it was
+    produced with, and the ``scope`` string the analysis states for itself."""
+    env = rep.get("environment") or {}
+    return dict(run_id=run_id, netlist_sha256=env.get("netlist_sha256"),
+                models_lib_sha256=env.get("models_lib_sha256"),
+                remote_job_id=(env.get("remote") or {}).get("job_id"),
+                klt_version=(rep.get("provenance") or {}).get("klt_version"), scope=scope)
+
+
+def ensure_new_outputs(*paths: Path) -> None:
+    """Refuse to overwrite: results are append-only, so every output path must be new."""
+    for p in paths:
+        if p.exists():
+            raise SystemExit(f"{p} exists; results are append-only -- use a new run id")
+
+
+def precharge_metrics(m: dict, n: str) -> dict:
+    """The precharge-phase metrics of instance ``n`` from one corner's measurements: the settle
+    time measured from the 50 % point of the precharge-assert edge, and the rbl level when the
+    precharge is released."""
+    tpre = m.get(f"tpre_{n}")
+    return dict(settle_s=None if tpre is None else tpre - T_PRE_MID_S, vrel_v=m.get(f"vrel_{n}"))
+
+
+def decision_time(m: dict, n: str) -> float | None:
+    """The decision time of instance ``n`` measured from the 50 % point of the latch-enable edge."""
+    tdec = m.get(f"tdec_{n}")
+    return None if tdec is None else tdec - T_EN_MID_S

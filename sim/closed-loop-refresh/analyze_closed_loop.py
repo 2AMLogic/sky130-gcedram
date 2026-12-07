@@ -28,8 +28,6 @@ from __future__ import annotations
 
 import argparse
 import csv
-import gzip
-import json
 import sys
 from pathlib import Path
 
@@ -37,7 +35,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 from _evidence_common import DELTA_V_V, PROPOSED_RANGE_SCOPE, PROPOSED_RANGE_STATUS  # noqa: E402
-from _evidence_common import decided, klt_provenance, measurements_of  # noqa: E402
+from _evidence_common import batch_fleet_jobs, check_clean_report, check_new_outputs, decided, klt_provenance  # noqa: E402
+from _evidence_common import load_json, measurements_of, report_run_id, write_dict_csv, write_summary_json  # noqa: E402
 import gen_closed_loop as G  # noqa: E402
 
 RESOLVE_V = DELTA_V_V                  # VDD/2, as sim/sense-stage / sim/aged-read
@@ -98,8 +97,9 @@ def cycle_row(corner: dict, v: dict, p: dict, r: int, c: int, m: dict) -> dict:
 
 def reduce_corner(corner: dict, v: dict) -> tuple[list[dict], dict]:
     m = measurements_of(corner)
+    insts = G.instances(v)
     rows: list[dict] = []
-    for p in G.instances(v):
+    for p in insts:
         for r in range(G.N_ROWS):
             series = [cycle_row(corner, v, p, r, c, m) for c in range(1, v["cycles"] + 1)]
             prev = m.get(f"wr_{p['name']}_r{r}")
@@ -109,7 +109,7 @@ def reduce_corner(corner: dict, v: dict) -> tuple[list[dict], dict]:
                 prev = s["post_refresh_v"]
             rows += series
     summ = dict(process=corner["process"], temperature_c=int(corner["temperature_c"]), by_kind={}, instances={})
-    kinds = sorted({p["kind"] for p in G.instances(v)})
+    kinds = sorted({p["kind"] for p in insts})
     for kind in kinds:
         kr = [x for x in rows if x["kind"] == kind]
         per_row: dict[str, dict] = {}
@@ -141,7 +141,7 @@ def reduce_corner(corner: dict, v: dict) -> tuple[list[dict], dict]:
     return rows, summ
 
 
-def verdicts(corners: list[dict], v: dict) -> dict:
+def verdicts(corners: list[dict]) -> dict:
     """Flags that never treat simulator completion as success."""
     def bk(c, k):
         return c["by_kind"].get(k)
@@ -165,10 +165,9 @@ def verdicts(corners: list[dict], v: dict) -> dict:
     return out
 
 
-def _arm_block(m: dict, n: str, v: dict) -> dict:
+def _arm_block(m: dict, n: str, v: dict, waves: dict) -> dict:
     """Instrumented per-arm record of the victim-row read window (issue #373 conventions)."""
     d = v
-    waves = G.trace_waves()
     w0, w1 = G.sense_window_ns(v, "ana", d["victim_row"], d["victim_cycle"], waves)
     dat = {r: 1 for r in range(G.N_ROWS)}   # pattern 1111
     rows = {}
@@ -204,8 +203,9 @@ def paired_block(corner: dict, v: dict) -> dict:
     m = measurements_of(corner)
     names = {p["kind"]: p["name"] for p in G.instances(v)}
     base_n, diag_n = names["main"], names[G.KIND_DIAG]
-    b = _arm_block(m, base_n, v)
-    c = _arm_block(m, diag_n, v)
+    waves = G.trace_waves()
+    b = _arm_block(m, base_n, v, waves)
+    c = _arm_block(m, diag_n, v, waves)
     vr, ct, ctol, dtol = v["victim_row"], v["clamp_target_v"], v["clamp_tol_v"], v["dec_delta_tol_v"]
     problems = []
     base_ok = (b["rows"][0]["correct"] and b["rows"][1]["correct"]
@@ -267,7 +267,7 @@ def paired_block(corner: dict, v: dict) -> dict:
                     else c["currents"][r]["avg"] - b["currents"][r]["avg"]) for r in range(G.N_ROWS)}
     return dict(
         victim_row=vr, victim_cycle=v["victim_cycle"], clamp_target_v=ct, clamp_rows=list(v["clamp_rows"]),
-        clamp_window_ns=list(G.clamp_window_ns(v, G.trace_waves())),
+        clamp_window_ns=list(G.clamp_window_ns(v, waves)),
         recorded_reference=RECORDED, baseline=b, clamped=c,
         baseline_neighbour_relaxation_v={r: None if b["neighbour_pre_select_v"][r] is None
                                          else b["neighbour_pre_select_v"][r] - RECORDED["restored_neighbour_pre_clamp_v"][r]
@@ -290,22 +290,18 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("report", type=Path)
     a = ap.parse_args(argv)
     v = G.variant(a.variant)
-    name = a.report.name[:-3] if a.report.name.endswith(".gz") else a.report.name   # reports are committed gzipped
-    stem = name[:-len(".json")] if name.endswith(".json") else name
     prefix = f"klt_report_{a.variant}_"
-    if not stem.startswith(prefix):
+    try:
+        run_id = report_run_id(a.report, prefix)
+    except ValueError:
         print(f"report name must be {prefix}<RUN_ID>.json", file=sys.stderr)
         return 2
-    run_id = stem[len(prefix):]
     pts_csv = a.report.with_name(f"closed_loop_points_{a.variant}_{run_id}.csv")
     sum_json = a.report.with_name(f"closed_loop_summary_{a.variant}_{run_id}.json")
-    for p in (pts_csv, sum_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    rep = json.loads(gzip.open(a.report, "rt").read() if a.report.suffix == ".gz" else a.report.read_text())
-    if rep.get("status") != "pass" or rep.get("errored"):
-        print(f"report status {rep.get('status')!r}, {rep.get('errored')} errored corners: results not produced", file=sys.stderr)
+    if not check_new_outputs(pts_csv, sum_json):
+        return 2
+    rep = load_json(a.report)
+    if not check_clean_report(rep):
         return 1
     rows, corners = [], []
     for c in rep["corners"]:
@@ -314,15 +310,12 @@ def main(argv: list[str] | None = None) -> int:
             s["paired"] = paired_block(c, v)
         rows += r
         corners.append(s)
-    with pts_csv.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
+    write_dict_csv(pts_csv, rows)
     paired = next((c["paired"] for c in corners if "paired" in c), None)
     summary = dict(
         run_id=run_id, variant=v["name"], dwell_ns=v["dwell_ns"], cycles=v["cycles"], role=v["role"],
         status=PROPOSED_RANGE_STATUS, scope=PROPOSED_RANGE_SCOPE, **klt_provenance(rep),
-        batch_fleet_jobs=sorted({f.get("job_id") for f in rep.get("environment", {}).get("remote", {}).get("fleet", []) if f.get("job_id")}),
+        batch_fleet_jobs=batch_fleet_jobs(rep),
         sources=dict(deck=G.paths(v)[0].name, latch="design/sense_latch.spice (corrected, issue #293 provenance)",
                      cell="design/gain_cell_2t.spice with layout-drawn AD/AS/PD/PS",
                      rtl_trace=str(G.TRACE_PATH.relative_to(G.REPO)), waveforms={k: w[0] for k, w in G.WAVEFORMS.items()}),
@@ -338,10 +331,10 @@ def main(argv: list[str] | None = None) -> int:
         claims=dict(full_macro_or_yield_claim=False, mismatch_or_offset_yield_validated=False, spec_changed=False,
                     refresh_bound_signed_off=False, global_corner_evidence_only=True,
                     indefinite_stability_claimed=False),
-        verdicts=verdicts(corners, v),
+        verdicts=verdicts(corners),
         **({"paired": paired} if paired else {}),
         corners=corners)
-    sum_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(sum_json, summary)
     print(f"wrote {pts_csv.name} and {sum_json.name}")
     return 0
 

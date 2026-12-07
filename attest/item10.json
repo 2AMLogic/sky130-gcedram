@@ -50,11 +50,43 @@
       ]
     },
     {
+      "name": "Cold-read variant campaign tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-read/test_cold_read.py"
+      ]
+    },
+    {
+      "name": "Row 2c latch-decision grade at the cold-read vwl_2p0 levels tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-stage/cold-latch/test_cold_latch.py"
+      ]
+    },
+    {
+      "name": "Boosted write-wordline rail-cost probe and estimate tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-read/rail-cost/test_rail_cost.py"
+      ]
+    },
+    {
       "name": "Sense-stage checks",
       "argv": [
         "python3",
         "-I",
         "sim/sense-stage/test_sense_stage.py"
+      ]
+    },
+    {
+      "name": "Row 2e design-variant campaign (issue #507) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
       ]
     },
     {
@@ -127,6 +159,14 @@
         "python3",
         "-I",
         "sim/sense-mismatch/test_sense_mismatch.py"
+      ]
+    },
+    {
+      "name": "Operating-point-start sense re-run (issue #501) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-opstart/test_sense_opstart.py"
       ]
     },
     {

@@ -36,8 +36,8 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 for sub in ("sim", "sim/sense-stage", "sim/aged-read", "sim/refresh-op", "sim/refresh-replay"):
     sys.path.insert(0, str(REPO / sub))
-from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
-from klt_request import build_request as klt_request  # noqa: E402
+from _evidence_common import VDD_V, fmt_g6, load_json, parse_cards  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 import gen_sense_stage as S  # noqa: E402
 import gen_aged_read as A  # noqa: E402
 import gen_refresh_op as R  # noqa: E402
@@ -126,7 +126,7 @@ def variant(name: str) -> dict:
 
 def trace_waves() -> dict:
     """waveform key -> dict(nodes=node->(init, edges, invert) for ONE op with t=0 at the op start, write_back)."""
-    golden = json.loads(TRACE_PATH.read_text())
+    golden = load_json(TRACE_PATH)
     vt = P.variant_traces(golden)
     out = {}
     for key, (src, wb) in WAVEFORMS.items():
@@ -180,7 +180,7 @@ def probe_times(v: dict, wf: str, k: int, n: int, waves: dict) -> dict:
 def sense_window_ns(v: dict, wf: str, k: int, n: int, waves: dict) -> tuple[float, float]:
     """Absolute ns [select edge, latch-enable rise] of row k's n-th pre-latch sensing interval."""
     nodes = waves[wf]["nodes"]
-    sel = min(t for t, val in nodes["rwls"][1] if val == 1)
+    sel = op_shape(nodes)["sel"]
     en = min(t for t, val in nodes["en"][1] if val == 1)
     o = select_ns(v, k, n) - sel
     return o + sel, o + en
@@ -317,36 +317,22 @@ def build_netlist(v: dict, waves: dict | None = None) -> str:
     ics: list[str] = []
     for p in pts:
         n, wf, bits = p["name"], p["wf"], p["bits"]
-        rb, rf, vn, vp, wb = f"rbl_{n}", f"ref_{n}", f"vn_{n}", f"vp_{n}", f"wbl_{n}"
+        rb, rf, wb = f"rbl_{n}", f"ref_{n}", f"wbl_{n}"
         a(f"* ---- instance {p['idx']}: {n} ({p['kind']}) ----")
         a(f"sbi_{n} bld{bits} {wb} bpk_{wf} 0 swwbl")
         a(f"swb_{n} {rf} {wb} wbc_{wf} 0 swwbl")
         a(f"cwbl_{n} {wb} 0 {{C_WBL}}")
         ics.append(f"v({wb})=0")
-        a(f"spa_{n} prea {rb} ctl_{wf} 0 swpre")
-        a(f"spr_{n} pref {rf} ctl_{wf} 0 swpre")
-        a(f"crbl_{n} {rb} 0 {{C_RBL}}")
-        a(f"cref_{n} {rf} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
-        ics.append(f"v({rb})={fmt_g6(VRBL_V)}")
-        ics.append(f"v({rf})={fmt_g6(VRBL_V - DREF_V)}")
-        for r in range(N_ROWS):
-            sn = f"sn_{n}_{r}"
-            a(f"XMWR_{n}_{r} {sn} wl{r}_{wf} {wb} 0 {wr_m} {wr_p}")
-            a(f"XMRD_{n}_{r} {rb} {sn} rwls{r}_{wf} 0 {rd_m} {rd_p}")
-            a(f"csn_{n}_{r} {sn} 0 {{C_SN}}")
-            ics.append(f"v({sn})={fmt_g6(0.0 if p['data'][r] else VDD_V)}")   # opposite of the data to be written
-        lmap = {"rbl": rb, "ref": rf, "vn": vn, "vp": vp, "en": f"en_{wf}", "enb": f"enb_{wf}",
-                "vdd": "vdd", "GND": "0", "0": "0"}
-        for dev, (nets, model, params) in latch.items():
-            a(f"X{dev}_{n} {' '.join(lmap[x] for x in nets)} {model} {params}")
-        ics.append(f"v({vn})=0.45")
-        ics.append(f"v({vp})=1.35")
-        a(f"bd_{n} d_{n} 0 v=v({rb})-v({rf})")
+        S.emit_bitline_precharge(a, ics, n, rb, rf, ctl=f"ctl_{wf}", rbl_ic=VRBL_V, ref_ic=VRBL_V - DREF_V)
+        S.emit_column_cells(a, ics, n, rb, wb, (wr_m, wr_p), (rd_m, rd_p),
+                            rwl=lambda r: f"rwls{r}_{wf}", wwl=lambda r: f"wl{r}_{wf}",
+                            sn_ic=lambda r: 0.0 if p["data"][r] else VDD_V,   # opposite of the data to be written
+                            n_rows=N_ROWS)
+        S.emit_sense_latch(a, ics, n, rb, rf, latch, en=f"en_{wf}", enb=f"enb_{wf}", bdabs=False)
         a("")
     a("* initial conditions (tran uic): precharged rails, cells at the opposite of their data, latch tail nodes.")
     a("* They apply ONLY at t = 0 (before the initial write); nothing is reset between refresh cycles.")
-    for k in range(0, len(ics), 6):
-        a(".ic " + " ".join(ics[k:k + 6]))
+    L_ += S.ic_lines(ics)
     a("")
     if v.get("diagnostic"):
         dn = next(p["name"] for p in pts if p["wf"] == DIAG_WF)
@@ -376,13 +362,13 @@ def build_request(v: dict, waves: dict | None = None) -> dict:
         n = p["name"]
         for k in range(N_ROWS):
             t = fmt_g6(wl_fall_ns(k) + WR_PROBE_NS)
-            meas.append({"name": f"wr_{n}_r{k}", "unit": "V", "spice": f".meas tran wr_{n}_r{k} FIND v(sn_{n}_{k}) AT={t}n"})
+            meas.append(find_at(f"wr_{n}_r{k}", f"sn_{n}_{k}", f"{t}n"))
             for c in range(1, v["cycles"] + 1):
                 pt = probe_times(v, p["wf"], k, c, waves)
                 meas += [
-                    {"name": f"pre_{n}_r{k}_c{c}", "unit": "V", "spice": f".meas tran pre_{n}_r{k}_c{c} FIND v(sn_{n}_{k}) AT={fmt_g6(pt['pre'])}n"},
-                    {"name": f"dec_{n}_r{k}_c{c}", "unit": "V", "spice": f".meas tran dec_{n}_r{k}_c{c} FIND v(d_{n}) AT={fmt_g6(pt['dec'])}n"},
-                    {"name": f"post_{n}_r{k}_c{c}", "unit": "V", "spice": f".meas tran post_{n}_r{k}_c{c} FIND v(sn_{n}_{k}) AT={fmt_g6(pt['post'])}n"},
+                    find_at(f"pre_{n}_r{k}_c{c}", f"sn_{n}_{k}", f"{fmt_g6(pt['pre'])}n"),
+                    find_at(f"dec_{n}_r{k}_c{c}", f"d_{n}", f"{fmt_g6(pt['dec'])}n"),
+                    find_at(f"post_{n}_r{k}_c{c}", f"sn_{n}_{k}", f"{fmt_g6(pt['post'])}n"),
                 ]
     if v.get("diagnostic"):
         vr, vc = v["victim_row"], v["victim_cycle"]
@@ -392,8 +378,7 @@ def build_request(v: dict, waves: dict | None = None) -> dict:
             w0, w1 = sense_window_ns(v, wf, vr, vc, waves)   # victim row's sensing interval, same for both arms
             for k in range(N_ROWS):
                 if k != vr:   # victim's own pre-read probe is the standard pre_r<victim>_c<victim_cycle>
-                    meas.append({"name": f"npre_{n}_r{k}", "unit": "V",
-                                 "spice": f".meas tran npre_{n}_r{k} FIND v(sn_{n}_{k}) AT={fmt_g6(sel_v - PRE_LEAD_NS)}n"})
+                    meas.append(find_at(f"npre_{n}_r{k}", f"sn_{n}_{k}", f"{fmt_g6(sel_v - PRE_LEAD_NS)}n"))
                 meas += [
                     {"name": f"iavg_{n}_r{k}", "unit": "A",
                      "spice": f".meas tran iavg_{n}_r{k} AVG i(vmeas{k}_{wf}) FROM={fmt_g6(w0)}n TO={fmt_g6(w1)}n"},
@@ -405,12 +390,12 @@ def build_request(v: dict, waves: dict | None = None) -> dict:
                      "spice": f".meas tran ien_{n}_r{k} FIND i(vmeas{k}_{wf}) AT={fmt_g6(w1)}n"},
                 ]
             meas += [
-                {"name": f"rblsel_{n}", "unit": "V", "spice": f".meas tran rblsel_{n} FIND v(rbl_{n}) AT={fmt_g6(w0 + 0.2)}n"},
-                {"name": f"rblen_{n}", "unit": "V", "spice": f".meas tran rblen_{n} FIND v(rbl_{n}) AT={fmt_g6(w1)}n"},
+                find_at(f"rblsel_{n}", f"rbl_{n}", f"{fmt_g6(w0 + 0.2)}n"),
+                find_at(f"rblen_{n}", f"rbl_{n}", f"{fmt_g6(w1)}n"),
                 {"name": f"rblavg_{n}", "unit": "V", "spice": f".meas tran rblavg_{n} AVG v(rbl_{n}) FROM={fmt_g6(w0)}n TO={fmt_g6(w1)}n"},
-                {"name": f"refen_{n}", "unit": "V", "spice": f".meas tran refen_{n} FIND v(ref_{n}) AT={fmt_g6(w1)}n"},
+                find_at(f"refen_{n}", f"ref_{n}", f"{fmt_g6(w1)}n"),
                 {"name": f"refavg_{n}", "unit": "V", "spice": f".meas tran refavg_{n} AVG v(ref_{n}) FROM={fmt_g6(w0)}n TO={fmt_g6(w1)}n"},
-                {"name": f"den_{n}", "unit": "V", "spice": f".meas tran den_{n} FIND v(d_{n}) AT={fmt_g6(w1)}n"},
+                find_at(f"den_{n}", f"d_{n}", f"{fmt_g6(w1)}n"),
             ]
     corners = ({"process": ["sf"], "temperature_c": [125]} if v.get("diagnostic")
                else {"process": PROCESS_CORNERS, "temperature_c": TEMPS_C})

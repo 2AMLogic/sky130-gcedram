@@ -47,7 +47,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "sim"))
 import array_parasitics as AP  # noqa: E402
 from _evidence_common import sha256_prefixed  # noqa: E402
-from gdsio import GdsError, gds_real, gds_records  # noqa: E402
+from gdsio import GdsError, gds_dbu_um, gds_records, gds_xy  # noqa: E402
 
 RESULTS = HERE / "results"
 PREFIX = "compact_parasitics_"
@@ -129,7 +129,7 @@ def read_flat_gds(path: Path) -> dict | None:
     try:
         for rtype, _, body in gds_records(Path(path).read_bytes()):
             if rtype == 0x03:  # UNITS: db unit in user units, db unit in metres
-                out["dbu_um"] = gds_real(body[8:16]) * 1e6
+                out["dbu_um"] = gds_dbu_um(body)
             elif rtype in (0x0A, 0x0B):  # SREF / AREF
                 return None
             elif rtype in (0x08, 0x0C):  # BOUNDARY / TEXT
@@ -139,8 +139,7 @@ def read_flat_gds(path: Path) -> dict | None:
             elif rtype in (0x0E, 0x16):  # DATATYPE / TEXTTYPE
                 cur["dt"] = int.from_bytes(body, "big")
             elif rtype == 0x10:
-                vals = [int.from_bytes(body[i:i + 4], "big", signed=True) for i in range(0, len(body), 4)]
-                cur["xy"] = list(zip(vals[0::2], vals[1::2]))
+                cur["xy"] = gds_xy(body)
             elif rtype == 0x19:
                 cur["str"] = body.rstrip(b"\0").decode("ascii", "replace")
             elif rtype == 0x11 and cur:  # ENDEL

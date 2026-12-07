@@ -28,17 +28,34 @@ from __future__ import annotations
 import argparse
 import csv
 import itertools
-import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from _evidence_common import write_summary_json  # noqa: E402
+
 RESULTS_CSV = HERE / "results" / "loaded_column_results.csv"
 CORNERS = ["tt", "ss", "ff", "sf", "fs"]
 TEMPS = [-40, 27, 125]
 AGES = ["fresh", "refresh_bound"]
 ROWS = [0, 1, 2, 3]
 PROVENANCE = ["repo_git_sha", "pdk_open_pdks_commit", "ngspice_version", "timestamp_utc", "run_id"]
+KEY = ("corner", "temp_c", "age_label", "sel_row", "pattern_rows3210")
+
+#: Measured/derived numeric fields, in report order. Provenance, keys and the
+#: declared-assumption columns are excluded: they are inputs, not results.
+MEASURED_FIELDS = (
+    [f"v_sn_r{r}_wl_off_v" for r in range(4)]
+    + [f"v_sn_r{r}_after_write_v" for r in range(4)]
+    + [f"v_sn_r{r}_preread_v" for r in range(4)]
+    + ["v_rbl_preread_float_v"]
+    + [f"i_into_rbl_r{r}_preread_a" for r in range(4)]
+    + ["i_desel_sum_preread_a"]
+    + [f"i_into_rbl_r{r}_sense_a" for r in range(4)]
+    + ["i_desel_sum_sense_a", "v_rbl_sense_v", "v_rbl_end_v", "dv_rbl_sense_v",
+       "latency_s", "dv_sn_sel_read_disturb_v", "dv_sn_unsel_worst_signed_v"]
+)
 
 
 def f(x):
@@ -63,13 +80,13 @@ def check_coverage(rows, corners, temps, ages, sel_rows, patterns):
     }
     seen: dict = {}
     for r in rows:
-        k = (r["corner"], r["temp_c"], r["age_label"], r["sel_row"], r["pattern_rows3210"])
+        k = tuple(r[c] for c in KEY)
         seen[k] = seen.get(k, 0) + 1
     missing = sorted(expected - set(seen))
     dup = sorted(k for k, n in seen.items() if n > 1)
     extra = sorted(set(seen) - expected)
     prov_bad = [
-        (r["corner"], r["temp_c"], r["age_label"], r["sel_row"], r["pattern_rows3210"])
+        tuple(r[c] for c in KEY)
         for r in rows
         if any(not r.get(p) for p in PROVENANCE)
     ]
@@ -182,7 +199,7 @@ def main(argv=None) -> int:
         if out.exists():
             print(f"ERROR: refusing to overwrite existing evidence {out}", file=sys.stderr)
             return 1
-        out.write_text(json.dumps(summary, indent=1) + "\n")
+        write_summary_json(out, summary)
         print(f"wrote {out}")
     ok_groups = [g for g in groups if g["worst_case_separation_v"] is not None]
     print(f"run {run_id}: {len(rows)} points, {n_fail_pts} sim_failed, coverage_ok={cov_ok}; "

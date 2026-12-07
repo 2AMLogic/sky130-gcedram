@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 58/58 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 63/63 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 58,
-    "passed_count": 58,
+    "check_count": 63,
+    "passed_count": 63,
     "checks": [
       {
         "check": "present",
@@ -87,7 +87,7 @@
         "role": "hygiene",
         "path": "spec/README.md",
         "passed": true,
-        "content_hash": "sha256:296cb52e07c4e5231abe1472fca62bde55c25a138250d215914d53dd8bb126f6"
+        "content_hash": "sha256:e2d6701131fcae9f10e3ad45100e990c9277352ee213b16a65694e2e26cb3a37"
       },
       {
         "check": "command",
@@ -144,11 +144,63 @@
       {
         "check": "command",
         "role": "audit",
+        "name": "Cold-read variant campaign tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/loaded-column/cold-read/test_cold_read.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Row 2c latch-decision grade at the cold-read vwl_2p0 levels tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-stage/cold-latch/test_cold_latch.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Boosted write-wordline rail-cost probe and estimate tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/loaded-column/cold-read/rail-cost/test_rail_cost.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
         "name": "Sense-stage checks",
         "argv": [
           "python3",
           "-I",
           "sim/sense-stage/test_sense_stage.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Row 2e design-variant campaign (issue #507) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -266,6 +318,19 @@
           "python3",
           "-I",
           "sim/sense-mismatch/test_sense_mismatch.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Operating-point-start sense re-run (issue #501) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-opstart/test_sense_opstart.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -719,7 +784,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:6c596d04b4a466dc13011f241e85b150731ddad3545dec8d925b8f5ffd6e2a4a"
+      "content_hash": "sha256:e57e3fe5f2f6401147e30889840b257825ea54443226ce725cddd280895d288f"
     }
   }
 }

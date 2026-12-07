@@ -67,7 +67,7 @@ points cannot drift apart. Per (corner, temp, stored value):
                              decay starts from, and the reference the
                              sense-margin threshold is taken below.
   dvdt_hold_start_v_per_s    Secant slope of V(sn) over the first 2 % of the
-                             hold window.
+                             hold window (HOLD_SLOPE_WINDOW_FRACTION).
   t_ret_tran_s               SIMULATED time, from THOLD_START, for V(sn) to
                              fall by delta_v (default 0.9 V) -- linearly
                              interpolated between the two bracketing
@@ -90,6 +90,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime
+import math
 import re
 import subprocess
 import sys
@@ -183,6 +184,13 @@ HOLD_WINDOW_ATTEMPTS = 3
 # asymptotically; growing the window would never resolve it, so it is
 # reported as unreachable rather than retried.
 THRESHOLD_FLOOR_V = 0.05
+
+# dvdt_hold_start_v_per_s is the secant slope of V(sn) over the first
+# HOLD_SLOPE_WINDOW_FRACTION of the hold window -- the interval the README
+# defines t_ret_linear_extrap_s on. The single definition behind this
+# driver's measure(), the generator's slope-end `.meas` card and the batch
+# reducer's divisor: the sample instant and the divisor must move together.
+HOLD_SLOPE_WINDOW_FRACTION = 0.02
 
 CSV_FIELDS = [
     "timestamp_utc",
@@ -363,20 +371,24 @@ def check_env(ngspice_lib: Path) -> bool:
     return ok
 
 
-def load_leakage_by_point() -> dict[tuple[str, int], float]:
+def load_leakage_by_point(
+    path: Path = LEAKAGE_CSV, pin: str = PDK_OPEN_PDKS_COMMIT
+) -> dict[tuple[str, int], float]:
     """Worst (maximum) recorded DC leakage per (corner, temp_c) from
     sim/leakage/results/leakage_results.csv, over rows of the CURRENT PDK pin
     only (the file also holds the historical c6d73a3 block). Used ONLY to
     size the hold-phase simulation window -- never as a reported result."""
     table: dict[tuple[str, int], float] = {}
-    with LEAKAGE_CSV.open(newline="") as f:
+    with Path(path).open(newline="") as f:
         for row in csv.DictReader(f):
-            if not str(row.get("pdk_open_pdks_commit", "")).startswith(PDK_OPEN_PDKS_COMMIT[:7]):
+            if not str(row.get("pdk_open_pdks_commit", "")).startswith(pin[:7]):
                 continue
             try:
                 key = (row["corner"], int(row["temp_c"]))
                 val = float(row["ileak_a"])
-            except (KeyError, ValueError):
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not math.isfinite(val):
                 continue
             if key not in table or val > table[key]:
                 table[key] = val
@@ -386,6 +398,21 @@ def load_leakage_by_point() -> dict[tuple[str, int], float]:
 # --------------------------------------------------------------------------
 # one .tran run
 # --------------------------------------------------------------------------
+
+
+def stimulus_substitutions(
+    vrbl: float, vbl_data: float, vsn_init: float, c_sn_f: float | None,
+) -> dict[str, str]:
+    """Literal template values shared by local, batch and PEX stimulus cards."""
+    values = {
+        "@@VRBL@@": f"{vrbl:.6f}",
+        "@@VBL_DATA@@": f"{vbl_data:.6f}",
+        "@@VSN_INIT@@": f"{vsn_init:.6f}",
+        "@@TSTEP@@": TSTEP,
+    }
+    if c_sn_f is not None:
+        values["@@C_SN_F@@"] = f"{c_sn_f:.6e}"
+    return values
 
 
 def render_netlist(
@@ -406,11 +433,7 @@ def render_netlist(
         "@@CORNER@@": corner,
         "@@TEMP_C@@": str(temp_c),
         "@@DESIGN_NETLIST@@": str(DESIGN_NETLIST),
-        "@@C_SN_F@@": f"{c_sn_f:.6e}",
-        "@@VRBL@@": f"{vrbl:.6f}",
-        "@@VBL_DATA@@": f"{vbl_data:.6f}",
-        "@@VSN_INIT@@": f"{vsn_init:.6f}",
-        "@@TSTEP@@": TSTEP,
+        **stimulus_substitutions(vrbl, vbl_data, vsn_init, c_sn_f),
         "@@TSTOP@@": f"{tstop:.6e}",
         "@@TMAX@@": f"{tmax:.6e}",
         "@@OUT@@": str(out_path),
@@ -480,6 +503,36 @@ def read_phase_window(params: dict[str, float]) -> tuple[float, float]:
     return params["THOLD_START"], params["TEDGE"] / READ_TMAX_DIVISOR
 
 
+def seed_hold_window(
+    ileak_a: float, c_sn_ff: float, delta_v: float = DEFAULT_DELTA_V
+) -> float:
+    """The hold window's seed: HOLD_WINDOW_SLACK x the analytic estimate
+    (C_SN + C_INTRINSIC_EST_FF) * delta_V / I_leak, clamped to
+    [HOLD_WINDOW_MIN_S, HOLD_WINDOW_MAX_S]. The single definition shared by
+    this driver's grow loop and gen_bitcell_transient's fixed window."""
+    c_est_f = (c_sn_ff + C_INTRINSIC_EST_FF) * 1e-15
+    return min(
+        max(HOLD_WINDOW_SLACK * c_est_f * delta_v / ileak_a, HOLD_WINDOW_MIN_S),
+        HOLD_WINDOW_MAX_S,
+    )
+
+
+def tmax_for(window: float) -> float:
+    """The long `.tran`'s tmax, clamped from the hold window (see
+    TMAX_DIVISOR above)."""
+    return min(max(window / TMAX_DIVISOR, TMAX_MIN_S), TMAX_MAX_S)
+
+
+def read_sample_instants(params: dict[str, float]) -> tuple[float, float]:
+    """(t_pre_read, t_read_end): the read-phase sampling instants, each a
+    settle time of 5 x TEDGE before the read wordline's rising / falling
+    edge (in units of the deck's own edge time, so it tracks TEDGE: after
+    the previous transition completed, before the next begins). The single
+    definition behind this driver's samples AND the generator's read-phase
+    `.meas` cards, so deck and driver cannot sample at different instants."""
+    return params["TRWL_ON"] - 5 * params["TEDGE"], params["TRWL_OFF"] - 5 * params["TEDGE"]
+
+
 def measure_read_currents(
     t: list[float], irbl: list[float], params: dict[str, float]
 ) -> tuple[float, float]:
@@ -490,8 +543,7 @@ def measure_read_currents(
     bitline, so magnitudes are reported; see the README for the sign
     convention this discards.
     """
-    t_pre_read = params["TRWL_ON"] - 5 * params["TEDGE"]
-    t_read_end = params["TRWL_OFF"] - 5 * params["TEDGE"]
+    t_pre_read, t_read_end = read_sample_instants(params)
     i_desel = abs(interp_at(t, irbl, t_pre_read))
     i_read = abs(interp_at(t, irbl, t_read_end))
     return i_desel, i_read
@@ -500,7 +552,6 @@ def measure_read_currents(
 def measure(
     t: list[float],
     vsn: list[float],
-    irbl: list[float],
     params: dict[str, float],
     hold_window: float,
     delta_v: float,
@@ -512,12 +563,7 @@ def measure(
     All instants come from `params` (the template's own `.param` block).
     """
     t_hold = params["THOLD_START"]
-    # Sample a short settle time before each falling/rising edge, expressed
-    # in units of the deck's own edge time so it tracks TEDGE: 5*TEDGE
-    # after the previous transition has completed and before the next one
-    # begins.
-    t_pre_read = params["TRWL_ON"] - 5 * params["TEDGE"]
-    t_read_end = params["TRWL_OFF"] - 5 * params["TEDGE"]
+    t_pre_read, t_read_end = read_sample_instants(params)
 
     v_end_wl = interp_at(t, vsn, params["TWL_OFF"])
     v_settled = interp_at(t, vsn, t_pre_read)
@@ -525,7 +571,7 @@ def measure(
     v_hold_start = interp_at(t, vsn, t_hold)
     v_hold_end = interp_at(t, vsn, t_hold + hold_window)
 
-    slope_window = 0.02 * hold_window
+    slope_window = HOLD_SLOPE_WINDOW_FRACTION * hold_window
     dvdt = (interp_at(t, vsn, t_hold + slope_window) - v_hold_start) / slope_window
 
     threshold = v_hold_start - delta_v
@@ -541,7 +587,6 @@ def measure(
         "v_sn_end_wl_pulse_v": v_end_wl,
         "v_sn_after_write_settled_v": v_settled,
         "v_sn_read_gate_v": v_read_gate,
-        "v_sn_read_disturb_v": v_hold_start - v_settled,
         "v_sn_hold_start_v": v_hold_start,
         "v_sn_hold_end_v": v_hold_end,
         "dvdt_hold_start_v_per_s": dvdt,
@@ -581,9 +626,9 @@ def run_point(
         tmax = (
             tmax_override
             if tmax_override is not None
-            else min(max(hold_window / TMAX_DIVISOR, TMAX_MIN_S), TMAX_MAX_S)
+            else tmax_for(hold_window)
         )
-        t, vsn, irbl = run_tran(
+        t, vsn, _irbl = run_tran(
             ngspice_lib,
             corner,
             temp_c,
@@ -595,7 +640,7 @@ def run_point(
             tmax,
             f"{corner}_{temp_c}_d{stored}",
         )
-        m = measure(t, vsn, irbl, params, hold_window, delta_v)
+        m = measure(t, vsn, params, hold_window, delta_v)
         done = (
             not m["threshold_reachable"]
             or m["t_ret_tran_s"] is not None
@@ -631,6 +676,50 @@ def run_point(
 
 def fmt(value, spec: str = "{:.6e}") -> str:
     return "" if value is None else spec.format(value)
+
+
+def build_csv_row(
+    prov: dict, params: dict[str, float], m: dict, *, tmax: float, tstop: float,
+    hold_window: float, delta_v: float, ratio: float | None, notes: str,
+) -> dict:
+    """One results/bitcell_transient_results.csv row, built once for this
+    driver's main() and the batch reducer (reduce_bitcell_transient.
+    build_rows) so the two paths cannot drift on the 31-column schema.
+    `prov` holds the per-run identity fields (the first 11 CSV_FIELDS, in
+    that order, `c_sn_ff` raw); `m` the raw per-point measurements as
+    measure() / measure_read_currents() name them -- the reducer supplies the
+    dvdt / current / t_ret entries it derives from the klt report. The
+    stored-'0' rule (both t_ret_* blank: no stored charge to decay) and the
+    |dvdt| guard on the extrapolation live here."""
+    stored, dvdt = prov["stored_value"], m["dvdt_hold_start_v_per_s"]
+    return {
+        **prov,
+        "c_sn_ff": f"{prov['c_sn_ff']:.6f}",
+        "t_edge_ns": round(params["TEDGE"] * 1e9, 6),
+        "t_wl_pulse_ns": round((params["TWL_OFF"] - params["TWL_ON"]) * 1e9, 6),
+        "t_rwl_pulse_ns": round((params["TRWL_OFF"] - params["TRWL_ON"]) * 1e9, 6),
+        "tmax_s": f"{tmax:.6e}",
+        "tstop_s": f"{tstop:.6e}",
+        "v_sn_end_wl_pulse_v": f"{m['v_sn_end_wl_pulse_v']:.6f}",
+        "v_sn_after_write_settled_v": f"{m['v_sn_after_write_settled_v']:.6f}",
+        "v_sn_read_gate_v": f"{m['v_sn_read_gate_v']:.6f}",
+        "i_read_a": f"{m['i_read_a']:.6e}",
+        "i_rbl_deselect_a": f"{m['i_rbl_deselect_a']:.6e}",
+        "i_read_ratio_1_over_0": fmt(ratio),
+        "v_sn_read_disturb_v": (
+            f"{m['v_sn_hold_start_v'] - m['v_sn_after_write_settled_v']:.6f}"
+        ),
+        "v_sn_hold_start_v": f"{m['v_sn_hold_start_v']:.6f}",
+        "v_sn_hold_end_v": f"{m['v_sn_hold_end_v']:.6f}",
+        "hold_window_s": f"{hold_window:.6e}",
+        "dvdt_hold_start_v_per_s": f"{dvdt:.6e}",
+        "delta_v_sense_margin_v_ASSUMPTION": delta_v,
+        "t_ret_tran_s": fmt(m["t_ret_tran_s"]) if stored == 1 else "",
+        "t_ret_linear_extrap_s": (
+            fmt(delta_v / abs(dvdt)) if stored == 1 and abs(dvdt) > 1e-3 else ""
+        ),
+        "notes": notes,
+    }
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -796,11 +885,7 @@ def main(argv: list[str] | None = None) -> int:
                     f"no leakage row for corner={corner} temp_c={temp_c} in "
                     f"{LEAKAGE_CSV} -- needed to size the hold window"
                 )
-            c_est_f = (c_sn_ff + C_INTRINSIC_EST_FF) * 1e-15
-            hold_window = min(
-                max(HOLD_WINDOW_SLACK * c_est_f * delta_v / ileak, HOLD_WINDOW_MIN_S),
-                HOLD_WINDOW_MAX_S,
-            )
+            hold_window = seed_hold_window(ileak, c_sn_ff, delta_v)
 
             m1, hold_window, tstop, tmax = run_point(
                 ngspice_lib,
@@ -887,47 +972,16 @@ def main(argv: list[str] | None = None) -> int:
                         "v_sn_hold_end_v records where the node actually sat at the "
                         "end of the same hold window the stored-'1' run used"
                     )
-                row = {
-                    "timestamp_utc": timestamp,
-                    "repo_git_sha": sha,
-                    "pdk_open_pdks_commit": PDK_OPEN_PDKS_COMMIT,
-                    "ngspice_version": ver,
-                    "corner": corner,
-                    "temp_c": temp_c,
-                    "stored_value": stored,
-                    "c_sn_ff": f"{c_sn_ff:.6f}",
-                    "c_sn_source": "extracted" if args.c_sn_ff is None else "override",
-                    "vdd_v": vdd,
-                    "vrbl_bias_v": vrbl,
-                    "t_edge_ns": round(params["TEDGE"] * 1e9, 6),
-                    "t_wl_pulse_ns": round(
-                        (params["TWL_OFF"] - params["TWL_ON"]) * 1e9, 6
-                    ),
-                    "t_rwl_pulse_ns": round(
-                        (params["TRWL_OFF"] - params["TRWL_ON"]) * 1e9, 6
-                    ),
-                    "tmax_s": f"{tmax_i:.6e}",
-                    "tstop_s": f"{tstop_i:.6e}",
-                    "v_sn_end_wl_pulse_v": f"{m['v_sn_end_wl_pulse_v']:.6f}",
-                    "v_sn_after_write_settled_v": f"{m['v_sn_after_write_settled_v']:.6f}",
-                    "v_sn_read_gate_v": f"{m['v_sn_read_gate_v']:.6f}",
-                    "i_read_a": f"{m['i_read_a']:.6e}",
-                    "i_rbl_deselect_a": f"{m['i_rbl_deselect_a']:.6e}",
-                    "i_read_ratio_1_over_0": fmt(ratio),
-                    "v_sn_read_disturb_v": f"{m['v_sn_read_disturb_v']:.6f}",
-                    "v_sn_hold_start_v": f"{m['v_sn_hold_start_v']:.6f}",
-                    "v_sn_hold_end_v": f"{m['v_sn_hold_end_v']:.6f}",
-                    "hold_window_s": f"{hold_window:.6e}",
-                    "dvdt_hold_start_v_per_s": f"{m['dvdt_hold_start_v_per_s']:.6e}",
-                    "delta_v_sense_margin_v_ASSUMPTION": delta_v,
-                    "t_ret_tran_s": fmt(m["t_ret_tran_s"]) if stored == 1 else "",
-                    "t_ret_linear_extrap_s": (
-                        fmt(delta_v / abs(m["dvdt_hold_start_v_per_s"]))
-                        if stored == 1 and abs(m["dvdt_hold_start_v_per_s"]) > 1e-3
-                        else ""
-                    ),
-                    "notes": "; ".join(notes),
-                }
+                row = build_csv_row(
+                    {"timestamp_utc": timestamp, "repo_git_sha": sha,
+                     "pdk_open_pdks_commit": PDK_OPEN_PDKS_COMMIT, "ngspice_version": ver,
+                     "corner": corner, "temp_c": temp_c, "stored_value": stored,
+                     "c_sn_ff": c_sn_ff,
+                     "c_sn_source": "extracted" if args.c_sn_ff is None else "override",
+                     "vdd_v": vdd, "vrbl_bias_v": vrbl},
+                    params, m, tmax=tmax_i, tstop=tstop_i, hold_window=hold_window,
+                    delta_v=delta_v, ratio=ratio, notes="; ".join(notes),
+                )
                 append_result(RESULTS_CSV, CSV_FIELDS, row)
                 n_written += 1
 

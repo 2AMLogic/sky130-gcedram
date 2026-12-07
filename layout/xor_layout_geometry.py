@@ -89,7 +89,6 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
-import subprocess
 import sys
 from pathlib import Path
 from typing import Any
@@ -341,14 +340,6 @@ def toolchain_stamp(python: str | None) -> dict[str, Any] | None:
     }
 
 
-def git_source() -> dict[str, Any]:
-    def run(*a):
-        p = subprocess.run(["git", "-C", str(REPO_ROOT), *a], capture_output=True, text=True)
-        return p.stdout.strip() if p.returncode == 0 else None
-    status = run("status", "--porcelain")
-    return {"commit": run("rev-parse", "HEAD"), "dirty": bool(status) if status is not None else None}
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -385,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
         "measurement": "flattened per-layer-datatype XOR, bounding box and label set of one top cell "
                        "in two GDS streams; hierarchy- and structure-name-insensitive by construction",
         "note": args.note,
-        "source": git_source(),
+        "source": T.git_source(),
         "top_cell": args.top,
         "streams": {
             "committed": {"path": repo_relative(args.committed), "sha256": sha256_prefixed(args.committed)},
