@@ -403,6 +403,22 @@ def deck_cards(text: str) -> Iterator[str]:
         yield card
 
 
+def diode_model_field(fields: list[str], declared_models: Collection[str]) -> int | None:
+    """Locate the model after two or three nodes, or flag competing declarations."""
+    if len(fields) == 4:
+        return 3
+
+    next_field = fields[4].lower()
+    if next_field in {"off", "thermal"} or SPICE_VALUE.fullmatch(next_field):
+        # This looks like a two-node diode with a positional option. A
+        # declaration under the option's name makes the form ambiguous.
+        return None if next_field in declared_models else 3
+
+    # A bare name after the third node must be the model. If that node is
+    # itself a declared .model name, ngspice may resolve that name first.
+    return None if fields[3].lower() in declared_models else 4
+
+
 def deck_model_candidates(
     text: str, known_blocks: Collection[str] = (), pdk_models: Collection[str] = ()
 ) -> list[tuple[str, str]]:
@@ -410,7 +426,9 @@ def deck_model_candidates(
     devices = []
     local_models = set()
     subckt_depth = 0
-    for card in deck_cards(text):
+    conditional_depth = 0
+    first_line = strip_comment_tails(text.partition("\n")[0]).strip()
+    for index, card in enumerate(deck_cards(text)):
         letter = card[0].lower()
         if letter == ".":
             fields = card.split(maxsplit=2)
@@ -419,9 +437,19 @@ def deck_model_candidates(
                 subckt_depth += 1
             elif directive == ".ends":
                 subckt_depth -= 1
-            elif directive == ".model" and subckt_depth == 0 and len(fields) == 3:
+            elif directive.partition("(")[0] == ".if":
+                conditional_depth += 1
+            elif directive == ".endif":
+                conditional_depth -= 1
+            elif (directive == ".model" and len(fields) == 3
+                  and subckt_depth == 0 and conditional_depth == 0):
                 local_models.add(fields[1])
         elif letter not in "vi":
+            # A short plain-text first line can be an implicit title. A and X
+            # cards can have very few fields, so keep those for device parsing.
+            if (index == 0 and card == first_line and letter not in "ax"
+                    and re.fullmatch(r"[A-Za-z]{2,}(?:\s+[A-Za-z]+){1,2}", card)):
+                continue
             devices.append(card)
 
     refs = []
@@ -441,17 +469,14 @@ def deck_model_candidates(
         ):
             model = fields[5]
         elif letter == "d" and len(fields) >= 4:
-            # A diode can have a third (thermal) node before its .model or a
-            # positional area/flag after it. Only .model declarations resolve
-            # the field, and the choice must agree across the closures.
-            candidates = set()
-            for field in fields[3:5]:
-                candidates.update(declared_models.get(field.lower(), ()))
+            field = diode_model_field(fields, declared_models)
+            if field is None:
+                raise fail(f"cannot identify the model for deck card: {card[:100]}")
+            model = fields[field]
+            candidates = declared_models.get(model.lower(), set())
             if len(candidates) == 1:
-                model = candidates.pop()
-            elif not candidates and len(fields) == 4 and fields[3] not in known_blocks:
-                model = fields[3]  # unambiguous field for the missing-model check
-            else:
+                model = next(iter(candidates))
+            elif candidates or model in known_blocks:
                 raise fail(f"cannot identify the model for deck card: {card[:100]}")
         elif letter in FIXED_MODEL_FIELD and len(fields) > FIXED_MODEL_FIELD[letter]:
             model = fields[FIXED_MODEL_FIELD[letter]]

@@ -335,10 +335,14 @@ class DeckModelReferences(Base):
         self.assertEqual([m["name"] for m in record["instantiated_models"]], ["dmod"])
 
     def test_missing_thermal_diode_model_is_an_error(self):
-        models = ".subckt tj a b\nR1 a b 1k\n.ends\n"
-        card = "D1 1 0 tj missing thermal"
-        self.compare(card, models, models, 2)
-        self.assertIn(card, self.fx.last_output)
+        card = "D1 n 0 tj missing thermal"
+        for models in (
+            ".subckt tj a b\nR1 a b 1k\n.ends\n",
+            ".model tj d(is=1p)\n",
+        ):
+            with self.subTest(models=models):
+                self.compare(card, models, models, 2)
+                self.assertIn(card, self.fx.last_output)
 
     def test_diode_model_position_differs_between_trees(self):
         card = "D1 a k TJ off"
@@ -350,6 +354,14 @@ class DeckModelReferences(Base):
         models = ".model dev d(is=1p)\n"
         record = self.compare(deck, models, models.replace("is=1p", "is=2p"), 1)
         self.assertEqual([m["name"] for m in record["instantiated_models"]], ["dev"])
+
+    def test_deck_title_before_diode(self):
+        deck = "Diode test\nVtest n 0 0.5\nD1 n 0 dmod\n"
+        models = ".model dmod d(is=1p)\n"
+        record = self.compare(deck, models, models.replace("is=1p", "is=2p"), 1)
+        self.assertEqual(
+            record["sections"]["tt"]["inside_deltas"]["blocks"], ["dmod"]
+        )
 
     def test_bare_device_cards_compare_the_full_model_name(self):
         for card, model in (
@@ -366,18 +378,29 @@ class DeckModelReferences(Base):
                 )
 
     def test_unknown_device_form_is_an_input_error(self):
-        self.compare(
-            "A1 in out custom.0\n",
-            ".model custom.0 custom gain=1\n",
-            ".model custom.0 custom gain=2\n",
-            2,
-        )
-        self.assertIn("A1 in out custom.0", self.fx.last_output)
+        for card in ("A1 in out custom.0", "Amplifier in custom"):
+            with self.subTest(card=card):
+                self.compare(
+                    f"{card}\n",
+                    ".model custom.0 custom gain=1\n.model custom custom gain=1\n",
+                    ".model custom.0 custom gain=2\n.model custom custom gain=2\n",
+                    2,
+                )
+                self.assertIn(card, self.fx.last_output)
 
     def test_switch_can_use_model_defined_later_in_deck(self):
         deck = "S1 a b ctl 0 swpre\n.model swpre sw(ron=1)\n"
         record = self.compare(deck, "", "", 0)
         self.assertEqual(record["instantiated_models"], [])
+
+    def test_conditional_local_model_cannot_supply_required_model(self):
+        card = "M1 n n 0 0 dev L=1u W=1u"
+        model = ".model dev nmos(vto=.3)"
+        for declaration in (f".if (0)\n{model}\n.endif",
+                            f".if (1)\n.if (0)\n.endif\n.else\n{model}\n.endif"):
+            with self.subTest(declaration=declaration):
+                self.compare(f"{card}\n{declaration}\n", "", "", 2)
+                self.assertIn(card, self.fx.last_output)
 
 
 class InSetParamFailsDirectAndTransitive(Base):

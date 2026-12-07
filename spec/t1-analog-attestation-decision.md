@@ -9,6 +9,11 @@ re-attested. `t1_met_count` goes from 3 to **6** (analog items 2, 3, 4, 9, 10,
 Tool: klayout-tools 0.8.0, the pin in `.github/workflows/signoff.yml`. This
 change does not touch that pin or any `layout/*.result.json`.
 
+When a PR changes files hashed by a T1 envelope, follow the
+[fleet re-attestation rule](https://github.com/2AMLogic/2am/issues/9390).
+Regenerate the envelope with the pinned klt in a separate commit in the same
+PR, and record the affected files and the old and new hashes in the PR body.
+
 ## What is attested
 
 | Item | Inventory / envelope | Binds | Re-attest |
