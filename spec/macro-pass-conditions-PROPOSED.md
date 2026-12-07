@@ -250,8 +250,11 @@ and 3 µV used above (the same construction would give about 0.14 mV + 5.05 mV
 ≈ 5.2 mV there). Any grade at `sf`/125 °C or another hot corner that depends on
 a precharge-held-to-post-release bound must use that corner's own measured
 bound; none is established here, and the hot stored-'1' readings (above 1.2 V)
-sit far above the floor in any case. The aged groups have no after-write sample
-in the CSV, so their post-release drift is **not measured**; the aged cold FAIL
+sit far above the floor in any case. The aged groups' after-write sample (for
+example 0.869663 V at `fs`/−40 °C, row 0, pattern `0001`) precedes their
+precharge-held sample by about 4.95 µs (aged `T_READ` = 5050.945 ns against 110 ns
+fresh), so it yields no local drift slope at the pre-read instant and their
+post-release drift is **not measured**; the aged cold FAIL
 grades rest on the shortfall being larger than any bound the fresh data suggests,
 not on an aged-age slope.
 
@@ -1030,7 +1033,7 @@ finding
 
 **The −40 °C target remains unmet.** The proposed boost clears the sampled
 column checks for 2a and 2b, and its precharge-held 2d reading is above the floor;
-the post-write endpoint is ungraded until the settled sample exists, and the pre-read endpoint is above the floor by more than that corner's pre-read bound (section 1) (section 1). No 2d grade is inferred from the 99.5 ns reading, which is reported as an observation (Q9). For 2c, the replay deck grounds the write
+the post-write endpoint is ungraded until the settled sample exists, and the pre-read endpoint is above the floor by more than that corner's pre-read bound (section 1). No 2d grade is inferred from the 99.5 ns reading, which is reported as an observation (Q9). For 2c, the replay deck grounds the write
 gates and initializes all four storage nodes from the separate column run.
 Its latch-decision pass applies to those supplied levels. The integrated
 write–hold–read grade remains open, including a full 5.03 µs hold from
