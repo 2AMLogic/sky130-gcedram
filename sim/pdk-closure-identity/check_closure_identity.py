@@ -376,6 +376,8 @@ def sha256s(multiset: list[str]) -> list[str]:
 # Deck parsing
 # --------------------------------------------------------------------------
 
+# Sources, mutual couplings and lines never carry a PDK model name.
+BEHAVIOURAL_SOURCES = "efghkt"
 FIXED_MODEL_FIELD = {"j": 4, "s": 5, "w": 4}
 SPICE_VALUE = re.compile(
     r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?[a-z]*"
@@ -429,6 +431,10 @@ def deck_model_candidates(
     conditional_depth = 0
     first_line = strip_comment_tails(text.partition("\n")[0]).strip()
     for index, card in enumerate(deck_cards(text)):
+        # ngspice reads the first line of a top-level netlist as its title,
+        # whatever its shape; a comment first line is skipped by deck_cards.
+        if index == 0 and card == first_line:
+            continue
         letter = card[0].lower()
         if letter == ".":
             fields = card.split(maxsplit=2)
@@ -444,12 +450,7 @@ def deck_model_candidates(
             elif (directive == ".model" and len(fields) == 3
                   and subckt_depth == 0 and conditional_depth == 0):
                 local_models.add(fields[1])
-        elif letter not in "vi":
-            # A short plain-text first line can be an implicit title. A and X
-            # cards can have very few fields, so keep those for device parsing.
-            if (index == 0 and card == first_line and letter not in "ax"
-                    and re.fullmatch(r"[A-Za-z]{2,}(?:\s+[A-Za-z]+){1,2}", card)):
-                continue
+        elif letter not in "vi" + BEHAVIOURAL_SOURCES:
             devices.append(card)
 
     refs = []

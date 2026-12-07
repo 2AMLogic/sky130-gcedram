@@ -266,7 +266,7 @@ class InSetModelDeltaFails(Base):
 
 class DeckModelReferences(Base):
     def compare(self, deck, models_a, models_b, expected_rc):
-        self.fx.deck = deck
+        self.fx.deck = "* synthetic deck\n" + deck
         self.fx.make_request()
         path = "libs.tech/combined/models.spice"
         entry = entry_with({"tt": ["models.spice"]})
@@ -355,13 +355,25 @@ class DeckModelReferences(Base):
         record = self.compare(deck, models, models.replace("is=1p", "is=2p"), 1)
         self.assertEqual([m["name"] for m in record["instantiated_models"]], ["dev"])
 
-    def test_deck_title_before_diode(self):
-        deck = "Diode test\nVtest n 0 0.5\nD1 n 0 dmod\n"
+    def test_any_first_line_is_the_title(self):
         models = ".model dmod d(is=1p)\n"
-        record = self.compare(deck, models, models.replace("is=1p", "is=2p"), 1)
-        self.assertEqual(
-            record["sections"]["tt"]["inside_deltas"]["blocks"], ["dmod"]
-        )
+        for title in ("Diode test", "Diode test 27C", "Gain cell retention testbench",
+                      "Retention testbench (ss, 125C)", "diode_leakage_tb",
+                      "Loaded column refresh bound sel0"):
+            with self.subTest(title=title):
+                self.fx.deck = f"{title}\nVtest n 0 0.5\nD1 n 0 dmod\n"
+                self.fx.make_request()
+                path = "libs.tech/combined/models.spice"
+                entry = entry_with({"tt": ["models.spice"]})
+                self.fx.build_roots({path: models},
+                                    {path: models.replace("is=1p", "is=2p")},
+                                    entry, entry)
+                self.assertEqual(self.fx.run(), 1, self.fx.last_output)
+
+    def test_behavioural_sources_are_not_model_cards(self):
+        models = ".model dmod d(is=1p)\n"
+        deck = "E1 amp 0 d 0 2.0\nD1 n 0 dmod\n"
+        self.compare(deck, models, models.replace("is=1p", "is=2p"), 1)
 
     def test_bare_device_cards_compare_the_full_model_name(self):
         for card, model in (
@@ -614,12 +626,12 @@ class DeckModelCandidates(unittest.TestCase):
 
     def test_x_card_with_params(self):
         cands = C.deck_model_candidates(
-            "XM_WR a b c GND sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 m=1")
+            "* title\nXM_WR a b c GND sky130_fd_pr__nfet_01v8 L=0.15 W=0.42 m=1")
         self.assertEqual([c for c, _ in cands],
                          ["sky130_fd_pr__nfet_01v8"])
 
     def test_m_card_positional(self):
-        cands = C.deck_model_candidates("M1 d g s b my_nfet")
+        cands = C.deck_model_candidates("* title\nM1 d g s b my_nfet")
         self.assertEqual([c for c, _ in cands], ["my_nfet"])
 
     def test_ignored_lines(self):
