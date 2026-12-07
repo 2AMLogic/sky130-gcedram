@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/digital-regressions.yml",
         "passed": true,
-        "content_hash": "sha256:03cb1816a60eb89044db4322b52d32776ed4cda073e3373728b423a4709ddf0a"
+        "content_hash": "sha256:d5dfdf44c96491611822fa4d345aad16bda22a38c0fcd8e04f6074bba51b0e41"
       },
       {
         "check": "present",
@@ -59,7 +59,7 @@
         "role": "hygiene",
         "path": "digital/ci/run_digital_regressions.sh",
         "passed": true,
-        "content_hash": "sha256:afefee7e73827e071167c47f74abff2391a02c43a9ab45c75b632f0f3216d885"
+        "content_hash": "sha256:4f5cee5f2e9843d1c5fae24c76d1cffa234e0ed7919e7424c9d9f97abc54b7b2"
       },
       {
         "check": "present",
