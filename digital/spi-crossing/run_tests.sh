@@ -27,9 +27,9 @@ for combo in "3700 130 4" "370 610 4" "500 0 4" "10000 500 4" "1300 870 4" "370 
   read -r half phase gap <<< "$combo"
   build_tb "$half" "$phase" "$gap" 0 || { fail=1; continue; }
   out="$(vvp -n "$build/t.vvp")"
-  echo "[half=$half phase=$phase gap=$gap] $(echo "$out" | grep -E "^(SUMMARY|TB_RESULT)" | tr '\n' ' ')"
-  echo "$out" | grep -q '^TB_RESULT: PASS' || { echo "$out" | grep -E '^(LOSS|DUP|STALE|MISMATCH|BUSY|TORN|RESET|REFUSE|LATENCY)' | head -5; fail=1; }
-  if echo "$out" | grep -q '^T5_MAILBOX_REFUSALS=2$'; then
+  echo "[half=$half phase=$phase gap=$gap] $(grep -E "^(SUMMARY|TB_RESULT)" <<<"$out" | tr '\n' ' ')"
+  grep -q '^TB_RESULT: PASS' <<<"$out" || { grep -E '^(LOSS|DUP|STALE|MISMATCH|BUSY|TORN|RESET|REFUSE|LATENCY)' <<<"$out" | head -5; fail=1; }
+  if grep -q '^T5_MAILBOX_REFUSALS=2$' <<<"$out"; then
     echo "[half=$half phase=$phase gap=$gap] T5 mailbox refusal path exercised (2 refusals, scoreboard clean)"
   else
     echo "[half=$half phase=$phase gap=$gap] T5 MAILBOX REFUSAL PATH NOT EXERCISED"; fail=1
@@ -41,9 +41,9 @@ for combo in "370 610 4" "500 0 4" "800 300 4" "3700 130 4"; do
   read -r half phase gap <<< "$combo"
   build_tb "$half" "$phase" "$gap" 1 || { fail=1; continue; }
   out="$(vvp -n "$build/t.vvp")"
-  echo "$out" | grep -E '^(LOSS|DUP|STALE)' | sed 's/ a=.*//' | sort | uniq -c | sort -rn | head -4 | sed "s/^/[neg half=$half] /"
-  if echo "$out" | grep -q '^TB_RESULT: FAIL' && echo "$out" | grep -qE '^(LOSS|DUP|STALE)' \
-     && echo "$out" | grep -qE '^(LOSS mailbox requests|DUP mailbox requests|STALE/MISMATCH bundle)'; then
+  grep -E '^(LOSS|DUP|STALE)' <<<"$out" | sed 's/ a=.*//' | sort | uniq -c | sort -rn | head -4 | sed "s/^/[neg half=$half] /"
+  if grep -q '^TB_RESULT: FAIL' <<<"$out" && grep -qE '^(LOSS|DUP|STALE)' <<<"$out" \
+     && grep -qE '^(LOSS mailbox requests|DUP mailbox requests|STALE/MISMATCH bundle)' <<<"$out"; then
     echo "[neg half=$half phase=$phase] expected failure observed"
   else
     echo "[neg half=$half phase=$phase] NEGATIVE CONTROL DID NOT FAIL AS REQUIRED"; fail=1
