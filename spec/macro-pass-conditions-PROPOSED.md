@@ -253,10 +253,10 @@ corners until a matching sample or a justified bound exists. The aged groups' af
 example 0.869663 V at `fs`/−40 °C, row 0, pattern `0001`) precedes their
 precharge-held sample by about 4.95 µs (aged `T_READ` = 5050.945 ns against 110 ns
 fresh), so it yields no local drift slope at the pre-read instant and their
-post-release drift is **not measured**. The aged cold FAIL
-grades apply the fresh cold bound to aged cases, which is an **inference**
-(the shortfall is larger than any bound the fresh data suggests); it is not a
-measured aged-age slope.
+post-release drift is **not measured**. The fresh cold bound is **not**
+carried to aged cases, because doing so would be an **inference** and not a
+measured aged-age slope; the aged post-release endpoint is therefore
+**ungraded**, and no aged cold FAIL grade is asserted.
 
 A fresh precharge-held reading on the design card at 0.955559 fF that sits
 below 0.9 V by more than the −40 °C bound (about 7 µV) is a **graded FAIL of
