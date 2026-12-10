@@ -48,8 +48,21 @@ Committed 10 ns-sense (contract) basis, run `20261120T024342Z`, 10 corners
 [`refresh_overhead_measured.csv`](../sim/refresh-overhead/results/refresh_overhead_measured.csv):
 
 Basis for the table: `sense_basis` `contract_10ns_sense`, `ASSUMED` `C_SN`
-(1.106463 fF, 2.0x margin factor, interval 5.029945 us). It is one of two
-bases the same run reports; the other is below.
+(1.106463 fF, 2.0x margin factor, interval 5.029945 us). It is one of **four**
+bases the same run reports (two `sense_basis` values x two `C_SN` values). The
+`C_SN` axis is covered below. The `sense_basis` axis has a second value:
+`min_searched_sense` (the shortest SENSE that decides correctly), where, at
+`FRAC` 0.95 and `ASSUMED` `C_SN`, `t_row_refresh_op` = 14 ns and 128 x 14 ns /
+5.029945 us = **35.63 %**, which **meets** the 50 % ceiling
+(`refresh_overhead_measured.csv`, run `20261120T024342Z`;
+[`sim/refresh-op/README.md`](../sim/refresh-op/README.md) "Slowest restricted
+corner and 3c" tabulates the same 14 ns / 35.6 % row). The graded row is
+therefore a FAIL on the contract basis only, not on every basis. The contract
+10 ns sense instant is the grading basis because the searched minimum SENSE
+is a property of the deck (ideal drivers, 100 mV reference separation, zero
+mismatch, 0.9 V pre-read), not a design claim: random offset would raise it,
+and the contract's 10 ns is the safer basis (`sim/refresh-op/README.md`,
+"Not shown / limits"). The 35.63 % figure is a sensitivity reading, not a pass.
 
 | `FRAC` | Role | Slowest corner(s), all tied at the maximum | `t_row_refresh_op` | Overhead at 128 rows | Against 50 % ceiling |
 |---|---|---|---:|---:|---|
