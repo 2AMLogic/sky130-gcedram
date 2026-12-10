@@ -96,7 +96,12 @@ basis. The contract
 is a property of the deck (ideal drivers, 100 mV reference separation, zero
 mismatch, 0.9 V pre-read), not a design claim: random offset would raise it,
 and the contract's 10 ns is the safer basis (`sim/refresh-op/README.md`,
-"Not shown / limits"). The 35.63 % figure is a sensitivity reading, not a pass.
+"Not shown / limits"). The 35.63 % figure is a sensitivity reading, not a pass. It is also
+basis-mixed in the same way as the headline: the same run, `FRAC` 0.95 and
+14 ns over the deck's own extracted `C_SN` interval (3.058260 us) is
+**58.60 %**, which **fails** the 50 % ceiling (`refresh_overhead_measured.csv`,
+`EXTRACTED (layout)` row, 128 rows). The searched-minimum sense passes only on
+the `ASSUMED`-`C_SN` interval.
 
 | `FRAC` | Role | Slowest corner(s), all tied at the maximum | `t_row_refresh_op` | Overhead at 128 rows | Against 50 % ceiling |
 |---|---|---|---:|---:|---|
@@ -112,38 +117,34 @@ The 92.08 % / 46.04 % figures above use the `EXTRACTED (layout)` interval
 (0.672741 fF, 3.058260 us), which row 3b already cites beside the ASSUMED
 one. The 55.98 % figure is specific to the `ASSUMED`-`C_SN` interval.
 
-### Write-path vs. interval gap (caveat, independent of `FRAC`)
+### Write-path vs. interval gap (open question, not quantified here)
 
 The 5.03 us interval is `C_SN x delta_V / I_leak` with `delta_V` = 0.9 V for a
 node written to `VDD` = 1.8 V, then the 2.0x margin factor
 ([`sim/retention/README.md`](../sim/retention/README.md); [`retention-refresh-budget.md`](retention-refresh-budget.md)).
 The measured written level never reaches 1.8 V: the NMOS write is
 sub-threshold-limited with no boosted WWL, so `SN_ref` (20 ns write) is
-1.13 V to 1.55 V across the ten corners. The interval's `delta_V` therefore
-presumes a start level the write path does not deliver, at **whatever `FRAC`
-is graded**. Recomputing the interval from the start level, using the
-retention-budget `I_leak` of each corner
-(`sim/leakage/results/leakage_results.csv`), `C_SN` 1.106463 fF and the 2.0x
-margin, at the two corners where it falls shortest:
+1.13 V to 1.55 V across the ten corners. The interval's start level therefore
+differs from the level the write path delivers, at **whatever `FRAC` is
+graded**.
 
-| Corner | `I_leak` (A) | `SN_ref` (V) | Interval at `FRAC` 0.95 | Interval at `FRAC` 1.00 | vs 5.03 us |
-|---|---:|---:|---:|---:|---|
-| sf/125 C | 9.898880e-11 | 1.55171 | 3.21 us | 3.64 us | short at both |
-| ff/125 C | 6.625805e-11 | 1.4991 | 4.38 us | 5.00 us | short at both |
-
-(for example `1.106463e-15 x (1.55171 - 0.9) / 9.89888e-11 / 2` = 3.64 us.) No
-`FRAC` in [0.90, 1.00] makes the ratified interval coherent with the measured
-written level at these two corners. At sf/125 C and `FRAC` 0.95, 128 x 22 ns /
-3.21 us would be about 88 %, not 55.98 %. This is a **write-path vs. interval
-item the ruling did not create**: choosing 0.95 does not cause it, and no
-choice of `FRAC` removes it. This record does not adopt the recomputed
-intervals: deriving `FRAC` from retention (option b) stays rejected and the
-interval is not changed. It is stated so that 55.98 % is not read as
-consistent with the written level it certifies; the disclosure makes the FAIL
-worse, not better. The sf/125 C level used above is the highest of the ten
-(the corner that sets the budget's `I_leak`); at fs/27 C, one of the four
-corners that set the graded 22 ns, `SN_ref` is 1.13388 V, so
-0.95 x `SN_ref` = 1.0772 V leaves 0.1772 V to the 0.9 V floor.
+**This record does not quantify the effect on the interval.** An earlier draft
+recomputed the interval with `I_leak` held at its 1.8 V `V_SN` value while the
+node decays from the lower written level, and concluded that the ratified
+interval is short at sf/125 C and ff/125 C (about 88 % overhead at sf/125 C).
+That derivation is withdrawn: the committed `I_leak` is the 1.8 V value, and
+`sim/retention/README.md` "Retention-time formula" states that the
+constant-current approximation *understates* retention, because leakage falls
+as `V_SN` falls. A constant-`I_leak` recomputation from a lower start level
+therefore cannot establish even the sign of the interval shortfall. Doing so
+needs leakage measured at the decaying `V_SN` against the shipped models, a
+committed netlist and write-up, which is new simulation and outside this
+record. No number is adopted from it: the ratified interval is not changed and
+no overhead figure other than those in the tables above is stated. The gap is
+a **write-path vs. interval item the ruling did not create**: choosing 0.95
+does not cause it, and no choice of `FRAC` removes it. For reference, at
+fs/27 C, one of the four corners that set the graded 22 ns, `SN_ref` is
+1.13388 V, so 0.95 x `SN_ref` = 1.0772 V leaves 0.1772 V to the 0.9 V floor.
 
 ### Controller-waveform evidence (open contract question)
 
@@ -175,6 +176,16 @@ The graded `t_row` is a **zero-mismatch, nominal-cell** figure
 Rows 3c and 6c bound a macro over `N_rows` cells, where the worst cell sets the
 refresh time; the restored-level spread under access-device Vt mismatch is not
 measured anywhere in this repo, and the array bound needs that tail.
+This is a grading precondition, not only a limit: until that spread is
+measured, the 22 ns is a nominal-cell lower bound on the array's `t_row`.
+
+The restore criterion is also **unevaluable at -40 C**. The committed
+`sim/refresh-op` run has no `SN_ref` there, so the ruled relative criterion
+(`FRAC` x `SN_ref`) cannot be applied at the cold third of row 6c's Q6-fallback
+15-point grid, and a purely relative criterion certifies no absolute margin
+where `SN_ref` itself falls with temperature. Row 6c grades at the >= 27 C
+points only, until an `SN_ref` is measured at -40 C or an absolute SN floor is
+ratified by decision record.
 
 ## Effect
 
@@ -182,5 +193,8 @@ measured anywhere in this repo, and the array bound needs that tail.
   beside it.
 - No threshold, corner set, status or committed result changes; `sim/` stays
   append-only.
+- Grading preconditions that remain open and bound every figure above: the
+  zero-mismatch nominal-cell `t_row` (no `N_rows` worst-cell tail), the absent
+  -40 C `SN_ref`, and the unquantified write-path vs. interval question.
 - Deriving the fraction from retention (option b), new simulation and
   ratifying the PROPOSED record are out of scope.
