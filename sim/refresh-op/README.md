@@ -61,7 +61,7 @@ study's `VDD`/2 stored level) and 1.0 V; stored '0' pre-read at -0.1 V and
   minimum is in that bracket, so t_row is an upper bound to within one step).
 * Ideal drivers; ideal 100 ohm precharge and WBL-connect switches; `C_RBL` =
   `C_WBL` = 10 fF (ASSUMPTION, not extracted; #88/#89 values are not yet
-  available); `C_SN` = 0.605354 fF (layout-extracted); reference = `VRBL` - 100 mV;
+  available); `C_SN` = 0.672741 fF (layout-extracted, post-#244; was 0.605354 fF, see the #249 re-run below); reference = `VRBL` - 100 mV;
   first-pass latch sizes; 4-row column; **no mismatch** (offset is in
   [`sim/sense-mismatch`](../sense-mismatch/README.md), not folded in here).
 
