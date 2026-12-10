@@ -17,10 +17,6 @@ bound on the tested points, not a continuous claim. "Absent" envelopes are repor
 """
 from __future__ import annotations
 
-import argparse
-import csv
-import hashlib
-import json
 import sys
 from pathlib import Path
 
@@ -32,13 +28,16 @@ sys.path.insert(0, str(REPO / "sim" / "refresh-op"))
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 from _evidence_common import load_json  # noqa: E402
 from _evidence_common import measurements_of  # noqa: E402
+from _evidence_common import PROPOSED_RANGE_SCOPE_REPLAY_PREFIX  # noqa: E402
+from _evidence_common import klt_provenance  # noqa: E402
+from _evidence_common import sha256_hex  # noqa: E402
 import analyze_refresh_op as AR  # noqa: E402
+import replay_lib as L  # noqa: E402
 
 BUDGET_NS = 34.0
 CYCLE_NS = 1.0
 FRACS = AR.FRACS
 PRIMARY = AR.PRIMARY_FRAC
-PRIOR_SUMMARY = HERE / "results" / "20261010T130000Z" / "summary.json"
 REPRO_TOL_V = 0.005         # control SN_end reproduction vs the recorded #131 run (same circuit; different deck size -> solver step choice)
 N_TRAJ = 7
 
@@ -61,10 +60,6 @@ def interp_crossing(samples: list[tuple[float, float | None]], thr: float):
             return t if v == v0 else round(t0 + (thr - v0) * (t - t0) / (v - v0), 4)
         prev = (t, v)
     return None
-
-
-def pat(r):
-    return f"{r['kind']}_{r['sn_pre_v']:g}"
 
 
 def slowest_crossing(vals: list):
@@ -91,18 +86,6 @@ def duration(mi: dict, pin90_ns, pin50_ns) -> dict:
                 slack_completion_observed_ns=None if done_seen is None else round(BUDGET_NS - done_seen, 4),
                 fits_completion_observed=False if done_seen is None else done_seen <= BUDGET_NS + 1e-9,
                 gating_probe_ns=mi["t_meas_ns"], fits_gating_probe=mi["t_meas_ns"] <= BUDGET_NS + 1e-9)
-
-
-def reason(sim_ok, sense, r1_ok, r0_ok) -> str:
-    if not sim_ok:
-        return "simulator_error"
-    if not sense:
-        return "sense_incorrect"
-    if not r1_ok:
-        return "stored1_below_threshold"
-    if not r0_ok:
-        return "stored0_above_50mV"
-    return "pass"
 
 
 def corner_results(corner: dict, man: dict, check: dict) -> tuple[list[dict], list[dict]]:
@@ -152,7 +135,8 @@ def corner_results(corner: dict, man: dict, check: dict) -> tuple[list[dict], li
         ref_row = next(r for r in op1 if r["sn_pre_v"] == 0.9)
         pin50, pin90 = ref_row["pin_release_50_ns"], ref_row["pin_release_90_ns"]       # reference pattern (op1 / 0.9 V): association views only
         # the finite-R pin is data-dependent: the time budget uses the SLOWEST pattern (unknown if any pattern never crosses)
-        pin50_by_pat, pin90_by_pat = {pat(r): r["pin_release_50_ns"] for r in rs}, {pat(r): r["pin_release_90_ns"] for r in rs}
+        pin50_by_pat, pin90_by_pat = ({L.pattern_key(r["kind"], r["sn_pre_v"]): r["pin_release_50_ns"] for r in rs},
+                                      {L.pattern_key(r["kind"], r["sn_pre_v"]): r["pin_release_90_ns"] for r in rs})
         pin50_slow, pin90_slow = slowest_crossing(list(pin50_by_pat.values())), slowest_crossing(list(pin90_by_pat.values()))
         # quantized time-to-restore: earliest sampled time (gating probe or trajectory) at which every pattern meets the criterion
         t_traj = mi0["traj_times_ns"]
@@ -169,21 +153,21 @@ def corner_results(corner: dict, man: dict, check: dict) -> tuple[list[dict], li
         res = dict(
             corner=corner["process"], temp_c=corner["temperature_c"], variant=v, group=mi0["group"], point=pt or None,
             klt_corner_status=corner["status"], simulator_ok=sim_ok, declared_changes_only=declared_ok, deck_matches_trace=deck_ok,
-            sense_correct=sense, sense_correct_by_pattern={pat(r): r["sense_correct"] for r in rs},
+            sense_correct=sense, sense_correct_by_pattern={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sense_correct"] for r in rs},
             restore_success=restore[f"{PRIMARY:g}"], restore_success_by_fraction=restore,
-            restored_by_pattern={pat(r): r[f"restored_{int(PRIMARY * 100)}"] for r in rs},
-            failure_reason=reason(sim_ok, sense, r1_ok, r0_ok),
-            snend_by_pattern_v={pat(r): r["snend_v"] for r in rs},
-            snend_over_sn_ref_by_pattern={pat(r): r["snend_over_sn_ref"] for r in rs},
-            sn_before_wwl_fall_by_pattern_v={pat(r): r["sn_before_wwl_fall_v"] for r in rs},
-            sn_after_wwl_fall_by_pattern_v={pat(r): r["sn_after_wwl_fall_v"] for r in rs},
-            sn_before_rwl_release_by_pattern_v={pat(r): r["sn_before_rwl_release_v"] for r in rs},
-            sn_after_rwl_release_by_pattern_v={pat(r): r["sn_after_rwl_release_v"] for r in rs},
-            sn_settle_by_pattern_v={pat(r): r["sn_settle_v"] for r in rs},
-            sn_trajectory_ns_v={pat(r): [[t, r[f"snt{k}_v"]] for k, t in enumerate(t_traj)] for r in rs},
+            restored_by_pattern={L.pattern_key(r["kind"], r["sn_pre_v"]): r[f"restored_{int(PRIMARY * 100)}"] for r in rs},
+            failure_reason=L.failure_reason(sim_ok, sense, r1_ok, r0_ok),
+            snend_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["snend_v"] for r in rs},
+            snend_over_sn_ref_by_pattern={L.pattern_key(r["kind"], r["sn_pre_v"]): r["snend_over_sn_ref"] for r in rs},
+            sn_before_wwl_fall_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_before_wwl_fall_v"] for r in rs},
+            sn_after_wwl_fall_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_after_wwl_fall_v"] for r in rs},
+            sn_before_rwl_release_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_before_rwl_release_v"] for r in rs},
+            sn_after_rwl_release_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_after_rwl_release_v"] for r in rs},
+            sn_settle_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_settle_v"] for r in rs},
+            sn_trajectory_ns_v={L.pattern_key(r["kind"], r["sn_pre_v"]): [[t, r[f"snt{k}_v"]] for k, t in enumerate(t_traj)] for r in rs},
             min_op1_fraction=min((r["snend_over_sn_ref"] for r in op1 if r["snend_over_sn_ref"] is not None), default=None),
             stored_zero_signed_levels_v=sorted(r["snend_v"] for r in op0 if r["snend_v"] is not None),
-            sn_ref_v=sn_ref, pin_ic=bool(pt.get("pin_ic")), snpre_by_pattern_v={pat(r): r["snpre_v"] for r in rs},
+            sn_ref_v=sn_ref, pin_ic=bool(pt.get("pin_ic")), snpre_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["snpre_v"] for r in rs},
             first_restored_sample_ns=first,          # quantized UPPER bound on time-to-restore (probe grid); None = never in the window
             pin=dict(v_at_gating_probe=ref_row["pin_v_at_gating_probe"], v_at_release_plus_0p2ns=ref_row["pin_v_at_release_plus_0p2ns"],
                      source_release_start_ns=mi0.get("t_src_release_start_ns"), source_release_50_ns=mi0.get("t_src_release_50_ns"),
@@ -361,61 +345,29 @@ def start_regime_check(results: list[dict], man: dict) -> dict:
 
 
 def controls_reproduction(results: list[dict], man: dict) -> dict:
-    if not PRIOR_SUMMARY.exists():
+    if not L.PRIOR_131_SUMMARY.exists():
         return dict(checked=False, reason="recorded #131 summary not found")
-    prior = {(r["corner"], r["temp_c"], r["variant"]): r for r in load_json(PRIOR_SUMMARY)["results"]}
-    mism, maxdiff, n = [], 0.0, 0
-    for r in results:
-        if r["variant"] not in man["control_variants"]:
-            continue
-        pr = prior.get((r["corner"], r["temp_c"], r["variant"]))
-        n += 1
-        if pr is None:
-            mism.append(dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"], what="missing_in_recorded_run"))
-            continue
-        for what in ("restore_success", "sense_correct", "simulator_ok"):
-            if r[what] != pr[what]:
-                mism.append(dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"], what=what, now=r[what], recorded=pr[what]))
-        if r["restore_success_by_fraction"] != pr["restore_success_by_fraction"]:
-            mism.append(dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"], what="restore_success_by_fraction"))
-        if "negative_control_ok" in pr and r.get("negative_control_ok") != pr["negative_control_ok"]:
-            mism.append(dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"], what="negative_control_ok"))
-        for k, v in r["snend_by_pattern_v"].items():
-            pv = pr["snend_by_pattern_v"].get(k)
-            if pv is not None and v is not None:
-                maxdiff = max(maxdiff, abs(pv - v))
-    return dict(checked=True, recorded_run="20261010T130000Z", control_results_compared=n, verdict_mismatches=mism,
-                all_verdicts_reproduce=not mism, max_abs_snend_diff_v=round(maxdiff, 6), snend_tolerance_v=REPRO_TOL_V,
-                snend_within_tolerance=maxdiff <= REPRO_TOL_V)
+    c = L.compare_prior_results(results, load_json(L.PRIOR_131_SUMMARY)["results"], select=lambda r: r["variant"] in man["control_variants"],
+                                verdict_keys=("restore_success", "sense_correct", "simulator_ok"),
+                                flag_only_keys=("restore_success_by_fraction",), optional_keys=("negative_control_ok",), missing="missing_in_recorded_run")
+    md = c["max_abs_snend_diff_v"]
+    return dict(checked=True, recorded_run="20261010T130000Z", control_results_compared=c["compared"], verdict_mismatches=c["mismatches"],
+                all_verdicts_reproduce=not c["mismatches"], max_abs_snend_diff_v=round(md, 6), snend_tolerance_v=REPRO_TOL_V,
+                snend_within_tolerance=md <= REPRO_TOL_V)
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--report", type=Path, default=None, help="default: <run_dir>/klt_report.json.gz")
-    ap.add_argument("--out-dir", type=Path, default=None, help="write points.csv/summary.json here (default: run_dir); use a NEW directory to re-analyse a recorded run append-only")
-    a = ap.parse_args(argv)
-    rd = a.run_dir
-    report = a.report or rd / "klt_report.json.gz"
-    out = a.out_dir or rd
-    out.mkdir(parents=True, exist_ok=True)
-    pts, summ = out / "points.csv", out / "summary.json"
-    for p in (pts, summ):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    man, check, rep = load_json(rd / "manifest.json"), load_json(rd / "consistency_check.json"), load_json(report)
+    opened = L.open_run(argv, __doc__.split("\n")[0],
+                        out_dir_help="write points.csv/summary.json here (default: run_dir); use a NEW directory to re-analyse a recorded run append-only")
+    if opened is None:
+        return 2
+    man, check, rep, pts, summ = opened
     rows, results = [], []
     for c in rep["corners"]:
         r, s = corner_results(c, man, check)
         rows += r
         results += s
-    with pts.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-    env = rep["environment"]
-    remote = env.get("remote", {})
+    L.write_points_csv(pts, rows)
     ids = list(dict.fromkeys(r["variant"] for r in results))
     psum = {i: point_summary(results, i) for i in ids}
     ctl = {i: psum[i] for i in man["control_variants"] if i in psum}
@@ -430,11 +382,10 @@ def main(argv=None) -> int:
         run_id=man["run_id"], issue=man["issue"], status=man["status"],
         framing="EXPERIMENTAL stimulus model (ideal PWL source with a declared ramp time + series resistor to the cell pin); NOT a designed physical driver; "
                 "loads, write pulse, initial levels and thresholds identical to #131; sweep values are ASSUMPTIONS",
-        scope="27 C and 125 C, tt/ss/ff/sf/fs global corners, VDD 1.8 V, no mismatch (PROPOSED range, not ratified)",
-        klt_status=rep["status"], corner_count=rep["corner_count"], batch_job_id=remote.get("job_id"), batch_instance_type=remote.get("instance_type"),
-        report_netlist_sha256=env.get("netlist_sha256"), report_models_lib_sha256=env.get("models_lib_sha256"), engine=env.get("engine"),
-        engine_version=env.get("engine_version"), report_provenance=rep.get("provenance"),
-        analyzer_sha256_at_analysis=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        scope=PROPOSED_RANGE_SCOPE_REPLAY_PREFIX + ", no mismatch (PROPOSED range, not ratified)",
+        **klt_provenance(rep, hash_prefix="report_", engine=True),
+        report_provenance=rep.get("provenance"),
+        analyzer_sha256_at_analysis=sha256_hex(Path(__file__)),
         generated_deck_sha256=man["deck_sha256"], request_sha256=man["request_sha256"], pins=man["pins"],
         sweep_values_assumptions=man["sweep_values_assumptions"], probe_definitions=man["probe_definitions"],
         criteria=dict(decide_v=AR.DECIDE_V, fracs=FRACS, primary_frac=PRIMARY, zero_max_v=AR.ZERO_MAX_V, budget_cycles=int(BUDGET_NS), gating_probe="fixed (not moved with release delay, slew or R)"),
@@ -453,7 +404,7 @@ def main(argv=None) -> int:
                       "'restoration_only' ignores the time budget; 'restoration_and_pin_release_90_within_budget' additionally requires the cell-pin 90 % release "
                       "crossing to be <= the provisional 34 ns budget. The two are reported separately and are not the same claim.",
         results=results)
-    summ.write_text(json.dumps(summary, indent=1) + "\n")
+    L.write_summary_json(summ, summary)
     print(f"wrote {pts.name} and {summ.name}")
     return 0
 

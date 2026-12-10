@@ -193,13 +193,13 @@ ratified basis only. Port list unchanged.
 
 - Request: `synth/gc_ctrl_top.synth.json` (sky130_fd_sc_hd, `ss_100C_1v60`
   liberty, `sv_frontend: "sv2v"`, no RTL edits). Reproduce on a host with
-  Yosys, `sv2v` and the sky130A PDK, using the klt release recorded in
-  `synth/gc_ctrl_top.synth.report.json` (`provenance.klt_version`, 0.9.1):
-  `klt synthesize synth/gc_ctrl_top.synth.json --pdk sky130A --check synth/gc_ctrl_top.synth.report.json`
-  (checks RTL bytes, liberty hash and netlist sha256). Regenerate with the same
-  command minus `--check`, then drop everything under `synth/run/` except
-  `gc_ctrl_top_synth.v` and `synth_gc_ctrl_top.ys`. A second run produced the
-  identical netlist sha256.
+  Yosys, `sv2v` and the sky130A PDK, using the klt 0.9.2 signoff pin.
+  From the repository root, check the RTL, liberty and netlist hashes with
+  `klt synthesize digital/control-integration/synth/gc_ctrl_top.synth.json --pdk sky130A --check digital/control-integration/synth/gc_ctrl_top.synth.report.json`.
+  To regenerate, first move `digital/control-integration/synth/run/` aside. Replace
+  `--check` and its argument with `--format json` and save stdout to
+  `gc_ctrl_top.synth.report.json` beside the request. Commit the report,
+  `run/gc_ctrl_top_synth.v` and `run/synth_gc_ctrl_top.ys` from that directory.
 - `--verify-equivalence` is **not** used: with `--equiv-engine yosys-sequential`
   klt stops with `Gold module contains memories or processes` (the RTL has a
   small array, `last_ref`). The equivalence evidence here is the gate-level

@@ -1,8 +1,9 @@
 name: digital-regressions
 
 # Behavioral Verilog regressions (issue #105): refresh scheduler, SPI control
-# and control integration, each with its mutation suite, run serially under a
-# pinned Icarus Verilog built from source (digital/ci/install_iverilog.sh).
+# and control integration, each with its mutation suite, run concurrently across
+# up to 4 workers under a pinned Icarus Verilog built from source
+# (digital/ci/install_iverilog.sh).
 # Behavioral regression only: not physical CDC, synthesis, timing or macro
 # sign-off. Read-only token, no secrets; fork PRs run via `pull_request`.
 
@@ -10,6 +11,11 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'merge_group' && github.event.merge_group.head_sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -48,7 +54,7 @@ jobs:
       - name: Put pinned simulator on PATH
         run: echo "$IVERILOG_PREFIX/bin" >> "$GITHUB_PATH"
 
-      - name: Behavioral regressions (serial)
+      - name: Behavioral regressions (parallel)
         run: digital/ci/run_digital_regressions.sh "$RUNNER_TEMP/digital-logs"
 
       - name: Upload logs

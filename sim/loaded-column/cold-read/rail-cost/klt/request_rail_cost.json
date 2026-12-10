@@ -1,0 +1,126 @@
+{
+ "netlist": "rail_cost_probe.spice",
+ "engine": "ngspice",
+ "backend": "batch",
+ "models": {
+  "pdk": "sky130A",
+  "lib": "libs.tech/combined/sky130.lib.spice"
+ },
+ "corners": {
+  "process": [
+   "ss",
+   "tt"
+  ],
+  "temperature_c": [
+   -40,
+   27,
+   125
+  ]
+ },
+ "exclude": [
+  {
+   "process": "ss",
+   "temperature_c": 27
+  },
+  {
+   "process": "tt",
+   "temperature_c": -40
+  },
+  {
+   "process": "tt",
+   "temperature_c": 125
+  }
+ ],
+ "analysis": {
+  "kind": "tran",
+  "args": "10p 20n 0 50p"
+ },
+ "measurements": [
+  {
+   "name": "gwr0_t180",
+   "unit": "s",
+   "on_unreached": "null",
+   "spice": ".meas tran gwr0_t180 WHEN v(g_gwr0)=1.8 RISE=1"
+  },
+  {
+   "name": "gwr0_t200",
+   "unit": "s",
+   "on_unreached": "null",
+   "spice": ".meas tran gwr0_t200 WHEN v(g_gwr0)=2 RISE=1"
+  },
+  {
+   "name": "gwr0_vgmax",
+   "unit": "V",
+   "spice": ".meas tran gwr0_vgmax MAX v(g_gwr0) FROM=0 TO=2e-08"
+  },
+  {
+   "name": "gwr1_t180",
+   "unit": "s",
+   "on_unreached": "null",
+   "spice": ".meas tran gwr1_t180 WHEN v(g_gwr1)=1.8 RISE=1"
+  },
+  {
+   "name": "gwr1_t200",
+   "unit": "s",
+   "on_unreached": "null",
+   "spice": ".meas tran gwr1_t200 WHEN v(g_gwr1)=2 RISE=1"
+  },
+  {
+   "name": "gwr1_vgmax",
+   "unit": "V",
+   "spice": ".meas tran gwr1_vgmax MAX v(g_gwr1) FROM=0 TO=2e-08"
+  },
+  {
+   "name": "gn1_t180",
+   "unit": "s",
+   "on_unreached": "null",
+   "spice": ".meas tran gn1_t180 WHEN v(g_gn1)=1.8 RISE=1"
+  },
+  {
+   "name": "gn1_t200",
+   "unit": "s",
+   "on_unreached": "null",
+   "spice": ".meas tran gn1_t200 WHEN v(g_gn1)=2 RISE=1"
+  },
+  {
+   "name": "gn1_vgmax",
+   "unit": "V",
+   "spice": ".meas tran gn1_vgmax MAX v(g_gn1) FROM=0 TO=2e-08"
+  },
+  {
+   "name": "n18_id",
+   "unit": "A",
+   "spice": ".meas tran n18_id FIND i(vd_n18) AT=1e-08"
+  },
+  {
+   "name": "n20_id",
+   "unit": "A",
+   "spice": ".meas tran n20_id FIND i(vd_n20) AT=1e-08"
+  },
+  {
+   "name": "p18_is",
+   "unit": "A",
+   "spice": ".meas tran p18_is FIND i(vs_p18) AT=1e-08"
+  },
+  {
+   "name": "p20_is",
+   "unit": "A",
+   "spice": ".meas tran p20_is FIND i(vs_p20) AT=1e-08"
+  },
+  {
+   "name": "kn20_id",
+   "unit": "A",
+   "spice": ".meas tran kn20_id FIND i(vd_kn20) AT=1e-08"
+  },
+  {
+   "name": "kp20_is",
+   "unit": "A",
+   "spice": ".meas tran kp20_is FIND i(vs_kp20) AT=1e-08"
+  }
+ ],
+ "options": {
+  "timeout_s": 300,
+  "keep_artifacts": false,
+  "waveforms": false
+ }
+}

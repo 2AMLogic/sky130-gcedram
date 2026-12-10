@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reduce a `klt sim` report of sim/write-disturb/ into per-corner findings (issue #98).
 
-Stdlib only. Reads a committed ``results/klt_report_<RUN_ID>.json`` and writes
+Stdlib only. Reads a committed ``results/klt_report_<RUN_ID>.json[.gz]`` and writes
 NEW files next to it (never overwrites; refuses if they exist):
 
 * ``disturb_points_<RUN_ID>.csv``   one row per (corner, temperature, kind, cell, checkpoint)
@@ -44,8 +44,6 @@ Definitions (all ASSUMPTIONS, parameters at the top):
 from __future__ import annotations
 
 import argparse
-import csv
-import json
 import sys
 from pathlib import Path
 
@@ -54,6 +52,11 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 import gen_write_disturb as G  # noqa: E402
 from _evidence_common import measurements_of  # noqa: E402
+from _evidence_common import PROPOSED_RANGE_SCOPE  # noqa: E402
+from _evidence_common import PROPOSED_RANGE_STATUS  # noqa: E402
+from _evidence_common import klt_provenance  # noqa: E402
+from _evidence_common import check_clean_report, check_new_outputs, load_json  # noqa: E402
+from _evidence_common import report_run_id, write_dict_csv, write_summary_json  # noqa: E402
 
 DELTA_V_V = G.DELTA_V_V
 T_RET_S = G.T_RET_RATIFIED_S
@@ -221,18 +224,14 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="results/klt_report_<RUN_ID>.json")
     a = ap.parse_args(argv)
-    rep = json.loads(a.report.read_text())
-    run_id = a.report.stem.split("klt_report_", 1)[1]
+    run_id = report_run_id(a.report)
     pts_csv = a.report.with_name(f"disturb_points_{run_id}.csv")
     hs_csv = a.report.with_name(f"disturb_halfselect_{run_id}.csv")
     sum_json = a.report.with_name(f"disturb_summary_{run_id}.json")
-    for p in (pts_csv, hs_csv, sum_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    if rep.get("status") != "pass" or rep.get("errored"):
-        print(f"report status {rep.get('status')!r}, {rep.get('errored')} errored corners: results not produced",
-              file=sys.stderr)
+    if not check_new_outputs(pts_csv, hs_csv, sum_json):
+        return 2
+    rep = load_json(a.report)
+    if not check_clean_report(rep):
         return 1
     tog_all, hs_all, corners = [], [], []
     for c in rep["corners"]:
@@ -241,21 +240,13 @@ def main(argv: list[str] | None = None) -> int:
         hs_all += h
         corners.append(s)
     for path, rows in ((pts_csv, tog_all), (hs_csv, hs_all)):
-        with path.open("w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
-            w.writeheader()
-            w.writerows(rows)
-    env = rep["environment"]
-    remote = env.get("remote", {})
+        write_dict_csv(path, rows, lineterminator="\n")
     hot = [c for c in corners if c["temp_c"] == HOT_C]
     summary = dict(
         run_id=run_id,
-        status="PROPOSED_OPERATING_RANGE_NOT_RATIFIED",
-        scope="27 C and 125 C, tt/ss/ff/sf/fs global corners, VDD=1.8 V, per spec/operating-range-decision-PROPOSED.md",
-        klt_status=rep["status"], corner_count=rep["corner_count"],
-        batch_job_id=remote.get("job_id"), batch_instance_type=remote.get("instance_type"),
-        netlist_sha256=env.get("netlist_sha256"), models_lib_sha256=env.get("models_lib_sha256"),
-        engine_version=env.get("engine_version"),
+        status=PROPOSED_RANGE_STATUS,
+        scope=PROPOSED_RANGE_SCOPE,
+        **klt_provenance(rep),
         assumptions=dict(delta_v_v=DELTA_V_V, t_ret_ratified_s=T_RET_S, refresh_bound_s=G.REFRESH_BOUND_S,
                          disturb_limit_frac=DISTURB_LIMIT_FRAC, noise_floor_v=NOISE_FLOOR_V,
                          neg_min_ratio=NEG_MIN_RATIO, n_set=G.N_SET, t_cycle_s=G.T_CYC_S,
@@ -274,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
                     macro_level_victim_count_covered=False),
         corners=corners,
     )
-    sum_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(sum_json, summary)
     print(f"wrote {pts_csv.name}, {hs_csv.name} and {sum_json.name}")
     return 0
 

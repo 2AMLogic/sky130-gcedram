@@ -1,0 +1,3528 @@
+{
+ "run_id": "20261203T191734Z",
+ "study": "row2e_grade",
+ "status": "PROPOSED_OPERATING_RANGE_NOT_RATIFIED",
+ "scope": "row 2e in its per-decision form (issue #466, ruling r23-gcedram466, PROPOSED) graded at the committed centred reference on the Q6 15-point grid (tt/ss/ff/sf/fs x -40/27/125 C), VDD = 1.8 V, both fresh and refresh-bound, sky130 *_mm sections; PROPOSED, not ratified: a grade against a PROPOSED criterion, provisional until both keys sign",
+ "criterion": {
+  "form": "m_i = min(V(rbl|0)_min - V_REF, V_REF - V(rbl|1)_max) >= 6 sigma at every grid point i (process x temperature x age); m_i is the row 2a sense level of that state against the ONE committed reference, sigma the largest fitted input-referred latch offset sigma over all 15 corners",
+  "sigma_basis": "Stored-'0' probe sweep with the bitline precharged to 0.9 V and the reference swept through the decision transition near 0.90 V input common mode. The signed margins use the fixed 0.825097 V reference. At its nominal stored-'0' common mode of 0.8625 V, the trials measure decision probability.",
+  "sigma_per_decision": 6.0,
+  "separation_sigma": 12.0,
+  "decision_record": "spec/row-2e-per-decision-threshold-decision-PROPOSED.md",
+  "grid_record": "spec/macro-pass-conditions-q6-fallback-decision.md",
+  "half_window_vs_per_state_margin": "half_window = separation / 2 >= 6 sigma, equivalently separation >= 12 sigma, is the margin a reference at the point's OWN midpoint would leave; it is an upper bound on m_i, equal to it only where V_REF is that midpoint. The graded quantity is m_i at the one committed reference",
+  "conservative_direction": "pass_ci_upper compares with 6 x sigma at the 95 % upper bound (the larger requirement), pass_ci_lower with the lower bound; the grade is the point estimate",
+  "thresholds_fixed_before_results": "the 6-sigma multiplier (2026-10-09, #391 kept it) and the per-decision form (2026-12-01, #466) both precede this grade; neither was fitted to it"
+ },
+ "reference": {
+  "status": "ASSUMPTION (NOT VALIDATED)",
+  "source": "sim/loaded-column/results/summary_20261114T091445Z.json",
+  "scope": "column_all_rows of the committed 2a summary: Q6 15-point grid x fresh/refresh-bound",
+  "rule": "midpoint of the common sense window [max V(rbl|stored1), min V(rbl|stored0)] at t_sense over the groups passing row 2a (worst_case_separation_v >= 0.1 V); the 2a-failing groups are excluded",
+  "n_groups": 30,
+  "n_groups_passing_2a": 28,
+  "window_v": [
+   0.7514844,
+   0.8987087
+  ],
+  "lower_edge_group": [
+   "ss",
+   -40,
+   "refresh_bound"
+  ],
+  "upper_edge_group": [
+   "ff",
+   -40,
+   "refresh_bound"
+  ],
+  "reference_v_unrounded": 0.82509655,
+  "reference_v": 0.825097,
+  "half_window_v": 0.07361214999999999,
+  "half_window_mv_text": "73.61215",
+  "excluded_groups": [
+   [
+    "fs",
+    -40,
+    "fresh",
+    0.02670209999999995,
+    0.8722151
+   ],
+   [
+    "fs",
+    -40,
+    "refresh_bound",
+    0.0244799,
+    0.8744372
+   ]
+  ],
+  "all_groups_window_v": [
+   0.8744372,
+   0.8987087
+  ],
+  "all_groups_reference_v_unrounded": 0.88657295,
+  "all_groups_reference_v": 0.886573,
+  "all_groups_half_window_v": 0.01213575,
+  "all_groups_half_window_mv_text": "12.13575",
+  "stored1_pre_read_levels_v": {
+   "window_edge": 0.8989448,
+   "excluded_worst": 0.8665059
+  }
+ },
+ "grid": {
+  "process": [
+   "tt",
+   "ss",
+   "ff",
+   "sf",
+   "fs"
+  ],
+  "temperature_c": [
+   -40,
+   27,
+   125
+  ],
+  "supply_v": 1.8,
+  "ages": [
+   "fresh",
+   "refresh_bound"
+  ],
+  "n_corners": 15,
+  "n_points": 30,
+  "c_rbl_f": 1e-14,
+  "rule": "Q6 fallback (r19-q292): grade on the full 15-point grid, report the fs/-40 C failures as failures"
+ },
+ "operator_disposition": {
+  "ruling": "r24-gcedram-cold",
+  "option": 1,
+  "target_temp_c": -40,
+  "disposition": "FAIL",
+  "issue": "#534",
+  "url": "https://github.com/2AMLogic/sky130-gcedram/issues/534",
+  "statement": "the -40 C target is kept; the -40 C read failures are design work (#534), not a spec relaxation; row 2e at -40 C is reported as FAIL, not met",
+  "n_points_at_target_temp": 10,
+  "n_points_fail_at_target_temp": 10
+ },
+ "sources": {
+  "centred_summary": {
+   "path": "sim/sense-mismatch/results/centred_summary_20261202T030351Z.json",
+   "sha256": "5001b407c8ec3f56ab865b1d6d41d84ab34a53e61b869cf367e37c4edee32290",
+   "run_id": "20261202T030351Z"
+  },
+  "loaded_column_summary": {
+   "path": "sim/loaded-column/results/summary_20261114T091445Z.json",
+   "sha256": "77dbd0535d8e1d4961319784a74c462676aec5059e6d3fe92ce991cea3047855",
+   "run_id": "20261114T091445Z"
+  }
+ },
+ "provenance": {
+  "klt_status": "pass",
+  "corner_count": 1920,
+  "klt_errored": 0,
+  "monte_carlo": {
+   "n": 128,
+   "seed": 20261202484,
+   "vary": "mismatch",
+   "family_mismatch": [
+    {
+     "family": "mosfet",
+     "active": true,
+     "note": "MOS per-instance mismatch is active in any _mm-suffixed process-corner section (e.g. tt_mm) -- select that section via corners.process to sample it (see docs/cli/sim.md's 'Known-good mismatch mechanisms')."
+    },
+    {
+     "family": "capacitor",
+     "active": null,
+     "note": "mismatch activity for the 'capacitor' family is not independently verified for PDK family 'sky130'; treat any sampled spread for it as unconfirmed."
+    }
+   ],
+   "quantiles": [
+    2.5,
+    50.0,
+    97.5
+   ]
+  },
+  "batch_job_ids": [
+   "klt-sim-6c7dfbb42bce",
+   "klt-sim-378139ad259f",
+   "klt-sim-76e3f1dadbae",
+   "klt-sim-0fe4fffd76bf",
+   "klt-sim-c280cac80730",
+   "klt-sim-b4f0b345b9a3",
+   "klt-sim-0c8820deebf6",
+   "klt-sim-ec9c2c026397",
+   "klt-sim-bbafe08a42fa",
+   "klt-sim-d656e3e18f89",
+   "klt-sim-ce073fbfa9ae",
+   "klt-sim-8caa68eb31d4"
+  ],
+  "worker_pdk_stamp_comparisons": [
+   "match"
+  ],
+  "netlist_sha256": "74d58fa73d98ae95e9a0fae8aa744d91dd02c43c73dc01005ca07e4162150cdc",
+  "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+  "engine_version": "47"
+ },
+ "grade": {
+  "point": "FAIL",
+  "ci_upper": "FAIL",
+  "ci_lower": "FAIL",
+  "n_points_pass": 0,
+  "n_points_fail": 30,
+  "n_points_not_gradable": 0,
+  "n_points_pass_ci_upper": 0,
+  "n_points_fail_ci_upper": 30,
+  "n_points_pass_ci_lower": 0,
+  "n_points_fail_ci_lower": 30,
+  "n_points_separation_pass": 26,
+  "n_points_half_window_pass": 26,
+  "smallest_2a_passing_separation_vs_6sigma": "FAIL",
+  "failing_points": [
+   {
+    "corner": "tt_mm",
+    "temp_c": -40,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.74650000000005,
+    "half_window_mv": 340.49045,
+    "separation_mv": 680.9809,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4564424886116066,
+    "shortfall_mv": 87.82149999999996,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "tt_mm",
+    "temp_c": -40,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.7464,
+    "half_window_mv": 339.5662,
+    "separation_mv": 679.1324,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4564418696771637,
+    "shortfall_mv": 87.82160000000002,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "tt_mm",
+    "temp_c": 27,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.76190000000005,
+    "half_window_mv": 326.46200000000005,
+    "separation_mv": 652.9240000000001,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.456537804515746,
+    "shortfall_mv": 87.80609999999996,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "tt_mm",
+    "temp_c": 27,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.76130000000003,
+    "half_window_mv": 326.94695,
+    "separation_mv": 653.8939,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4565340909090911,
+    "shortfall_mv": 87.80669999999998,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "tt_mm",
+    "temp_c": 125,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.91219999999998,
+    "half_window_mv": 301.26095,
+    "separation_mv": 602.5219,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4574680629827687,
+    "shortfall_mv": 87.65580000000003,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "tt_mm",
+    "temp_c": 125,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.75949999999997,
+    "half_window_mv": 309.47349999999994,
+    "separation_mv": 618.9469999999999,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45652295008912636,
+    "shortfall_mv": 87.80850000000004,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ss_mm",
+    "temp_c": -40,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.86440000000005,
+    "half_window_mv": 78.24770000000004,
+    "separation_mv": 156.49540000000007,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4571722123192714,
+    "shortfall_mv": 87.70359999999997,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ss_mm",
+    "temp_c": -40,
+    "age": "refresh_bound",
+    "limiting_state": "stored1",
+    "per_state_margin_mv": 73.61259999999992,
+    "half_window_mv": 73.73844999999996,
+    "separation_mv": 147.47689999999992,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4556137353931466,
+    "shortfall_mv": 87.9554000000001,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ss_mm",
+    "temp_c": 27,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.87510000000009,
+    "half_window_mv": 332.8476,
+    "separation_mv": 665.6952,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4572384383046153,
+    "shortfall_mv": 87.69289999999992,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ss_mm",
+    "temp_c": 27,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.87490000000008,
+    "half_window_mv": 327.88305,
+    "separation_mv": 655.7661,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4572372004357303,
+    "shortfall_mv": 87.69309999999993,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ss_mm",
+    "temp_c": 125,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.94699999999999,
+    "half_window_mv": 324.30895,
+    "separation_mv": 648.6179,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4576834521687462,
+    "shortfall_mv": 87.62100000000002,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ss_mm",
+    "temp_c": 125,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.85510000000006,
+    "half_window_mv": 328.0171,
+    "separation_mv": 656.0342,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45711465141612234,
+    "shortfall_mv": 87.71289999999995,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ff_mm",
+    "temp_c": -40,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.61190000000006,
+    "half_window_mv": 323.7616,
+    "separation_mv": 647.5232,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45560940285205026,
+    "shortfall_mv": 87.95609999999995,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ff_mm",
+    "temp_c": -40,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.61170000000006,
+    "half_window_mv": 324.2993,
+    "separation_mv": 648.5986,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4556081649831653,
+    "shortfall_mv": 87.95629999999996,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ff_mm",
+    "temp_c": 27,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.64270000000006,
+    "half_window_mv": 302.54265000000004,
+    "separation_mv": 605.0853000000001,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45580003466032915,
+    "shortfall_mv": 87.92529999999995,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ff_mm",
+    "temp_c": 27,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.63799999999998,
+    "half_window_mv": 303.41965,
+    "separation_mv": 606.8393,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4557709447415328,
+    "shortfall_mv": 87.93000000000004,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ff_mm",
+    "temp_c": 125,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.90550000000007,
+    "half_window_mv": 269.71755,
+    "separation_mv": 539.4351,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45742659437512423,
+    "shortfall_mv": 87.66249999999994,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "ff_mm",
+    "temp_c": 125,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.64920000000008,
+    "half_window_mv": 300.34925,
+    "separation_mv": 600.6985,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4558402653990894,
+    "shortfall_mv": 87.91879999999993,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "sf_mm",
+    "temp_c": -40,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.66119999999998,
+    "half_window_mv": 315.3179,
+    "separation_mv": 630.6358,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4559145375321844,
+    "shortfall_mv": 87.90680000000003,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "sf_mm",
+    "temp_c": -40,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.66099999999997,
+    "half_window_mv": 315.9651,
+    "separation_mv": 631.9302,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45591329966329946,
+    "shortfall_mv": 87.90700000000004,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "sf_mm",
+    "temp_c": 27,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.70969999999998,
+    "half_window_mv": 291.4706499999999,
+    "separation_mv": 582.9412999999998,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45621472073677943,
+    "shortfall_mv": 87.85830000000003,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "sf_mm",
+    "temp_c": 27,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.69599999999998,
+    "half_window_mv": 292.6731,
+    "separation_mv": 585.3462,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4561299267181619,
+    "shortfall_mv": 87.87200000000003,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "sf_mm",
+    "temp_c": 125,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 74.03450000000001,
+    "half_window_mv": 257.0463,
+    "separation_mv": 514.0926,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4582250198059022,
+    "shortfall_mv": 87.5335,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "sf_mm",
+    "temp_c": 125,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.7194,
+    "half_window_mv": 306.8078,
+    "separation_mv": 613.6156,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45627475737769846,
+    "shortfall_mv": 87.84860000000002,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "fs_mm",
+    "temp_c": -40,
+    "age": "fresh",
+    "limiting_state": "stored1",
+    "per_state_margin_mv": -47.118100000000055,
+    "half_window_mv": 13.351049999999976,
+    "separation_mv": 26.70209999999995,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": -0.2916301495345616,
+    "shortfall_mv": 208.68610000000007,
+    "reference_inside_window": false
+   },
+   {
+    "corner": "fs_mm",
+    "temp_c": -40,
+    "age": "refresh_bound",
+    "limiting_state": "stored1",
+    "per_state_margin_mv": -49.34020000000005,
+    "half_window_mv": 12.23995,
+    "separation_mv": 24.4799,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": -0.3053834917805509,
+    "shortfall_mv": 210.90820000000008,
+    "reference_inside_window": false
+   },
+   {
+    "corner": "fs_mm",
+    "temp_c": 27,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.83130000000004,
+    "half_window_mv": 171.54825000000002,
+    "separation_mv": 343.09650000000005,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4569673450188158,
+    "shortfall_mv": 87.73669999999997,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "fs_mm",
+    "temp_c": 27,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.83110000000003,
+    "half_window_mv": 164.4251,
+    "separation_mv": 328.8502,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45696610714993086,
+    "shortfall_mv": 87.73689999999998,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "fs_mm",
+    "temp_c": 125,
+    "age": "fresh",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.90640000000003,
+    "half_window_mv": 328.8315,
+    "separation_mv": 657.663,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.4574321647851061,
+    "shortfall_mv": 87.66159999999998,
+    "reference_inside_window": true
+   },
+   {
+    "corner": "fs_mm",
+    "temp_c": 125,
+    "age": "refresh_bound",
+    "limiting_state": "stored0",
+    "per_state_margin_mv": 73.81550000000003,
+    "half_window_mv": 331.28825,
+    "separation_mv": 662.5765,
+    "sigma_mv": 26.928,
+    "per_state_margin_ratio": 0.45686955337690643,
+    "shortfall_mv": 87.75249999999998,
+    "reference_inside_window": true
+   }
+  ],
+  "not_gradable_points": [],
+  "basis": "the grade is the point estimate over all 30 grid points, a fail at any one of them failing the row; ci_upper uses the largest of the individual 95 % upper bounds over the grid, ci_lower the largest lower bound. An incomplete set of usable fits leaves the row NOT_GRADABLE unless some other point already fails it"
+ },
+ "worst_case": {
+  "sigma": {
+   "corner": "sf_mm",
+   "temp_c": -40,
+   "sigma_mv": 26.928,
+   "sigma_ci95_mv": [
+    25.9328,
+    27.9763
+   ],
+   "mu_mv": -4.3228,
+   "n_decisions": 10752,
+   "n_samples": 128
+  },
+  "sigma_by_ci_upper": {
+   "corner": "sf_mm",
+   "temp_c": -40,
+   "sigma_mv": 26.928,
+   "sigma_ci95_mv": [
+    25.9328,
+    27.9763
+   ],
+   "mu_mv": -4.3228,
+   "n_decisions": 10752,
+   "n_samples": 128
+  },
+  "temperature_c": -40,
+  "sigma_range_by_temperature_c_mv": {
+   "-40": [
+    21.3483,
+    26.928
+   ],
+   "27": [
+    20.2677,
+    25.1395
+   ],
+   "125": [
+    17.5125,
+    21.4499
+   ]
+  },
+  "per_state_margin": {
+   "corner": "fs_mm",
+   "temp_c": -40,
+   "age": "refresh_bound",
+   "limiting_state": "stored1",
+   "per_state_margin_mv": -49.34020000000005,
+   "half_window_mv": 12.23995,
+   "separation_mv": 24.4799,
+   "sigma_mv": 26.928,
+   "per_state_margin_ratio": -0.3053834917805509,
+   "shortfall_mv": 210.90820000000008,
+   "reference_inside_window": false
+  },
+  "per_state_margin_ratio_inside_window": {
+   "corner": "ff_mm",
+   "temp_c": -40,
+   "age": "refresh_bound",
+   "limiting_state": "stored0",
+   "per_state_margin_mv": 73.61170000000006,
+   "half_window_mv": 324.2993,
+   "separation_mv": 648.5986,
+   "sigma_mv": 26.928,
+   "per_state_margin_ratio": 0.4556081649831653,
+   "shortfall_mv": 87.95629999999996,
+   "reference_inside_window": true
+  },
+  "per_state_margin_ratio_best": {
+   "corner": "sf_mm",
+   "temp_c": 125,
+   "age": "fresh",
+   "limiting_state": "stored0",
+   "per_state_margin_mv": 74.03450000000001,
+   "half_window_mv": 257.0463,
+   "separation_mv": 514.0926,
+   "sigma_mv": 26.928,
+   "per_state_margin_ratio": 0.4582250198059022,
+   "shortfall_mv": 87.5335,
+   "reference_inside_window": true
+  },
+  "half_window": {
+   "corner": "fs_mm",
+   "temp_c": -40,
+   "age": "refresh_bound",
+   "limiting_state": "stored1",
+   "per_state_margin_mv": -49.34020000000005,
+   "half_window_mv": 12.23995,
+   "separation_mv": 24.4799,
+   "sigma_mv": 26.928,
+   "per_state_margin_ratio": -0.3053834917805509,
+   "shortfall_mv": 210.90820000000008,
+   "reference_inside_window": false
+  },
+  "half_window_passing_2a": {
+   "corner": "ss_mm",
+   "temp_c": -40,
+   "age": "refresh_bound",
+   "limiting_state": "stored1",
+   "per_state_margin_mv": 73.61259999999992,
+   "half_window_mv": 73.73844999999996,
+   "separation_mv": 147.47689999999992,
+   "sigma_mv": 26.928,
+   "per_state_margin_ratio": 0.4556137353931466,
+   "shortfall_mv": 87.9554000000001,
+   "reference_inside_window": true
+  },
+  "end_to_end_at_reference": {
+   "stored0": {
+    "corner": "tt_mm",
+    "temp_c": -40,
+    "level": "stored0",
+    "trials": 1536,
+    "correct": 1534,
+    "errors": 2,
+    "p_correct": 0.998698,
+    "p_correct_ci95": [
+     0.995265,
+     0.999643
+    ],
+    "din_mean_mv": 74.2811,
+    "din_min_mv": 74.1294,
+    "din_max_mv": 74.5748,
+    "error_rate_ci95": [
+     0.000357,
+     0.004735
+    ]
+   },
+   "stored1": {
+    "corner": "fs_mm",
+    "temp_c": -40,
+    "level": "excluded_worst",
+    "trials": 1536,
+    "correct": 253,
+    "errors": 1283,
+    "p_correct": 0.164714,
+    "p_correct_ci95": [
+     0.147005,
+     0.184095
+    ],
+    "wrong_sign_fraction": 0.855469,
+    "din_mean_mv": 38.0364,
+    "din_min_mv": -587.405,
+    "din_max_mv": 75.3529,
+    "error_rate_ci95": [
+     0.815905,
+     0.852995
+    ]
+   }
+  },
+  "basis": "worst = largest fitted sigma (its temperature stated) / smallest per-state margin at the committed reference over the grid / smallest margin-to-6-sigma ratio among the points whose window contains the reference / largest ratio any point reaches / smallest per-group half-window, over the grid and over the groups that pass row 2a / lowest end-to-end P(correct) at the committed reference per stored state"
+ },
+ "unresolved_tail": {
+  "statement": "At a margin of six sigma, Phi(-6) is the one-sided error probability for a zero-mean Gaussian offset. This extrapolation omits the fitted systematic offset mu.",
+  "model_one_sided_error_at_threshold": 9.86588e-10,
+  "empirical_resolution": {
+   "source": "corners[].end_to_end_at_reference",
+   "basis": "Each corner, stored state and pre-read level has its own error count, trial count and two-sided 95 % Wilson error-rate interval. Only zero observed errors in a nonempty condition give the exact one-sided 95 % upper bound 1 - 0.05^(1/trials). The stored-'0' probe sweep supplies the latch fit."
+  },
+  "goodness_of_fit_exceptions": [
+   {
+    "corner": "fs_mm",
+    "temp_c": -40,
+    "pearson_chi2": 29.2857,
+    "dof": 11,
+    "chi2_per_dof": 2.6623,
+    "note": "Pearson chi-square per dof above 2: the normal offset model is questioned at this corner"
+   }
+  ],
+  "not_in_sigma": [
+   "read-device mismatch and the post-enable droop of the stored-'1' read: the sigma is the latch's own offset (stored-'0' sweep); the stored-'1' decision at the committed reference is reported end to end per corner (end_to_end_at_reference) and is NOT folded into sigma",
+   "the reference generator's offset: the reference is an ideal source",
+   "C_RBL is the 10 fF ASSUMPTION with ideal precharge and drivers; no extracted bitline, no supply axis",
+   "one latch, first-pass sizes; a different latch or reference has a different sigma and window"
+  ]
+ },
+ "claims": {
+  "row_2e_graded": true,
+  "offset_yield_validated": false,
+  "array_level_yield": false,
+  "reference_validated": false,
+  "ratified": false,
+  "threshold_lowered": false,
+  "operating_range_narrowed": false,
+  "status_flipped_to_ratified": false,
+  "read_device_spread_folded_into_latch_sigma": false,
+  "extracted_c_rbl": false,
+  "supply_tolerance_studied": false
+ },
+ "corners": [
+  {
+   "corner": "tt_mm",
+   "temp_c": -40,
+   "supply_v": 1.8,
+   "base_corner": "tt",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 25.1036,
+    "sigma_ci95_mv": [
+     24.1637,
+     26.0934
+    ],
+    "mu_mv": -3.3227,
+    "mu_ci95_mv": [
+     -4.0936,
+     -2.5534
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 11.522,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1534,
+     "errors": 2,
+     "p_correct": 0.998698,
+     "p_correct_ci95": [
+      0.995265,
+      0.999643
+     ],
+     "din_mean_mv": 74.2811,
+     "din_min_mv": 74.1294,
+     "din_max_mv": 74.5748,
+     "error_rate_ci95": [
+      0.000357,
+      0.004735
+     ]
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1455,
+      "errors": 81,
+      "p_correct": 0.947266,
+      "p_correct_ci95": [
+       0.934931,
+       0.957369
+      ],
+      "wrong_sign_fraction": 0.05599,
+      "din_mean_mv": -289.3122,
+      "din_min_mv": -784.909,
+      "din_max_mv": 69.6816,
+      "error_rate_ci95": [
+       0.042631,
+       0.065069
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1255,
+      "errors": 281,
+      "p_correct": 0.817057,
+      "p_correct_ci95": [
+       0.79694,
+       0.835593
+      ],
+      "wrong_sign_fraction": 0.191406,
+      "din_mean_mv": -174.2715,
+      "din_min_mv": -795.354,
+      "din_max_mv": 72.7584,
+      "error_rate_ci95": [
+       0.164407,
+       0.20306
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8988435,
+     "stored1_rbl_max_v": 0.2178626,
+     "reference_v": 0.825097,
+     "separation_mv": 680.9809,
+     "half_window_mv": 340.49045,
+     "group_midpoint_v": 0.55835305,
+     "reference_offset_from_midpoint_mv": 266.7439499999999,
+     "stored0_margin_mv": 73.74650000000005,
+     "stored1_margin_mv": 607.2343999999999,
+     "per_state_margin_mv": 73.74650000000005,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.107412668350168,
+     "per_state_margin_ratio": 0.4564424886116066,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8988434,
+     "stored1_rbl_max_v": 0.219711,
+     "reference_v": 0.825097,
+     "separation_mv": 679.1324,
+     "half_window_mv": 339.5662,
+     "group_midpoint_v": 0.5592771999999999,
+     "reference_offset_from_midpoint_mv": 265.81980000000004,
+     "stored0_margin_mv": 73.7464,
+     "stored1_margin_mv": 605.386,
+     "per_state_margin_mv": 73.7464,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.101692166765696,
+     "per_state_margin_ratio": 0.4564418696771637,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "tt_mm",
+   "temp_c": 27,
+   "supply_v": 1.8,
+   "base_corner": "tt",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 22.9786,
+    "sigma_ci95_mv": [
+     22.1096,
+     23.8938
+    ],
+    "mu_mv": -1.2509,
+    "mu_ci95_mv": [
+     -1.9716,
+     -0.5287
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 15.464,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 78.384,
+     "din_min_mv": 74.8187,
+     "din_max_mv": 81.8208,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1529,
+      "errors": 7,
+      "p_correct": 0.995443,
+      "p_correct_ci95": [
+       0.990623,
+       0.997791
+      ],
+      "wrong_sign_fraction": 0.005859,
+      "din_mean_mv": -486.1658,
+      "din_min_mv": -765.525,
+      "din_max_mv": 45.7029,
+      "error_rate_ci95": [
+       0.002209,
+       0.009377
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1495,
+      "errors": 41,
+      "p_correct": 0.973307,
+      "p_correct_ci95": [
+       0.96399,
+       0.980263
+      ],
+      "wrong_sign_fraction": 0.02474,
+      "din_mean_mv": -386.5562,
+      "din_min_mv": -787.686,
+      "din_max_mv": 55.2965,
+      "error_rate_ci95": [
+       0.019737,
+       0.03601
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8988589,
+     "stored1_rbl_max_v": 0.2459349,
+     "reference_v": 0.825097,
+     "separation_mv": 652.9240000000001,
+     "half_window_mv": 326.46200000000005,
+     "group_midpoint_v": 0.5723969,
+     "reference_offset_from_midpoint_mv": 252.7001,
+     "stored0_margin_mv": 73.76190000000005,
+     "stored1_margin_mv": 579.1621,
+     "per_state_margin_mv": 73.76190000000005,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.020585759556348,
+     "per_state_margin_ratio": 0.456537804515746,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8988583,
+     "stored1_rbl_max_v": 0.2449644,
+     "reference_v": 0.825097,
+     "separation_mv": 653.8939,
+     "half_window_mv": 326.94695,
+     "group_midpoint_v": 0.57191135,
+     "reference_offset_from_midpoint_mv": 253.18564999999992,
+     "stored0_margin_mv": 73.76130000000003,
+     "stored1_margin_mv": 580.1326,
+     "per_state_margin_mv": 73.76130000000003,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.023587282135076,
+     "per_state_margin_ratio": 0.4565340909090911,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "tt_mm",
+   "temp_c": 125,
+   "supply_v": 1.8,
+   "base_corner": "tt",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 20.8736,
+    "sigma_ci95_mv": [
+     20.0658,
+     21.7249
+    ],
+    "mu_mv": 1.1501,
+    "mu_ci95_mv": [
+     0.4763,
+     1.8287
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 9.6007,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 85.7974,
+     "din_min_mv": 76.9137,
+     "din_max_mv": 92.4968,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -570.7771,
+      "din_min_mv": -704.02,
+      "din_max_mv": -39.2342,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1535,
+      "errors": 1,
+      "p_correct": 0.999349,
+      "p_correct_ci95": [
+       0.996321,
+       0.999885
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -534.0496,
+      "din_min_mv": -712.629,
+      "din_max_mv": -11.0074,
+      "error_rate_ci95": [
+       0.000115,
+       0.003679
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8990092,
+     "stored1_rbl_max_v": 0.2964873,
+     "reference_v": 0.825097,
+     "separation_mv": 602.5219,
+     "half_window_mv": 301.26095,
+     "group_midpoint_v": 0.59774825,
+     "reference_offset_from_midpoint_mv": 227.34875,
+     "stored0_margin_mv": 73.91219999999998,
+     "stored1_margin_mv": 528.6097,
+     "per_state_margin_mv": 73.91219999999998,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.8646077812438104,
+     "per_state_margin_ratio": 0.4574680629827687,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8988565,
+     "stored1_rbl_max_v": 0.2799095,
+     "reference_v": 0.825097,
+     "separation_mv": 618.9469999999999,
+     "half_window_mv": 309.47349999999994,
+     "group_midpoint_v": 0.589383,
+     "reference_offset_from_midpoint_mv": 235.71399999999997,
+     "stored0_margin_mv": 73.75949999999997,
+     "stored1_margin_mv": 545.1874999999999,
+     "per_state_margin_mv": 73.75949999999997,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.9154380817983754,
+     "per_state_margin_ratio": 0.45652295008912636,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "ss_mm",
+   "temp_c": -40,
+   "supply_v": 1.8,
+   "base_corner": "ss",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 24.7001,
+    "sigma_ci95_mv": [
+     23.7726,
+     25.6771
+    ],
+    "mu_mv": -3.347,
+    "mu_ci95_mv": [
+     -4.1084,
+     -2.587
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 10.1993,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 74.2044,
+     "din_min_mv": 74.1451,
+     "din_max_mv": 74.2676,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1017,
+      "errors": 519,
+      "p_correct": 0.662109,
+      "p_correct_ci95": [
+       0.638077,
+       0.685333
+      ],
+      "wrong_sign_fraction": 0.354167,
+      "din_mean_mv": -75.6365,
+      "din_min_mv": -742.608,
+      "din_max_mv": 73.9192,
+      "error_rate_ci95": [
+       0.314667,
+       0.361923
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 688,
+      "errors": 848,
+      "p_correct": 0.447917,
+      "p_correct_ci95": [
+       0.423209,
+       0.472885
+      ],
+      "wrong_sign_fraction": 0.579427,
+      "din_mean_mv": -15.649,
+      "din_min_mv": -679.953,
+      "din_max_mv": 74.1095,
+      "error_rate_ci95": [
+       0.527115,
+       0.576791
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8989614,
+     "stored1_rbl_max_v": 0.742466,
+     "reference_v": 0.825097,
+     "separation_mv": 156.49540000000007,
+     "half_window_mv": 78.24770000000004,
+     "group_midpoint_v": 0.8207137,
+     "reference_offset_from_midpoint_mv": 4.383299999999979,
+     "stored0_margin_mv": 73.86440000000005,
+     "stored1_margin_mv": 82.63100000000001,
+     "per_state_margin_mv": 73.86440000000005,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 0.4843019657357895,
+     "per_state_margin_ratio": 0.4571722123192714,
+     "separation_pass": false,
+     "separation_pass_ci_upper": false,
+     "separation_pass_ci_lower": false,
+     "half_window_pass": false,
+     "half_window_pass_ci_upper": false,
+     "half_window_pass_ci_lower": false,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": false,
+     "full_separation_6sigma_pass_ci_upper": false,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8989613,
+     "stored1_rbl_max_v": 0.7514844,
+     "reference_v": 0.825097,
+     "separation_mv": 147.47689999999992,
+     "half_window_mv": 73.73844999999996,
+     "group_midpoint_v": 0.8252228500000001,
+     "reference_offset_from_midpoint_mv": -0.12585000000009394,
+     "stored0_margin_mv": 73.8643,
+     "stored1_margin_mv": 73.61259999999992,
+     "per_state_margin_mv": 73.61259999999992,
+     "limiting_state": "stored1",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 0.4563926643889876,
+     "per_state_margin_ratio": 0.4556137353931466,
+     "separation_pass": false,
+     "separation_pass_ci_upper": false,
+     "separation_pass_ci_lower": false,
+     "half_window_pass": false,
+     "half_window_pass_ci_upper": false,
+     "half_window_pass_ci_lower": false,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": false,
+     "full_separation_6sigma_pass_ci_upper": false,
+     "full_separation_6sigma_pass_ci_lower": false
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "ss_mm",
+   "temp_c": 27,
+   "supply_v": 1.8,
+   "base_corner": "ss",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 22.9539,
+    "sigma_ci95_mv": [
+     22.0797,
+     23.8751
+    ],
+    "mu_mv": -2.5457,
+    "mu_ci95_mv": [
+     -3.2657,
+     -1.8259
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 6.7661,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 76.603,
+     "din_min_mv": 74.8573,
+     "din_max_mv": 78.3468,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1439,
+      "errors": 97,
+      "p_correct": 0.936849,
+      "p_correct_ci95": [
+       0.923562,
+       0.947957
+      ],
+      "wrong_sign_fraction": 0.070964,
+      "din_mean_mv": -265.0156,
+      "din_min_mv": -817.165,
+      "din_max_mv": 70.2792,
+      "error_rate_ci95": [
+       0.052043,
+       0.076438
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1263,
+      "errors": 273,
+      "p_correct": 0.822266,
+      "p_correct_ci95": [
+       0.802351,
+       0.840573
+      ],
+      "wrong_sign_fraction": 0.184245,
+      "din_mean_mv": -154.5716,
+      "din_min_mv": -814.209,
+      "din_max_mv": 74.5579,
+      "error_rate_ci95": [
+       0.159427,
+       0.197649
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8989721,
+     "stored1_rbl_max_v": 0.2332769,
+     "reference_v": 0.825097,
+     "separation_mv": 665.6952,
+     "half_window_mv": 332.8476,
+     "group_midpoint_v": 0.5661245,
+     "reference_offset_from_midpoint_mv": 258.9724999999999,
+     "stored0_margin_mv": 73.87510000000009,
+     "stored1_margin_mv": 591.8200999999999,
+     "per_state_margin_mv": 73.87510000000009,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.0601084373143195,
+     "per_state_margin_ratio": 0.4572384383046153,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8989719,
+     "stored1_rbl_max_v": 0.2432058,
+     "reference_v": 0.825097,
+     "separation_mv": 655.7661,
+     "half_window_mv": 327.88305,
+     "group_midpoint_v": 0.57108885,
+     "reference_offset_from_midpoint_mv": 254.00815,
+     "stored0_margin_mv": 73.87490000000008,
+     "stored1_margin_mv": 581.8911999999999,
+     "per_state_margin_mv": 73.87490000000008,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.0293811274509803,
+     "per_state_margin_ratio": 0.4572372004357303,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "ss_mm",
+   "temp_c": 125,
+   "supply_v": 1.8,
+   "base_corner": "ss",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 20.0475,
+    "sigma_ci95_mv": [
+     19.2687,
+     20.8693
+    ],
+    "mu_mv": -0.2018,
+    "mu_ci95_mv": [
+     -0.8542,
+     0.4534
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 2.6337,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 83.7579,
+     "din_min_mv": 75.6983,
+     "din_max_mv": 89.7642,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1532,
+      "errors": 4,
+      "p_correct": 0.997396,
+      "p_correct_ci95": [
+       0.993323,
+       0.998987
+      ],
+      "wrong_sign_fraction": 0.001953,
+      "din_mean_mv": -491.4876,
+      "din_min_mv": -734.745,
+      "din_max_mv": 49.117,
+      "error_rate_ci95": [
+       0.001013,
+       0.006677
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1525,
+      "errors": 11,
+      "p_correct": 0.992839,
+      "p_correct_ci95": [
+       0.987222,
+       0.995996
+      ],
+      "wrong_sign_fraction": 0.009115,
+      "din_mean_mv": -391.4077,
+      "din_min_mv": -738.242,
+      "din_max_mv": 47.8106,
+      "error_rate_ci95": [
+       0.004004,
+       0.012778
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.899044,
+     "stored1_rbl_max_v": 0.2504261,
+     "reference_v": 0.825097,
+     "separation_mv": 648.6179,
+     "half_window_mv": 324.30895,
+     "group_midpoint_v": 0.5747350499999999,
+     "reference_offset_from_midpoint_mv": 250.36195000000006,
+     "stored0_margin_mv": 73.94699999999999,
+     "stored1_margin_mv": 574.6709,
+     "per_state_margin_mv": 73.94699999999999,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.0072597915428796,
+     "per_state_margin_ratio": 0.4576834521687462,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8989521,
+     "stored1_rbl_max_v": 0.2429179,
+     "reference_v": 0.825097,
+     "separation_mv": 656.0342,
+     "half_window_mv": 328.0171,
+     "group_midpoint_v": 0.570935,
+     "reference_offset_from_midpoint_mv": 254.162,
+     "stored0_margin_mv": 73.85510000000006,
+     "stored1_margin_mv": 582.1791,
+     "per_state_margin_mv": 73.85510000000006,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.0302108090711033,
+     "per_state_margin_ratio": 0.45711465141612234,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "ff_mm",
+   "temp_c": -40,
+   "supply_v": 1.8,
+   "base_corner": "ff",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 26.0914,
+    "sigma_ci95_mv": [
+     25.1246,
+     27.1086
+    ],
+    "mu_mv": -1.8769,
+    "mu_ci95_mv": [
+     -2.6686,
+     -1.0855
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 16.1427,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1535,
+     "errors": 1,
+     "p_correct": 0.999349,
+     "p_correct_ci95": [
+      0.996321,
+      0.999885
+     ],
+     "din_mean_mv": 74.8423,
+     "din_min_mv": 74.2396,
+     "din_max_mv": 75.9529,
+     "error_rate_ci95": [
+      0.000115,
+      0.003679
+     ]
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1528,
+      "errors": 8,
+      "p_correct": 0.994792,
+      "p_correct_ci95": [
+       0.989756,
+       0.997359
+      ],
+      "wrong_sign_fraction": 0.003906,
+      "din_mean_mv": -483.9301,
+      "din_min_mv": -780.74,
+      "din_max_mv": 69.9851,
+      "error_rate_ci95": [
+       0.002641,
+       0.010244
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1487,
+      "errors": 49,
+      "p_correct": 0.968099,
+      "p_correct_ci95": [
+       0.958076,
+       0.975786
+      ],
+      "wrong_sign_fraction": 0.031901,
+      "din_mean_mv": -367.3931,
+      "din_min_mv": -757.704,
+      "din_max_mv": 67.6046,
+      "error_rate_ci95": [
+       0.024214,
+       0.041924
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8987089,
+     "stored1_rbl_max_v": 0.2511857,
+     "reference_v": 0.825097,
+     "separation_mv": 647.5232,
+     "half_window_mv": 323.7616,
+     "group_midpoint_v": 0.5749473,
+     "reference_offset_from_midpoint_mv": 250.1496999999999,
+     "stored0_margin_mv": 73.61190000000006,
+     "stored1_margin_mv": 573.9113,
+     "per_state_margin_mv": 73.61190000000006,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.003872053872054,
+     "per_state_margin_ratio": 0.45560940285205026,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8987087,
+     "stored1_rbl_max_v": 0.2501101,
+     "reference_v": 0.825097,
+     "separation_mv": 648.5986,
+     "half_window_mv": 324.2993,
+     "group_midpoint_v": 0.5744094,
+     "reference_offset_from_midpoint_mv": 250.6876,
+     "stored0_margin_mv": 73.61170000000006,
+     "stored1_margin_mv": 574.9869,
+     "per_state_margin_mv": 73.61170000000006,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.007200064369182,
+     "per_state_margin_ratio": 0.4556081649831653,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "ff_mm",
+   "temp_c": 27,
+   "supply_v": 1.8,
+   "base_corner": "ff",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 23.789,
+    "sigma_ci95_mv": [
+     22.8943,
+     24.7308
+    ],
+    "mu_mv": -1.3751,
+    "mu_ci95_mv": [
+     -2.1142,
+     -0.6347
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 13.4178,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 80.2367,
+     "din_min_mv": 76.046,
+     "din_max_mv": 84.7156,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -577.2549,
+      "din_min_mv": -722.192,
+      "din_max_mv": -16.4354,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1533,
+      "errors": 3,
+      "p_correct": 0.998047,
+      "p_correct_ci95": [
+       0.994273,
+       0.999336
+      ],
+      "wrong_sign_fraction": 0.002604,
+      "din_mean_mv": -534.2768,
+      "din_min_mv": -748.816,
+      "din_max_mv": 26.0213,
+      "error_rate_ci95": [
+       0.000664,
+       0.005727
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8987397,
+     "stored1_rbl_max_v": 0.2936544,
+     "reference_v": 0.825097,
+     "separation_mv": 605.0853000000001,
+     "half_window_mv": 302.54265000000004,
+     "group_midpoint_v": 0.59619705,
+     "reference_offset_from_midpoint_mv": 228.89994999999996,
+     "stored0_margin_mv": 73.64270000000006,
+     "stored1_margin_mv": 531.4426,
+     "per_state_margin_mv": 73.64270000000006,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.87254066399287,
+     "per_state_margin_ratio": 0.45580003466032915,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.898735,
+     "stored1_rbl_max_v": 0.2918957,
+     "reference_v": 0.825097,
+     "separation_mv": 606.8393,
+     "half_window_mv": 303.41965,
+     "group_midpoint_v": 0.5953153499999999,
+     "reference_offset_from_midpoint_mv": 229.78165000000007,
+     "stored0_margin_mv": 73.63799999999998,
+     "stored1_margin_mv": 533.2013,
+     "per_state_margin_mv": 73.63799999999998,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.8779687190532777,
+     "per_state_margin_ratio": 0.4557709447415328,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "ff_mm",
+   "temp_c": 125,
+   "supply_v": 1.8,
+   "base_corner": "ff",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 19.2536,
+    "sigma_ci95_mv": [
+     18.4984,
+     20.0508
+    ],
+    "mu_mv": 1.2069,
+    "mu_ci95_mv": [
+     0.571,
+     1.8476
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 6.6872,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 93.5466,
+     "din_min_mv": 79.9625,
+     "din_max_mv": 105.266,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -584.2111,
+      "din_min_mv": -709.45,
+      "din_max_mv": -208.551,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -581.0576,
+      "din_min_mv": -717.789,
+      "din_max_mv": -225.323,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8990025,
+     "stored1_rbl_max_v": 0.3595674,
+     "reference_v": 0.825097,
+     "separation_mv": 539.4351,
+     "half_window_mv": 269.71755,
+     "group_midpoint_v": 0.62928495,
+     "reference_offset_from_midpoint_mv": 195.81205000000003,
+     "stored0_margin_mv": 73.90550000000007,
+     "stored1_margin_mv": 465.52959999999996,
+     "per_state_margin_mv": 73.90550000000007,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.6693748143196672,
+     "per_state_margin_ratio": 0.45742659437512423,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8987462,
+     "stored1_rbl_max_v": 0.2980477,
+     "reference_v": 0.825097,
+     "separation_mv": 600.6985,
+     "half_window_mv": 300.34925,
+     "group_midpoint_v": 0.59839695,
+     "reference_offset_from_midpoint_mv": 226.70004999999992,
+     "stored0_margin_mv": 73.64920000000008,
+     "stored1_margin_mv": 527.0492999999999,
+     "per_state_margin_mv": 73.64920000000008,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.8589649559318675,
+     "per_state_margin_ratio": 0.4558402653990894,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "sf_mm",
+   "temp_c": -40,
+   "supply_v": 1.8,
+   "base_corner": "sf",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 26.928,
+    "sigma_ci95_mv": [
+     25.9328,
+     27.9763
+    ],
+    "mu_mv": -4.3228,
+    "mu_ci95_mv": [
+     -5.1376,
+     -3.5112
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 10.7408,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1534,
+     "errors": 2,
+     "p_correct": 0.998698,
+     "p_correct_ci95": [
+      0.995265,
+      0.999643
+     ],
+     "din_mean_mv": 74.2107,
+     "din_min_mv": 73.9349,
+     "din_max_mv": 75.6061,
+     "error_rate_ci95": [
+      0.000357,
+      0.004735
+     ]
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -556.425,
+      "din_min_mv": -731.039,
+      "din_max_mv": -24.6454,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1530,
+      "errors": 6,
+      "p_correct": 0.996094,
+      "p_correct_ci95": [
+       0.991504,
+       0.998209
+      ],
+      "wrong_sign_fraction": 0.002604,
+      "din_mean_mv": -509.7012,
+      "din_min_mv": -749.179,
+      "din_max_mv": 33.4953,
+      "error_rate_ci95": [
+       0.001791,
+       0.008496
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8987582,
+     "stored1_rbl_max_v": 0.2681224,
+     "reference_v": 0.825097,
+     "separation_mv": 630.6358,
+     "half_window_mv": 315.3179,
+     "group_midpoint_v": 0.5834402999999999,
+     "reference_offset_from_midpoint_mv": 241.65670000000006,
+     "stored0_margin_mv": 73.66119999999998,
+     "stored1_margin_mv": 556.9746,
+     "per_state_margin_mv": 73.66119999999998,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.9516110863537333,
+     "per_state_margin_ratio": 0.4559145375321844,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.898758,
+     "stored1_rbl_max_v": 0.2668278,
+     "reference_v": 0.825097,
+     "separation_mv": 631.9302,
+     "half_window_mv": 315.9651,
+     "group_midpoint_v": 0.5827929,
+     "reference_offset_from_midpoint_mv": 242.30410000000003,
+     "stored0_margin_mv": 73.66099999999997,
+     "stored1_margin_mv": 558.2692000000001,
+     "per_state_margin_mv": 73.66099999999997,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.9556168300653594,
+     "per_state_margin_ratio": 0.45591329966329946,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "sf_mm",
+   "temp_c": 27,
+   "supply_v": 1.8,
+   "base_corner": "sf",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 25.1395,
+    "sigma_ci95_mv": [
+     24.1992,
+     26.1298
+    ],
+    "mu_mv": -3.7104,
+    "mu_ci95_mv": [
+     -4.4828,
+     -2.9401
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 13.5637,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 77.6164,
+     "din_min_mv": 75.2135,
+     "din_max_mv": 80.8328,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -617.1596,
+      "din_min_mv": -750.829,
+      "din_max_mv": -93.9076,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -607.4407,
+      "din_min_mv": -768.372,
+      "din_max_mv": -30.5124,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8988067,
+     "stored1_rbl_max_v": 0.3158654,
+     "reference_v": 0.825097,
+     "separation_mv": 582.9412999999998,
+     "half_window_mv": 291.4706499999999,
+     "group_midpoint_v": 0.60733605,
+     "reference_offset_from_midpoint_mv": 217.76094999999995,
+     "stored0_margin_mv": 73.70969999999998,
+     "stored1_margin_mv": 509.2315999999999,
+     "per_state_margin_mv": 73.70969999999998,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.8040122425232714,
+     "per_state_margin_ratio": 0.45621472073677943,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.898793,
+     "stored1_rbl_max_v": 0.3134468,
+     "reference_v": 0.825097,
+     "separation_mv": 585.3462,
+     "half_window_mv": 292.6731,
+     "group_midpoint_v": 0.6061198999999999,
+     "reference_offset_from_midpoint_mv": 218.97710000000004,
+     "stored0_margin_mv": 73.69599999999998,
+     "stored1_margin_mv": 511.6501999999999,
+     "per_state_margin_mv": 73.69599999999998,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.8114546197266783,
+     "per_state_margin_ratio": 0.4561299267181619,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "sf_mm",
+   "temp_c": 125,
+   "supply_v": 1.8,
+   "base_corner": "sf",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 21.4499,
+    "sigma_ci95_mv": [
+     20.6243,
+     22.3204
+    ],
+    "mu_mv": -1.711,
+    "mu_ci95_mv": [
+     -2.3956,
+     -1.0255
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 3.8372,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 85.797,
+     "din_min_mv": 78.6066,
+     "din_max_mv": 92.2082,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -586.3771,
+      "din_min_mv": -696.451,
+      "din_max_mv": -348.391,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1536,
+      "errors": 0,
+      "p_correct": 1.0,
+      "p_correct_ci95": [
+       0.997505,
+       1.0
+      ],
+      "wrong_sign_fraction": 0.0,
+      "din_mean_mv": -593.601,
+      "din_min_mv": -711.561,
+      "din_max_mv": -359.611,
+      "error_rate_ci95": [
+       0.0,
+       0.002495
+      ],
+      "error_rate_upper95_zero_errors": 0.00194845
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8991315,
+     "stored1_rbl_max_v": 0.3850389,
+     "reference_v": 0.825097,
+     "separation_mv": 514.0926,
+     "half_window_mv": 257.0463,
+     "group_midpoint_v": 0.6420852,
+     "reference_offset_from_midpoint_mv": 183.01179999999994,
+     "stored0_margin_mv": 74.03450000000001,
+     "stored1_margin_mv": 440.05809999999997,
+     "per_state_margin_mv": 74.03450000000001,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.5909480837789658,
+     "per_state_margin_ratio": 0.4582250198059022,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8988164,
+     "stored1_rbl_max_v": 0.2852008,
+     "reference_v": 0.825097,
+     "separation_mv": 613.6156,
+     "half_window_mv": 306.8078,
+     "group_midpoint_v": 0.5920086,
+     "reference_offset_from_midpoint_mv": 233.08839999999998,
+     "stored0_margin_mv": 73.7194,
+     "stored1_margin_mv": 539.8962,
+     "per_state_margin_mv": 73.7194,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.8989391463656167,
+     "per_state_margin_ratio": 0.45627475737769846,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "fs_mm",
+   "temp_c": -40,
+   "supply_v": 1.8,
+   "base_corner": "fs",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 21.3483,
+    "sigma_ci95_mv": [
+     20.5284,
+     22.2126
+    ],
+    "mu_mv": -0.5168,
+    "mu_ci95_mv": [
+     -1.1998,
+     0.1693
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 29.2857,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 75.0243,
+     "din_min_mv": 74.3091,
+     "din_max_mv": 76.0749,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 592,
+      "errors": 944,
+      "p_correct": 0.385417,
+      "p_correct_ci95": [
+       0.361392,
+       0.410013
+      ],
+      "wrong_sign_fraction": 0.640625,
+      "din_mean_mv": -3.8249,
+      "din_min_mv": -675.501,
+      "din_max_mv": 74.8838,
+      "error_rate_ci95": [
+       0.589987,
+       0.638608
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 253,
+      "errors": 1283,
+      "p_correct": 0.164714,
+      "p_correct_ci95": [
+       0.147005,
+       0.184095
+      ],
+      "wrong_sign_fraction": 0.855469,
+      "din_mean_mv": 38.0364,
+      "din_min_mv": -587.405,
+      "din_max_mv": 75.3529,
+      "error_rate_ci95": [
+       0.815905,
+       0.852995
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8989172,
+     "stored1_rbl_max_v": 0.8722151,
+     "reference_v": 0.825097,
+     "separation_mv": 26.70209999999995,
+     "half_window_mv": 13.351049999999976,
+     "group_midpoint_v": 0.88556615,
+     "reference_offset_from_midpoint_mv": -60.469150000000084,
+     "stored0_margin_mv": 73.8202,
+     "stored1_margin_mv": -47.118100000000055,
+     "per_state_margin_mv": -47.118100000000055,
+     "limiting_state": "stored1",
+     "reference_inside_window": false,
+     "passes_2a": false,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 0.08263424688057025,
+     "per_state_margin_ratio": -0.2916301495345616,
+     "separation_pass": false,
+     "separation_pass_ci_upper": false,
+     "separation_pass_ci_lower": false,
+     "half_window_pass": false,
+     "half_window_pass_ci_upper": false,
+     "half_window_pass_ci_lower": false,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": false,
+     "full_separation_6sigma_pass_ci_upper": false,
+     "full_separation_6sigma_pass_ci_lower": false
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8989171,
+     "stored1_rbl_max_v": 0.8744372,
+     "reference_v": 0.825097,
+     "separation_mv": 24.4799,
+     "half_window_mv": 12.23995,
+     "group_midpoint_v": 0.88667715,
+     "reference_offset_from_midpoint_mv": -61.58015000000005,
+     "stored0_margin_mv": 73.82010000000005,
+     "stored1_margin_mv": -49.34020000000005,
+     "per_state_margin_mv": -49.34020000000005,
+     "limiting_state": "stored1",
+     "reference_inside_window": false,
+     "passes_2a": false,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 0.07575726629035452,
+     "per_state_margin_ratio": -0.3053834917805509,
+     "separation_pass": false,
+     "separation_pass_ci_upper": false,
+     "separation_pass_ci_lower": false,
+     "half_window_pass": false,
+     "half_window_pass_ci_upper": false,
+     "half_window_pass_ci_lower": false,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": false,
+     "full_separation_6sigma_pass_ci_upper": false,
+     "full_separation_6sigma_pass_ci_lower": false
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "fs_mm",
+   "temp_c": 27,
+   "supply_v": 1.8,
+   "base_corner": "fs",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 20.2677,
+    "sigma_ci95_mv": [
+     19.4804,
+     21.0976
+    ],
+    "mu_mv": 2.0636,
+    "mu_ci95_mv": [
+     1.4015,
+     2.7317
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 6.5308,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 79.2591,
+     "din_min_mv": 75.3017,
+     "din_max_mv": 82.3134,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1161,
+      "errors": 375,
+      "p_correct": 0.755859,
+      "p_correct_ci95": [
+       0.733755,
+       0.776687
+      ],
+      "wrong_sign_fraction": 0.270833,
+      "din_mean_mv": -120.0853,
+      "din_min_mv": -760.055,
+      "din_max_mv": 77.7004,
+      "error_rate_ci95": [
+       0.223313,
+       0.266245
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 894,
+      "errors": 642,
+      "p_correct": 0.582031,
+      "p_correct_ci95": [
+       0.557191,
+       0.606463
+      ],
+      "wrong_sign_fraction": 0.455078,
+      "din_mean_mv": -49.5119,
+      "din_min_mv": -714.424,
+      "din_max_mv": 77.9266,
+      "error_rate_ci95": [
+       0.393537,
+       0.442809
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8989283,
+     "stored1_rbl_max_v": 0.5558318,
+     "reference_v": 0.825097,
+     "separation_mv": 343.09650000000005,
+     "half_window_mv": 171.54825000000002,
+     "group_midpoint_v": 0.7273800500000001,
+     "reference_offset_from_midpoint_mv": 97.71694999999991,
+     "stored0_margin_mv": 73.83130000000004,
+     "stored1_margin_mv": 269.2652,
+     "per_state_margin_mv": 73.83130000000004,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.0617712046939989,
+     "per_state_margin_ratio": 0.4569673450188158,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8989281,
+     "stored1_rbl_max_v": 0.5700779,
+     "reference_v": 0.825097,
+     "separation_mv": 328.8502,
+     "half_window_mv": 164.4251,
+     "group_midpoint_v": 0.734503,
+     "reference_offset_from_midpoint_mv": 90.59399999999995,
+     "stored0_margin_mv": 73.83110000000003,
+     "stored1_margin_mv": 255.01909999999995,
+     "per_state_margin_mv": 73.83110000000003,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 1.0176835759556346,
+     "per_state_margin_ratio": 0.45696610714993086,
+     "separation_pass": true,
+     "separation_pass_ci_upper": false,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": false,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  },
+  {
+   "corner": "fs_mm",
+   "temp_c": 125,
+   "supply_v": 1.8,
+   "base_corner": "fs",
+   "n_samples": 128,
+   "n_failed_samples": 0,
+   "failed_sample_indices": [],
+   "distinct_seeds": 128,
+   "missing_values": 0,
+   "n_no_definite_polarity": 0,
+   "latch_offset": {
+    "n_decisions": 10752,
+    "fit": "ok",
+    "sigma_mv": 17.5125,
+    "sigma_ci95_mv": [
+     16.8188,
+     18.2455
+    ],
+    "mu_mv": 4.1463,
+    "mu_ci95_mv": [
+     3.5404,
+     4.7606
+    ],
+    "goodness_of_fit": {
+     "pearson_chi2": 5.3049,
+     "points_used": 13,
+     "dof": 11
+    },
+    "basis": "stored-'0' instances only (committed reference + probe offsets): the read device is off, so the delivered differential is the reference position plus the latch's own offset; the stored-'1' spread (read-device mismatch, post-enable droop) is NOT folded in"
+   },
+   "end_to_end_at_reference": {
+    "stored0": {
+     "trials": 1536,
+     "correct": 1536,
+     "errors": 0,
+     "p_correct": 1.0,
+     "p_correct_ci95": [
+      0.997505,
+      1.0
+     ],
+     "din_mean_mv": 87.6691,
+     "din_min_mv": 78.5061,
+     "din_max_mv": 95.9611,
+     "error_rate_ci95": [
+      0.0,
+      0.002495
+     ],
+     "error_rate_upper95_zero_errors": 0.00194845
+    },
+    "stored1": {
+     "window_edge": {
+      "trials": 1536,
+      "correct": 1508,
+      "errors": 28,
+      "p_correct": 0.981771,
+      "p_correct_ci95": [
+       0.97378,
+       0.987358
+      ],
+      "wrong_sign_fraction": 0.018229,
+      "din_mean_mv": -345.8581,
+      "din_min_mv": -729.813,
+      "din_max_mv": 58.6087,
+      "error_rate_ci95": [
+       0.012642,
+       0.02622
+      ]
+     },
+     "excluded_worst": {
+      "trials": 1536,
+      "correct": 1457,
+      "errors": 79,
+      "p_correct": 0.948568,
+      "p_correct_ci95": [
+       0.93636,
+       0.958537
+      ],
+      "wrong_sign_fraction": 0.061849,
+      "din_mean_mv": -246.8649,
+      "din_min_mv": -728.535,
+      "din_max_mv": 74.0451,
+      "error_rate_ci95": [
+       0.041463,
+       0.06364
+      ]
+     }
+    }
+   },
+   "fit_gradeable": true,
+   "gradeable": true,
+   "not_gradeable_reason": null,
+   "points": {
+    "fresh": {
+     "stored0_rbl_min_v": 0.8990034,
+     "stored1_rbl_max_v": 0.2413404,
+     "reference_v": 0.825097,
+     "separation_mv": 657.663,
+     "half_window_mv": 328.8315,
+     "group_midpoint_v": 0.5701719000000001,
+     "reference_offset_from_midpoint_mv": 254.9250999999999,
+     "stored0_margin_mv": 73.90640000000003,
+     "stored1_margin_mv": 583.7565999999999,
+     "per_state_margin_mv": 73.90640000000003,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.035251411170529,
+     "per_state_margin_ratio": 0.4574321647851061,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    },
+    "refresh_bound": {
+     "stored0_rbl_min_v": 0.8989125,
+     "stored1_rbl_max_v": 0.236336,
+     "reference_v": 0.825097,
+     "separation_mv": 662.5765,
+     "half_window_mv": 331.28825,
+     "group_midpoint_v": 0.5676242499999999,
+     "reference_offset_from_midpoint_mv": 257.47275,
+     "stored0_margin_mv": 73.81550000000003,
+     "stored1_margin_mv": 588.761,
+     "per_state_margin_mv": 73.81550000000003,
+     "limiting_state": "stored0",
+     "reference_inside_window": true,
+     "passes_2a": true,
+     "sigma_mv": 26.928,
+     "sigma_ci95_mv": [
+      25.9328,
+      27.9763
+     ],
+     "threshold_6sigma_mv": 161.568,
+     "threshold_12sigma_mv": 323.136,
+     "threshold_6sigma_ci95_mv": [
+      155.5968,
+      167.8578
+     ],
+     "threshold_12sigma_ci95_mv": [
+      311.1936,
+      335.7156
+     ],
+     "half_window_ratio": 2.0504570830857594,
+     "per_state_margin_ratio": 0.45686955337690643,
+     "separation_pass": true,
+     "separation_pass_ci_upper": true,
+     "separation_pass_ci_lower": true,
+     "half_window_pass": true,
+     "half_window_pass_ci_upper": true,
+     "half_window_pass_ci_lower": true,
+     "per_state_margin_pass": false,
+     "per_state_margin_pass_ci_upper": false,
+     "per_state_margin_pass_ci_lower": false,
+     "full_separation_6sigma_pass": true,
+     "full_separation_6sigma_pass_ci_upper": true,
+     "full_separation_6sigma_pass_ci_lower": true
+    }
+   },
+   "corner_grade": "fail"
+  }
+ ]
+}

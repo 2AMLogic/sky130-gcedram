@@ -59,10 +59,14 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent / "leakage"))
+sys.path.insert(0, str(HERE.parent / "write-disturb"))
 sys.path.insert(0, str(REPO / "layout"))
 import analyze_geometry_leakage as AN  # noqa: E402
 import compact_parasitics as CP  # noqa: E402
-from _evidence_common import sha256_prefixed  # noqa: E402
+import compare_array_c_sn as CA  # noqa: E402  (shared retention_s / rel / --check)
+import gen_write_disturb as WD  # noqa: E402  (extracted-array parser, as sim/refresh-energy)
+from _evidence_common import fmt_g6, sha256_prefixed, VDD_V  # noqa: E402
+from _evidence_common import check_new_outputs, load_json, report_run_id, write_summary_json  # noqa: E402
 from klt_request import build_request as klt_request  # noqa: E402
 
 OUT = HERE / "compact-device-c-sn"
@@ -84,7 +88,6 @@ LABEL = ("DEVICE-INCLUSIVE C_SN of the compact v2 array measured on the extracte
 PROCESS_CORNERS = ["tt", "ss", "ff", "sf", "fs"]
 TEMPS_C = [-40, 27, 125]
 WORST_CASE = ("sf", 125)
-VDD_V = 1.8
 VRBL_V = 0.9                   # idle read bitline (as sim/write-disturb)
 V_START_V = 1.1                # initial node level: the ramp-in finishes above the first crossing
 LEVELS_V = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]   # 1.0 V = assumed stored '1'; window = delta_V 0.9 V
@@ -106,10 +109,6 @@ class DeviceCError(ValueError):
     pass
 
 
-def _f(x: float) -> str:
-    return f"{x:.6g}"
-
-
 def short(net: str) -> str:
     """SPICE-safe lower-case node name: ``\\$20__t0`` -> ``n20__t0``."""
     return net.lstrip("\\").replace("$", "n").lower()
@@ -123,15 +122,29 @@ def hub_of(net: str) -> str:
     return net.split("__t")[0]
 
 
+def v2_spec(entries: dict) -> dict:
+    """Reduce ``CP.sn_entries`` output to the generator's inputs: ``poly`` = {net: poly
+    ground C (fF)}, ``nodes`` = the storage nets in numeric order, ``limiting`` = the
+    lowest-total node and ``insts`` = the instance list built from them."""
+    poly = {n: float(e["by_layer_ground_ff"].get("poly", 0.0)) for n, e in entries.items()}
+    limiting = min(entries, key=lambda n: (entries[n]["total_ff"], n))
+    nodes = sorted(poly, key=lambda n: int(re.sub(r"\D", "", n)))
+    return {"poly": poly, "nodes": nodes, "limiting": limiting, "insts": instances(nodes, limiting)}
+
+
 def storage(extraction: dict) -> dict:
     """{net: poly ground C (fF)} for every storage node, found from device connectivity."""
-    entries = CP.sn_entries(extraction)
-    return {n: float(e["by_layer_ground_ff"].get("poly", 0.0)) for n, e in entries.items()}
+    return v2_spec(CP.sn_entries(extraction))["poly"]
 
 
 def limiting_node(extraction: dict) -> str:
-    entries = CP.sn_entries(extraction)
-    return min(entries, key=lambda n: (entries[n]["total_ff"], n))
+    return v2_spec(CP.sn_entries(extraction))["limiting"]
+
+
+def load_v2_spec() -> dict:
+    """The committed v2 extraction read and reduced ONCE (issue #471), shared by
+    render_deck / build_request / build_result instead of three separate reads."""
+    return v2_spec(CP.sn_entries(json.loads(V2_EXTRACT.read_text())))
 
 
 def instances(nodes: list[str], limiting: str) -> list[dict]:
@@ -149,12 +162,10 @@ def hub_node(inst: dict) -> str:
     return "ctl_hub" if inst["variant"] == "ctl" else nn(inst["node"], inst["id"])
 
 
-def render_deck() -> str:
+def render_deck(*, spec: dict | None = None) -> str:
+    spec = load_v2_spec() if spec is None else spec
     arr = parse_v2()
-    ext = json.loads(V2_EXTRACT.read_text())
-    poly = storage(ext)
-    nodes = sorted(poly, key=lambda n: int(re.sub(r"\D", "", n)))
-    insts = instances(nodes, limiting_node(ext))
+    poly, nodes, insts = spec["poly"], spec["nodes"], spec["insts"]
     L: list[str] = []
     a = L.append
     a("* compact_device_c_sn.spice -- device-inclusive storage-node capacitance, compact v2 extracted array (issue #208).")
@@ -174,35 +185,35 @@ def render_deck() -> str:
     a("* ASSUMPTIONS (labelled; none is a spec value): ideal drivers, stored '1' = 1.0 V, neighbours 1.0 V, no mismatch.")
     a("")
     a(f".options {SIM_OPTIONS}")
-    a(f".param VDD = {_f(VDD_V)}")
+    a(f".param VDD = {fmt_g6(VDD_V)}")
     a("vdd  vdd  0 dc {VDD}")
-    a(f"vrbl vrbl 0 dc {_f(VRBL_V)}")
+    a(f"vrbl vrbl 0 dc {fmt_g6(VRBL_V)}")
     a("")
     ics: list[str] = []
     for inst in insts:
         iid = inst["id"]
         if inst["variant"] == "ctl":
-            a(f"* ---- instance {iid}: ideal {_f(C_KNOWN_F * 1e15)} fF control ----")
-            a(f"cctl_{iid} ctl_hub 0 {_f(C_KNOWN_F)}")
-            ics.append(f"v(ctl_hub)={_f(V_START_V)}")
+            a(f"* ---- instance {iid}: ideal {fmt_g6(C_KNOWN_F * 1e15)} fF control ----")
+            a(f"cctl_{iid} ctl_hub 0 {fmt_g6(C_KNOWN_F)}")
+            ics.append(f"v(ctl_hub)={fmt_g6(V_START_V)}")
         else:
             a(f"* ---- instance {iid}: variant {inst['variant']}, probed storage node {inst['node']} ----")
             read_idle = 0.0 if inst["variant"] == "b" else None
-            for m in arr_mos(arr):
+            for m in arr["mos"]:
                 name, d, g, s, b, par = m
                 a(f"xm{name[2:].lower()}_{iid} {nn(d, iid)} {nn(g, iid)} {nn(s, iid)} {nn(b, iid)} sky130_fd_pr__nfet_01v8 "
-                  f"L={_f(par['L'])} W={_f(par['W'])} nf=1 ad={_f(par['AD'])} as={_f(par['AS'])} "
-                  f"pd={_f(par['PD'])} ps={_f(par['PS'])} mult=1 m=1")
+                  f"L={fmt_g6(par['L'])} W={fmt_g6(par['W'])} nf=1 ad={fmt_g6(par['AD'])} as={fmt_g6(par['AS'])} "
+                  f"pd={fmt_g6(par['PD'])} ps={fmt_g6(par['PS'])} mult=1 m=1")
             for nm, n1, n2, ohm in arr["res"]:
                 if nm == "Rvsubs_dctie":
                     continue
-                a(f"{nm.lower()}_{iid} {nn(n1, iid)} {nn(n2, iid)} {_f(ohm)}")
+                a(f"{nm.lower()}_{iid} {nn(n1, iid)} {nn(n2, iid)} {fmt_g6(ohm)}")
             for nm, n1, n2, f in arr["cap"]:
                 if inst["variant"] == "p" and (n1, n2) == (inst["node"], "vsubs"):
                     f -= poly[inst["node"]] * 1e-15           # whole extracted poly ground term of the probed node
                     if f <= 0:
                         raise DeviceCError(f"{iid}: poly term exceeds the node's ground capacitance")
-                a(f"{nm.lower()}_{iid} {nn(n1, iid)} {nn(n2, iid)} {_f(f)}")
+                a(f"{nm.lower()}_{iid} {nn(n1, iid)} {nn(n2, iid)} {fmt_g6(f)}")
             nets = {n for (_n, d, g, s, b, _p) in arr["mos"] for n in (d, g, s, b)} | {
                 n for (_n, n1, n2, _o) in arr["res"] for n in (n1, n2)}
             for r in range(4):
@@ -213,7 +224,7 @@ def render_deck() -> str:
                 a(f"vdp_{iid}_{c} rbl_{c}_{iid} {'0' if read_idle == 0.0 else 'vrbl'} dc 0")
             for n in nodes:
                 if n != inst["node"]:
-                    a(f"vdn_{iid}_{short(n)} {nn(n, iid)} 0 dc {_f(V_NEIGHBOUR_V)}")
+                    a(f"vdn_{iid}_{short(n)} {nn(n, iid)} 0 dc {fmt_g6(V_NEIGHBOUR_V)}")
             for net in sorted(nets):
                 base = hub_of(net)
                 if net in ("GND", "vsubs", "0"):
@@ -230,11 +241,11 @@ def render_deck() -> str:
                     val = 0.0
                 else:
                     raise DeviceCError(f"{iid}: unclassified net {net!r}")
-                ics.append(f"v({nn(net, iid)})={_f(val)}")
+                ics.append(f"v({nn(net, iid)})={fmt_g6(val)}")
         hub = hub_node(inst)
-        ramp = f"min(1,max(0,(time-{_f(T_RAMP_S)})/0.2n))"
-        gate = f"0.5*(1+tanh((v({hub})-{_f(V_GATE_V)})/{_f(V_GATE_W_V)}))"
-        a(f"bdr_{iid} {hub} 0 i={_f(inst['i_a'])}*{ramp}*{gate}")
+        ramp = f"min(1,max(0,(time-{fmt_g6(T_RAMP_S)})/0.2n))"
+        gate = f"0.5*(1+tanh((v({hub})-{fmt_g6(V_GATE_V)})/{fmt_g6(V_GATE_W_V)}))"
+        a(f"bdr_{iid} {hub} 0 i={fmt_g6(inst['i_a'])}*{ramp}*{gate}")
         a("")
     a("* initial conditions (tran uic): probed node at 1.1 V, everything else at its idle level")
     for k in range(0, len(ics), 4):
@@ -244,64 +255,30 @@ def render_deck() -> str:
 
 
 def parse_v2() -> dict:
-    """The extracted v2 subcircuit; same parser as sim/write-disturb, but the v2 file."""
-    text = re.sub(r"\n\+", " ", V2_NETLIST.read_text())
-    mos, res, cap = [], [], []
-    in_sub = False
-    for ln in (x.strip() for x in text.splitlines()):
-        if not ln or ln.startswith("*"):
-            continue
-        u = ln.upper()
-        if u.startswith(".SUBCKT"):
-            in_sub = True
-            continue
-        if u.startswith(".ENDS"):
-            in_sub = False
-            continue
-        if not in_sub:
-            continue
-        tok = ln.split()
-        kind = tok[0][0].upper()
-        if kind == "M":
-            if tok[5].lower() != "nfet":
-                raise DeviceCError(f"unexpected device model in the extracted array: {ln}")
-            par = {}
-            for t in tok[6:]:
-                k, v = t.split("=")
-                par[k.upper()] = float(re.sub(r"[UuPp]$", "", v))
-            mos.append((tok[0], tok[1], tok[2], tok[3], tok[4], par))
-        elif kind == "R":
-            res.append((tok[0], tok[1], tok[2], float(tok[3])))
-        elif kind == "C":
-            cap.append((tok[0], tok[1], tok[2], float(tok[3])))
-        else:
-            raise DeviceCError(f"unexpected element in the extracted array: {ln}")
-    if len(mos) != 32:
-        raise DeviceCError(f"expected 32 devices in the extracted v2 array, found {len(mos)}")
-    return {"mos": mos, "res": res, "cap": cap}
+    """The extracted v2 subcircuit; the sim/write-disturb parser (``WD.parse_array``), pointed at the v2 file."""
+    try:
+        return WD.parse_array(V2_NETLIST)
+    except RuntimeError as e:
+        raise DeviceCError(str(e)) from e
 
 
-def arr_mos(arr: dict) -> list:
-    return arr["mos"]
-
-
-def build_request() -> dict:
-    ext = json.loads(V2_EXTRACT.read_text())
-    insts = instances(sorted(storage(ext), key=lambda n: int(re.sub(r"\D", "", n))), limiting_node(ext))
+def build_request(*, spec: dict | None = None) -> dict:
+    insts = (load_v2_spec() if spec is None else spec)["insts"]
     meas = [{"name": meas_name(i["id"], v), "unit": "s",
-             "spice": f".meas tran {meas_name(i['id'], v)} WHEN v({hub_node(i)})={_f(v)} FALL=1"}
+             "spice": f".meas tran {meas_name(i['id'], v)} WHEN v({hub_node(i)})={fmt_g6(v)} FALL=1"}
             for i in insts for v in LEVELS_V]
     return klt_request(DECK_PATH.name, {"process": list(PROCESS_CORNERS), "temperature_c": list(TEMPS_C)},
-                       f"10p {_f(T_STOP_S * 1e9)}n 0 100p uic", meas, 3600,
+                       f"10p {fmt_g6(T_STOP_S * 1e9)}n 0 100p uic", meas, 3600,
                        extra_options={"ngspice_init": ["set measureprec=12", "set numdgt=12"]})
 
 
-def render_request() -> str:
-    return json.dumps(build_request(), indent=1) + "\n"
+def render_request(*, spec: dict | None = None) -> str:
+    return json.dumps(build_request(spec=spec), indent=1) + "\n"
 
 
 def check_generated() -> int:
-    bad = [p.name for p, want in ((DECK_PATH, render_deck()), (REQUEST_PATH, render_request()))
+    spec = load_v2_spec()
+    bad = [p.name for p, want in ((DECK_PATH, render_deck(spec=spec)), (REQUEST_PATH, render_request(spec=spec)))
            if not p.is_file() or p.read_text() != want]
     if bad:
         print(f"STALE: {bad} do not match the committed extraction (re-run `gen`)", file=sys.stderr)
@@ -349,7 +326,7 @@ def load_leakage_v2() -> dict:
 
 
 def retention_us(c_ff: float, i_leak_a: float) -> float:
-    return c_ff * 1e-15 * DELTA_V_V / i_leak_a * 1e6
+    return CA.retention_s(c_ff, DELTA_V_V, i_leak_a) * 1e6
 
 
 def reduce_points(times: dict, insts: list[dict], wiring: dict) -> list[dict]:
@@ -408,16 +385,15 @@ def verdicts(rows: list[dict]) -> dict:
 
 
 def build_result(report_path: Path, report: dict) -> dict:
-    ext = json.loads(V2_EXTRACT.read_text())
-    insts = instances(sorted(storage(ext), key=lambda n: int(re.sub(r"\D", "", n))), limiting_node(ext))
-    if DECK_PATH.read_text() != render_deck() or REQUEST_PATH.read_text() != render_request():
+    spec = load_v2_spec()
+    insts = spec["insts"]
+    if DECK_PATH.read_text() != render_deck(spec=spec) or REQUEST_PATH.read_text() != render_request(spec=spec):
         raise AN.AnalysisError("generated deck/request do not match the extraction (stale?)")
     times = extract_times(report, insts)
     wiring = load_wiring_baseline()
     rows = reduce_points(times, insts, wiring)
     v = verdicts(rows)
     env = report.get("environment", {})
-    rel = lambda p: str(Path(p).resolve().relative_to(REPO))  # noqa: E731
     return {
         "schema": SCHEMA, "issue": 208, "label": LABEL, "n_points": len(rows),
         "method": {"window_v": [LEVELS_V[0], LEVELS_V[-1]], "levels_v": LEVELS_V, "delta_v_v_ASSUMPTION": DELTA_V_V,
@@ -429,12 +405,12 @@ def build_result(report_path: Path, report: dict) -> dict:
         "checks": {k: v[k] for k in v if k != "worst_case"},
         "worst_case": v["worst_case"],
         "points": rows,
-        "inputs": {"report": rel(report_path), "report_sha256": sha256_prefixed(report_path),
+        "inputs": {"report": CA.rel(report_path), "report_sha256": sha256_prefixed(report_path),
                    "deck_sha256": sha256_prefixed(DECK_PATH), "request_sha256": sha256_prefixed(REQUEST_PATH),
-                   "extraction": rel(V2_EXTRACT), "extraction_sha256": sha256_prefixed(V2_EXTRACT),
-                   "extracted_netlist": rel(V2_NETLIST), "extracted_netlist_sha256": sha256_prefixed(V2_NETLIST),
-                   "leakage_points": rel(LEAKAGE_POINTS), "leakage_points_sha256": sha256_prefixed(LEAKAGE_POINTS),
-                   "wiring_baseline": rel(WIRING_BASELINE), "wiring_baseline_sha256": sha256_prefixed(WIRING_BASELINE)},
+                   "extraction": CA.rel(V2_EXTRACT), "extraction_sha256": sha256_prefixed(V2_EXTRACT),
+                   "extracted_netlist": CA.rel(V2_NETLIST), "extracted_netlist_sha256": sha256_prefixed(V2_NETLIST),
+                   "leakage_points": CA.rel(LEAKAGE_POINTS), "leakage_points_sha256": sha256_prefixed(LEAKAGE_POINTS),
+                   "wiring_baseline": CA.rel(WIRING_BASELINE), "wiring_baseline_sha256": sha256_prefixed(WIRING_BASELINE)},
         "engine": {"engine": env.get("engine"), "engine_version": env.get("engine_version")},
         "batch": env.get("remote"), "models_lib_sha256": env.get("models_lib_sha256"),
         "pdk_open_pdks_commit": AN.G_pin(), "klt_provenance": report.get("provenance"),
@@ -442,17 +418,16 @@ def build_result(report_path: Path, report: dict) -> dict:
 
 
 def cmd_reduce(report_path: Path) -> int:
-    run_id = report_path.stem.split("klt_report_", 1)[1]
+    run_id = report_run_id(report_path)
     out = report_path.with_name(f"{RESULT_PREFIX}{run_id}.json")
-    if out.exists():
-        print(f"refusing to overwrite existing evidence file {out}", file=sys.stderr)
+    if not check_new_outputs(out):
         return 2
     try:
-        doc = build_result(report_path, json.loads(report_path.read_text()))
-    except (AN.AnalysisError, DeviceCError, CP.CompactError) as e:
+        doc = build_result(report_path, load_json(report_path))
+    except (AN.AnalysisError, DeviceCError, CP.CompactError, CA.ComparisonError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
-    out.write_text(json.dumps(doc, indent=1) + "\n")
+    write_summary_json(out, doc)
     for line in summary_lines(doc):
         print(line)
     print(f"wrote {out}")
@@ -471,12 +446,8 @@ def summary_lines(doc: dict) -> list[str]:
 def cmd_check(path: Path) -> int:
     committed = json.loads(path.read_text())
     report = REPO / committed["inputs"]["report"]
-    doc = build_result(report, json.loads(report.read_text()))
-    if json.loads(json.dumps(doc)) != committed:
-        print(f"DRIFT: {path} does not match a recomputation from the committed inputs", file=sys.stderr)
-        return 1
-    print(f"OK: {path} reproduces from the committed inputs")
-    return 0
+    doc = build_result(report, load_json(report))
+    return CA.check_doc(path, committed, doc, volatile_keys=())
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -494,14 +465,15 @@ def main(argv: list[str] | None = None) -> int:
         if a.check:
             return cmd_check(a.check)
         if a.cmd == "gen":
+            spec = load_v2_spec()
             OUT.mkdir(exist_ok=True)
-            DECK_PATH.write_text(render_deck())
-            REQUEST_PATH.write_text(render_request())
+            DECK_PATH.write_text(render_deck(spec=spec))
+            REQUEST_PATH.write_text(render_request(spec=spec))
             print(f"wrote {DECK_PATH} and {REQUEST_PATH}")
             return 0
         if a.cmd == "reduce":
             return cmd_reduce(a.report)
-    except (AN.AnalysisError, DeviceCError, CP.CompactError) as e:
+    except (AN.AnalysisError, DeviceCError, CP.CompactError, CA.ComparisonError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
     ap.print_help()

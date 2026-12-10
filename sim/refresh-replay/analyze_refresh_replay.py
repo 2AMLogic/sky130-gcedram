@@ -23,9 +23,6 @@ flagged NOT restored.
 """
 from __future__ import annotations
 
-import argparse
-import csv
-import json
 import sys
 from pathlib import Path
 
@@ -37,7 +34,10 @@ sys.path.insert(0, str(REPO / "sim" / "refresh-op"))
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 from _evidence_common import load_json  # noqa: E402
 from _evidence_common import measurements_of  # noqa: E402
+from _evidence_common import PROPOSED_RANGE_SCOPE_REPLAY_PREFIX  # noqa: E402
+from _evidence_common import klt_provenance  # noqa: E402
 import analyze_refresh_op as AR  # noqa: E402
+import replay_lib as L  # noqa: E402
 
 BUDGET_CYCLES = 34             # provisional scheduler T_ROW (digital/refresh-scheduler), ASSUMPTION
 CYCLE_NS = 1.0
@@ -112,19 +112,19 @@ def corner_results(corner: dict, man: dict, check: dict, prior: dict | None) -> 
             corner=corner["process"], temp_c=corner["temperature_c"], variant=v, klt_corner_status=corner["status"], simulator_ok=sim_ok,
             conversion_valid=conv, deck_matches_trace=deck_ok, trace_matches_golden_rtl=golden_ok if rtl else None,
             sense_correct=sim_ok and all(r["sense_correct"] for r in rs),
-            sense_correct_by_pattern={f"{r['kind']}_{r['sn_pre_v']:g}": r["sense_correct"] for r in rs},
+            sense_correct_by_pattern={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sense_correct"] for r in rs},
             restore_success=restore[f"{PRIMARY:g}"], restore_success_by_fraction=restore,
-            restored_by_pattern={f"{r['kind']}_{r['sn_pre_v']:g}": r[f"restored_{int(PRIMARY * 100)}"] for r in rs},
+            restored_by_pattern={L.pattern_key(r["kind"], r["sn_pre_v"]): r[f"restored_{int(PRIMARY * 100)}"] for r in rs},
             experiment=exp, only_intended_edges_changed=exp_ok,
-            snend_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["snend_v"] for r in rs},
-            snset_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["sn_settle_v"] for r in rs},
-            sn_before_wwl_fall_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["sn_before_wwl_fall_v"] for r in rs},
-            sn_after_wwl_fall_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["sn_after_wwl_fall_v"] for r in rs},
-            sn_before_rwl_release_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["sn_before_rwl_release_v"] for r in rs},
-            sn_after_rwl_release_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["sn_after_rwl_release_v"] for r in rs},
-            wbl_before_wwl_fall_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["wbl_before_wwl_fall_v"] for r in rs},
-            wbl_after_wwl_fall_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["wbl_after_wwl_fall_v"] for r in rs},
-            dec_after_wwl_fall_by_pattern_v={f"{r['kind']}_{r['sn_pre_v']:g}": r["dec_after_wwl_fall_v"] for r in rs},
+            snend_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["snend_v"] for r in rs},
+            snset_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_settle_v"] for r in rs},
+            sn_before_wwl_fall_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_before_wwl_fall_v"] for r in rs},
+            sn_after_wwl_fall_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_after_wwl_fall_v"] for r in rs},
+            sn_before_rwl_release_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_before_rwl_release_v"] for r in rs},
+            sn_after_rwl_release_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["sn_after_rwl_release_v"] for r in rs},
+            wbl_before_wwl_fall_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["wbl_before_wwl_fall_v"] for r in rs},
+            wbl_after_wwl_fall_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["wbl_after_wwl_fall_v"] for r in rs},
+            dec_after_wwl_fall_by_pattern_v={L.pattern_key(r["kind"], r["sn_pre_v"]): r["dec_after_wwl_fall_v"] for r in rs},
             min_op1_fraction=min((r["snend_v"] / sn_ref for r in rs if r["kind"] == "op1" and r["snend_v"] is not None and sn_ref), default=None),
             stored_zero_signed_levels_v=sorted(r["snend_v"] for r in rs if r["kind"] == "op0" and r["snend_v"] is not None),
             sn_ref_v=sn_ref, duration=duration_record(mi0, v))
@@ -208,30 +208,17 @@ def attribution(results: list[dict]) -> dict:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("run_dir", type=Path)
-    ap.add_argument("--report", type=Path, default=None, help="default: <run_dir>/klt_report.json.gz")
-    a = ap.parse_args(argv)
-    rd = a.run_dir
-    report = a.report or rd / "klt_report.json.gz"
-    pts, summ = rd / "points.csv", rd / "summary.json"
-    for p in (pts, summ):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
-    man, check, rep = load_json(rd / "manifest.json"), load_json(rd / "consistency_check.json"), load_json(report)
+    opened = L.open_run(argv, __doc__.split("\n")[0])
+    if opened is None:
+        return 2
+    man, check, rep, pts, summ = opened
     prior = load_json(PRIOR_REPORT) if PRIOR_REPORT.exists() else None
     rows, results = [], []
     for c in rep["corners"]:
         r, s = corner_results(c, man, check, prior)
         rows += r
         results += s
-    with pts.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=list(rows[0]))
-        w.writeheader()
-        w.writerows(rows)
-    env = rep["environment"]
-    remote = env.get("remote", {})
+    L.write_points_csv(pts, rows)
     by_variant = {}
     for v in man["variants"]:
         rs = [r for r in results if r["variant"] == v]
@@ -252,10 +239,8 @@ def main(argv=None) -> int:
             by_variant[v]["negative_control_ok_corners"] = sum(r["negative_control_ok"] for r in rs)
     summary = dict(
         run_id=man["run_id"], issue=man["issue"], status=man["status"],
-        scope="27 C and 125 C, tt/ss/ff/sf/fs global corners, VDD 1.8 V, no mismatch, ideal drivers (PROPOSED range, not ratified)",
-        klt_status=rep["status"], corner_count=rep["corner_count"], batch_job_id=remote.get("job_id"),
-        batch_instance_type=remote.get("instance_type"), report_netlist_sha256=env.get("netlist_sha256"),
-        report_models_lib_sha256=env.get("models_lib_sha256"), engine=env.get("engine"), engine_version=env.get("engine_version"),
+        scope=PROPOSED_RANGE_SCOPE_REPLAY_PREFIX + ", no mismatch, ideal drivers (PROPOSED range, not ratified)",
+        **klt_provenance(rep, hash_prefix="report_", engine=True),
         report_provenance=rep.get("provenance"), report_klt_client_note="klt_version in report_provenance is the client that produced the report; pins.klt_client is the generator-time default client",
         generated_deck_sha256=man["deck_sha256"], request_sha256=man["request_sha256"], pins=man["pins"],
         criteria=dict(decide_v=AR.DECIDE_V, fracs=FRACS, primary_frac=PRIMARY, zero_max_v=AR.ZERO_MAX_V, budget_cycles=BUDGET_CYCLES,
@@ -268,7 +253,7 @@ def main(argv=None) -> int:
         causal_attribution_threshold_v=EFFECT_MIN_V,
         baseline_matches_prior_all_corners=all(r.get("baseline_matches_prior_refresh_op", False) for r in results if r["variant"] == "baseline_analog"),
         results=results)
-    summ.write_text(json.dumps(summary, indent=1) + "\n")
+    L.write_summary_json(summ, summary)
     print(f"wrote {pts.name} and {summ.name}")
     return 0
 

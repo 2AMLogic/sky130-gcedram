@@ -48,7 +48,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim"))
-from klt_request import build_request as klt_request  # noqa: E402
+from _evidence_common import DELTA_V_V, VDD_V, fmt_g6  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "write_disturb.spice"
 REQUEST_PATH = HERE / "request.json"
@@ -57,7 +58,6 @@ ARRAY_NETLIST = REPO / "layout" / "gain_cell_2t_array.extract.parasitics.spice"
 # ---- scope: restricted range of the PROPOSED record (nothing outside it) ----
 PROCESS_CORNERS = ["tt", "ss", "ff", "sf", "fs"]
 TEMPS_C = [27, 125]            # 27 C = restricted cold bound; 125 C = worst-case retention corner
-VDD_V = 1.8
 N_ROWS = 4
 N_COLS = 4
 
@@ -65,7 +65,6 @@ N_COLS = 4
 V_SN1_V = 1.0                  # stored '1' level at the start (between delta_V=0.9 V and typical written 1.0-1.2 V)
 V_SN0_V = 0.0                  # stored '0' level at the start
 VRBL_V = 0.9                   # idle read bitline (SENSE_INPUT_CONTRACT precharge level), ideal source
-DELTA_V_V = 0.9                # ratified retention-derivation delta_V = VDD/2 (ASSUMPTION there)
 T_RET_RATIFIED_S = 1.005989e-05  # spec/retention-refresh-budget.md section 7 (2T-min, sf/125 C)
 REFRESH_BOUND_S = T_RET_RATIFIED_S / 2   # ratified refresh interval ~5.03 us
 
@@ -102,10 +101,6 @@ STAGE_NAMES = ["ctl0", "ctl1", "rep1", "rep0", "hs_p1", "hs_p0",
 PRE_T_S = 5e-9                 # "pre" sample for single-write scenarios
 
 
-def _fmt(x: float) -> str:
-    return f"{x:.6g}"
-
-
 # ---------------------------------------------------------------------------
 # scenario table
 # ---------------------------------------------------------------------------
@@ -132,8 +127,7 @@ def scenarios() -> list[dict]:
 
 
 def stored_level(sc: dict, r: int, c: int) -> float:
-    bit = sc["s0"][c] if r == 0 else VICTIM_ROWS_STORED[r]
-    return V_SN1_V if bit else V_SN0_V
+    return V_SN1_V if stored_bit(sc, r, c) else V_SN0_V
 
 
 def stored_bit(sc: dict, r: int, c: int) -> int:
@@ -203,7 +197,12 @@ def is_write_device(gate: str) -> bool:
     return gate.startswith("wl_")
 
 
-def mos_card(m, inst: str, leaky: bool) -> str:
+def mos_card(m, inst: str, leaky: bool = False, *, node_fn=node_name) -> str:
+    """One extracted MOSFET as a flat ``sky130_fd_pr__nfet_01v8`` instance card. ``leaky``
+    widens a write-access device by ``LEAKY_W_FACTOR`` (the negative control). ``node_fn``
+    maps an extracted net to the instance's node: ``node_name`` here (GND and vsubs tied to
+    ideal ground); ``sim/refresh-energy`` passes its own, which keeps them on the instance's
+    nets (returned through its own sources)."""
     name, d, g, s, b, par = m
     w, l = par["W"], par["L"]
     ad, as_, pd, ps = par["AD"], par["AS"], par["PD"], par["PS"]
@@ -213,9 +212,30 @@ def mos_card(m, inst: str, leaky: bool) -> str:
         pd, ps = pd + 2 * (f - 1) * w, ps + 2 * (f - 1) * w
         w = w * f
     nm = "xm" + name[2:].lower() + "_" + inst
-    return (f"{nm} {node_name(d, inst)} {node_name(g, inst)} {node_name(s, inst)} {node_name(b, inst)} "
-            f"sky130_fd_pr__nfet_01v8 L={_fmt(l)} W={_fmt(w)} nf=1 ad={_fmt(ad)} as={_fmt(as_)} "
-            f"pd={_fmt(pd)} ps={_fmt(ps)} mult=1 m=1")
+    return (f"{nm} {node_fn(d, inst)} {node_fn(g, inst)} {node_fn(s, inst)} {node_fn(b, inst)} "
+            f"sky130_fd_pr__nfet_01v8 L={fmt_g6(l)} W={fmt_g6(w)} nf=1 ad={fmt_g6(ad)} as={fmt_g6(as_)} "
+            f"pd={fmt_g6(pd)} ps={fmt_g6(ps)} mult=1 m=1")
+
+
+def emit_array_instance(a, arr: dict, inst: str, *, node_fn=node_name, leaky: bool = False) -> None:
+    """Emit the extracted array ``arr`` (``parse_array``) as instance ``inst``: its MOS cards
+    (``mos_card``), its resistors except ``Rvsubs_dctie`` (the deck ties vsubs itself) and
+    its capacitors, every net through ``node_fn``. Shared with ``sim/refresh-energy``."""
+    for m in arr["mos"]:
+        a(mos_card(m, inst, leaky, node_fn=node_fn))
+    for nm, n1, n2, ohm in arr["res"]:
+        if nm == "Rvsubs_dctie":
+            continue
+        a(f"{nm.lower()}_{inst} {node_fn(n1, inst)} {node_fn(n2, inst)} {fmt_g6(ohm)}")
+    for nm, n1, n2, f in arr["cap"]:
+        a(f"{nm.lower()}_{inst} {node_fn(n1, inst)} {node_fn(n2, inst)} {fmt_g6(f)}")
+
+
+def array_nets(arr: dict) -> list[str]:
+    """Sorted distinct nets on the extracted array's MOS and resistor terminals (the nets a
+    deck walks to set its initial conditions)."""
+    return sorted({n for (_nm, d, g, s, b, _p) in arr["mos"] for n in (d, g, s)} | {
+        n for (_nm, n1, n2, _o) in arr["res"] for n in (n1, n2)})
 
 
 # ---------------------------------------------------------------------------
@@ -224,7 +244,7 @@ def mos_card(m, inst: str, leaky: bool) -> str:
 def pwl(points: list[tuple[float, float]]) -> str:
     chunks, cur = [], []
     for t, v in points:
-        cur.append(f"{t:.10g} {_fmt(v)}")
+        cur.append(f"{t:.10g} {fmt_g6(v)}")
         if len(cur) == 6:
             chunks.append(" ".join(cur))
             cur = []
@@ -279,24 +299,18 @@ def build_netlist() -> str:
     a("* stored levels and 34 ns write cadence as in the generator constants, no sense / read activity.")
     a("")
     a(f".options {SIM_OPTIONS}")
-    a(f".param VDD = {_fmt(VDD_V)}")
+    a(f".param VDD = {fmt_g6(VDD_V)}")
     a("vdd  vdd  0 dc {VDD}")
-    a(f"vrbl vrbl 0 dc {_fmt(VRBL_V)}")
+    a(f"vrbl vrbl 0 dc {fmt_g6(VRBL_V)}")
     for node, (kind, n) in DRIVERS.items():
         a(f"v{node} {node} 0 {pwl(train(n, kind))}")
     a("")
     ics: list[str] = []
+    nets = array_nets(arr)
     for sc in scenarios():
         inst = sc["name"]
         a(f"* ---- instance {inst}: family {sc['family']}{' (LEAKY write devices x%g)' % LEAKY_W_FACTOR if sc['leaky'] else ''} ----")
-        for m in arr["mos"]:
-            a(mos_card(m, inst, sc["leaky"]))
-        for nm, n1, n2, ohm in arr["res"]:
-            if nm == "Rvsubs_dctie":
-                continue
-            a(f"{nm.lower()}_{inst} {node_name(n1, inst)} {node_name(n2, inst)} {_fmt(ohm)}")
-        for nm, n1, n2, f in arr["cap"]:
-            a(f"{nm.lower()}_{inst} {node_name(n1, inst)} {node_name(n2, inst)} {_fmt(f)}")
+        emit_array_instance(a, arr, inst, leaky=sc["leaky"])
         # ideal drivers: 0 V sources tie each hub to its shared drive node (or 0 / vdd / vrbl)
         for r in range(N_ROWS):
             a(f"vdw_{inst}_{r} wl_{r}_{inst} {WL_NODE[sc['wl']] if r == 0 else '0'} dc 0")
@@ -305,9 +319,7 @@ def build_netlist() -> str:
             a(f"vdb_{inst}_{c} bl_{c}_{inst} {BL_NODE[sc['bl'][c]]} dc 0")
             a(f"vdp_{inst}_{c} rbl_{c}_{inst} vrbl dc 0")
         # initial conditions: stored levels on the hub and both terminal nodes; driven nets at their idle value
-        nets = {n for (_nm, d, g, s, b, _p) in arr["mos"] for n in (d, g, s)} | {
-            n for (_nm, n1, n2, _o) in arr["res"] for n in (n1, n2)}
-        for net in sorted(nets):
+        for net in nets:
             mm = re.fullmatch(r"(sn|bl|rbl|rwl|wl)_(\d+)(?:_(\d+))?(__t\d+)?", net)
             if not mm:
                 continue
@@ -324,7 +336,7 @@ def build_netlist() -> str:
             else:
                 val = 0.0
             if kind == "sn" or tail:
-                ics.append(f"v({node_name(net, inst)})={_fmt(val)}")
+                ics.append(f"v({node_name(net, inst)})={fmt_g6(val)}")
         a("")
     a("* initial conditions (tran uic): stored levels, driven nets at their idle level")
     for k in range(0, len(ics), 4):
@@ -346,28 +358,28 @@ def build_request() -> dict:
         inst = sc["name"]
         for r in range(N_ROWS):
             for c in range(N_COLS):
-                node = f"v(sn_{r}_{c}_{inst})"
+                sn_node = f"sn_{r}_{c}_{inst}"
+                node = f"v({sn_node})"
                 if sc["family"].startswith("hs_"):
                     c0 = T_START_S
                     t_lo, t_hi = c0 + T_WL_ON_S + 0.5e-9, c0 + T_WL_ON_S + T_WL_W_S
                     t_post = c0 + T_CYC_S - T_SETTLE_S
-                    for tag, expr in (
-                        ("pre", f"FIND {node} AT={_fmt(PRE_T_S * 1e9)}n"),
-                        ("post", f"FIND {node} AT={_fmt(t_post * 1e9)}n"),
-                    ) + ((
-                        ("min", f"MIN {node} FROM={_fmt(t_lo * 1e9)}n TO={_fmt(t_hi * 1e9)}n"),
-                        ("max", f"MAX {node} FROM={_fmt(t_lo * 1e9)}n TO={_fmt(t_hi * 1e9)}n"),
-                    ) if r == 0 else ()):
-                        nm = meas_name("hs", inst, r, c, tag)
-                        meas.append({"name": nm, "unit": "V", "spice": f".meas tran {nm} {expr}"})
+                    meas += [
+                        find_at(meas_name("hs", inst, r, c, "pre"), sn_node, f"{fmt_g6(PRE_T_S * 1e9)}n"),
+                        find_at(meas_name("hs", inst, r, c, "post"), sn_node, f"{fmt_g6(t_post * 1e9)}n"),
+                    ]
+                    if r == 0:
+                        for tag, fn in (("min", "MIN"), ("max", "MAX")):
+                            nm = meas_name("hs", inst, r, c, tag)
+                            meas.append({"name": nm, "unit": "V",
+                                         "spice": f".meas tran {nm} {fn} {node} FROM={fmt_g6(t_lo * 1e9)}n TO={fmt_g6(t_hi * 1e9)}n"})
                 else:
                     for n in N_SET:
                         nm = meas_name("sn", inst, r, c, f"n{n}")
-                        meas.append({"name": nm, "unit": "V",
-                                     "spice": f".meas tran {nm} FIND {node} AT={_fmt(checkpoint_time_s(n) * 1e9)}n"})
-    stop = _fmt(T_STOP_S * 1e9)
+                        meas.append(find_at(nm, sn_node, f"{fmt_g6(checkpoint_time_s(n) * 1e9)}n"))
+    stop = fmt_g6(T_STOP_S * 1e9)
     return klt_request("write_disturb.spice", {"process": PROCESS_CORNERS, "temperature_c": TEMPS_C},
-                       f"{_fmt(TRAN_STEP_S * 1e12)}p {stop}n 0 {_fmt(TRAN_MAX_S * 1e12)}p uic", meas, 3600)
+                       f"{fmt_g6(TRAN_STEP_S * 1e12)}p {stop}n 0 {fmt_g6(TRAN_MAX_S * 1e12)}p uic", meas, 3600)
 
 
 def render() -> tuple[str, str]:

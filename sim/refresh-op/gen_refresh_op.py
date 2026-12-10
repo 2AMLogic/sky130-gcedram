@@ -30,14 +30,14 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "sense-stage"))
 import gen_sense_stage as S  # noqa: E402
 sys.path.insert(0, str(REPO / "sim"))
-from klt_request import build_request as klt_request  # noqa: E402
+from _evidence_common import VDD_V, fmt_g6, parse_cards  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "refresh_op.spice"
 REQUEST_PATH = HERE / "request.json"
 
 PROCESS_CORNERS = S.PROCESS_CORNERS
 TEMPS_C = S.TEMPS_C
-VDD_V = S.VDD_V
 VRBL_V = S.VRBL_V
 DREF_V = 0.10                  # ASSUMPTION: reference = VRBL - 100 mV (the sense-stage placeholder separation)
 N_ROWS = S.N_ROWS
@@ -57,6 +57,8 @@ REF_WB_S = 20e-9               # in-deck reference write: ideal 1.8 V WBL, 20 ns
 C_WBL_F = 10e-15               # ASSUMPTION: write-bitline load, not extracted (same as C_RBL)
 R_WBL_SW = 100                 # ASSUMPTION: ideal WBL connect switch on-resistance (ohm)
 SN1_PRE_V = [0.90, 1.00]       # stored '1' pre-read level: 0.9 V = the retention study's VDD/2 stored-level; 1.0 V fresher.
+                               #   Kept literal, NOT derived from _evidence_common.DELTA_V_V -- a stored level that
+                               #   happens to equal delta_V is not a derivation (#294).
                                # Kept below 0.95 x the lowest-corner reference write (~1.14 V) so a no-write cannot pass
 SN0_PRE_V = [-0.10, 0.00]      # stored '0' pre-read level (sense-stage)
 
@@ -84,8 +86,7 @@ def instances() -> list[dict]:
         if p["kind"] == "ref":
             p["name"] = "refw"
         else:
-            tag = ("n%03d" % round(-p["sn"] * 1000)) if p["sn"] < 0 else ("%04d" % round(p["sn"] * 1000))
-            p["name"] = f"{p['kind']}_{tag}_s{_ns(p['sense'])}_w{_ns(p['wb'])}"
+            p["name"] = f"{p['kind']}_{S.sn_mv_tag(p['sn'])}_s{_ns(p['sense'])}_w{_ns(p['wb'])}"
         p["idx"] = i
         p.update(times(p["sense"], p["wb"]))
     return pts
@@ -115,6 +116,7 @@ def _pwl_pulse(hi: str, lo: str, t0: float, t1: float) -> str:
 
 def build_netlist(c_sn_f: float) -> str:
     (wr_m, wr_p), (rd_m, rd_p) = S.design_cell_cards()
+    latch = parse_cards(S.REPO / "design" / "sense_latch.spice")
     pts = instances()
     L: list[str] = []
     a = L.append
@@ -138,14 +140,14 @@ def build_netlist(c_sn_f: float) -> str:
     a("* at one level, ideal matched dummy reference load, reference = VRBL - 100 mV, latch sizes")
     a("* (first pass), T_LATCH and T_GUARD fixed, global corners only (no mismatch).")
     a("")
-    a(f".param VDD   = {S._fmt(VDD_V)}")
-    a(f".param VRBL  = {S._fmt(VRBL_V)}   $ ASSUMPTION (contract)")
-    a(f".param TEDGE = {S._fmt(T_EDGE_S)}")
-    a(f".param T_READ = {S._fmt(T_READ_S)}   $ select edge = T_PRE_ON + T_PRE_GAP")
-    a(f".param T_PGAP = {S._fmt(T_PRE_GAP_S)}")
-    a(f".param C_RBL = {S._fmt(S.C_RBL_F)}   $ ASSUMPTION (contract; not extracted)")
-    a(f".param C_WBL = {S._fmt(C_WBL_F)}   $ ASSUMPTION (not extracted)")
-    a(f".param C_SN  = {S._fmt(c_sn_f)}   $ extracted-from-netlist (layout/gain_cell_2t.extract.parasitics.json)")
+    a(f".param VDD   = {fmt_g6(VDD_V)}")
+    a(f".param VRBL  = {fmt_g6(VRBL_V)}   $ ASSUMPTION (contract)")
+    a(f".param TEDGE = {fmt_g6(T_EDGE_S)}")
+    a(f".param T_READ = {fmt_g6(T_READ_S)}   $ select edge = T_PRE_ON + T_PRE_GAP")
+    a(f".param T_PGAP = {fmt_g6(T_PRE_GAP_S)}")
+    a(f".param C_RBL = {fmt_g6(S.C_RBL_F)}   $ ASSUMPTION (contract; not extracted)")
+    a(f".param C_WBL = {fmt_g6(C_WBL_F)}   $ ASSUMPTION (not extracted)")
+    a(f".param C_SN  = {fmt_g6(c_sn_f)}   $ extracted-from-netlist (layout/gain_cell_2t.extract.parasitics.json)")
     a("")
     a("* ---- shared drivers (ideal) ----")
     a("vdd   vdd 0 dc {VDD}")
@@ -153,7 +155,7 @@ def build_netlist(c_sn_f: float) -> str:
     a("vrwld rwl_des 0 dc {VDD}")
     a("vwwld wwl_des 0 dc 0")
     a("vpre  prea 0 dc {VRBL}")
-    a(f"vref  pref 0 dc {S._fmt(VRBL_V - DREF_V)}   $ reference = VRBL - {S._fmt(DREF_V)} (ASSUMPTION)")
+    a(f"vref  pref 0 dc {fmt_g6(VRBL_V - DREF_V)}   $ reference = VRBL - {fmt_g6(DREF_V)} (ASSUMPTION)")
     a("vwbi  wbl_ideal 0 dc {VDD}")
     a(".model swpre sw(vt=0.9 vh=0.1 ron=100 roff=1e12)")
     a(f".model swwbl sw(vt=0.9 vh=0.1 ron={R_WBL_SW} roff=1e12)")
@@ -161,50 +163,29 @@ def build_netlist(c_sn_f: float) -> str:
     ics: list[str] = []
     for p in pts:
         n = p["name"]
-        rb, rf, vn, vp, wb = f"rbl_{n}", f"ref_{n}", f"vn_{n}", f"vp_{n}", f"wbl_{n}"
+        rb, rf, wb = f"rbl_{n}", f"ref_{n}", f"wbl_{n}"
         a(f"* ---- instance {p['idx']}: {n} (t_en {p['t_en']*1e9:.4g} ns, WWL {p['t_on']*1e9:.4g}..{p['t_off']*1e9:.4g} ns, release {p['t_rel']*1e9:.4g} ns) ----")
-        a(f"ven_{n}  en_{n}  0 pwl(0 0 {p['t_en']:.4e} 0 {p['t_en'] + T_EDGE_S:.4e} {{VDD}} {p['t_rel']:.4e} {{VDD}} {p['t_rel'] + T_EDGE_S:.4e} 0)")
-        a(f"venb_{n} enb_{n} 0 pwl(0 {{VDD}} {p['t_en']:.4e} {{VDD}} {p['t_en'] + T_EDGE_S:.4e} 0 {p['t_rel']:.4e} 0 {p['t_rel'] + T_EDGE_S:.4e} {{VDD}})")
+        a(f"ven_{n}  en_{n}  0 " + _pwl_pulse("{VDD}", "0", p["t_en"], p["t_rel"]))
+        a(f"venb_{n} enb_{n} 0 " + _pwl_pulse("0", "{VDD}", p["t_en"], p["t_rel"]))
         a(f"vrs_{n}  rwls_{n} 0 pwl(0 {{VDD}} {{T_READ}} {{VDD}} {{T_READ+TEDGE}} 0 {p['t_rel']:.4e} 0 {p['t_rel'] + T_EDGE_S:.4e} {{VDD}})")
         a(f"vww_{n}  wwl_{n} 0 " + _pwl_pulse("{VDD}", "0", p["t_on"], p["t_off"]))
-        a(f"vwc_{n}  wbc_{n} 0 pwl(0 0 {p['t_on']:.4e} 0 {p['t_on'] + T_EDGE_S:.4e} {{VDD}} {p['t_rel']:.4e} {{VDD}} {p['t_rel'] + T_EDGE_S:.4e} 0)")
+        a(f"vwc_{n}  wbc_{n} 0 " + _pwl_pulse("{VDD}", "0", p["t_on"], p["t_rel"]))
         if p["kind"] == "ref":
             a(f"* reference write: ideal 1.8 V WBL; rbl/ref/latch idle (no read)")
             a(f"vwbr_{n} {wb} 0 dc {{VDD}}")
-            ics.append(f"v({wb})={S._fmt(VDD_V)}")
+            ics.append(f"v({wb})={fmt_g6(VDD_V)}")
         else:
             ics.append(f"v({wb})=0")
             a(f"swb_{n} {rf} {wb} wbc_{n} 0 swwbl")
         a(f"cwbl_{n} {wb} 0 {{C_WBL}}")
         # previous-op rails (worst case for precharge): rbl high, ref low
-        a(f"spa_{n} prea {rb} ctl 0 swpre")
-        a(f"spr_{n} pref {rf} ctl 0 swpre")
-        a(f"crbl_{n} {rb} 0 {{C_RBL}}")
-        a(f"cref_{n} {rf} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
-        ics.append(f"v({rb})={S._fmt(VDD_V)}")
-        ics.append(f"v({rf})=0")
-        for r in range(N_ROWS):
-            sn = f"sn_{n}_{r}"
-            rwl = f"rwls_{n}" if r == 0 else "rwl_des"
-            wwl = f"wwl_{n}" if r == 0 else "wwl_des"
-            a(f"XMWR_{n}_{r} {sn} {wwl} {wb} 0 {wr_m} {wr_p}")
-            a(f"XMRD_{n}_{r} {rb} {sn} {rwl} 0 {rd_m} {rd_p}")
-            a(f"csn_{n}_{r} {sn} 0 {{C_SN}}")
-            ics.append(f"v({sn})={S._fmt(p['sn'])}")
-        ln, lp, fo, he = S.LATCH_N, S.LATCH_P, S.FOOTER, S.HEADER
-        a(f"XMN1_{n} {rb} {rf} {vn} 0 {ln[0]} {S.dev_params(ln[1], ln[2])}")
-        a(f"XMN2_{n} {rf} {rb} {vn} 0 {ln[0]} {S.dev_params(ln[1], ln[2])}")
-        a(f"XMP1_{n} {rb} {rf} {vp} vdd {lp[0]} {S.dev_params(lp[1], lp[2])}")
-        a(f"XMP2_{n} {rf} {rb} {vp} vdd {lp[0]} {S.dev_params(lp[1], lp[2])}")
-        a(f"XMNF_{n} {vn} en_{n} 0 0 {fo[0]} {S.dev_params(fo[1], fo[2])}")
-        a(f"XMPH_{n} {vp} enb_{n} vdd vdd {he[0]} {S.dev_params(he[1], he[2])}")
-        ics.append(f"v({vn})=0.45")
-        ics.append(f"v({vp})=1.35")
-        a(f"bd_{n} d_{n} 0 v=v({rb})-v({rf})")
+        S.emit_bitline_precharge(a, ics, n, rb, rf, rbl_ic=VDD_V, ref_ic=0)
+        S.emit_column_cells(a, ics, n, rb, wb, (wr_m, wr_p), (rd_m, rd_p), rwl=(f"rwls_{n}", "rwl_des"),
+                            wwl=(f"wwl_{n}", "wwl_des"), sn_ic=lambda _r: p["sn"], n_rows=N_ROWS)
+        S.emit_sense_latch(a, ics, n, rb, rf, latch, en=f"en_{n}", enb=f"enb_{n}", bdabs=False)
         a("")
     a("* initial conditions (tran uic)")
-    for k in range(0, len(ics), 6):
-        a(".ic " + " ".join(ics[k:k + 6]))
+    L += S.ic_lines(ics)
     a("")
     return "\n".join(L)
 
@@ -214,13 +195,11 @@ def build_request() -> dict:
     for p in instances():
         n = p["name"]
         sn0 = f"sn_{n}_0"
+        t_rd = (p['t_on'] - 0.1e-9) * 1e9
         meas += [
-            {"name": f"snend_{n}", "unit": "V",
-             "spice": f".meas tran snend_{n} FIND v({sn0}) AT={p['t_meas'] * 1e9:.6g}n"},
-            {"name": f"snrd_{n}", "unit": "V",
-             "spice": f".meas tran snrd_{n} FIND v({sn0}) AT={(p['t_on'] - 0.1e-9) * 1e9:.6g}n"},
-            {"name": f"dec_{n}", "unit": "V",
-             "spice": f".meas tran dec_{n} FIND v(d_{n}) AT={(p['t_on'] - 0.1e-9) * 1e9:.6g}n"},
+            find_at(f"snend_{n}", sn0, f"{p['t_meas'] * 1e9:.6g}n"),
+            find_at(f"snrd_{n}", sn0, f"{t_rd:.6g}n"),
+            find_at(f"dec_{n}", f"d_{n}", f"{t_rd:.6g}n"),
         ]
     return klt_request("refresh_op.spice", {"process": PROCESS_CORNERS, "temperature_c": TEMPS_C},
                        f"10p {t_stop_s() * 1e9:.6g}n 0 50p uic", meas, 1800)

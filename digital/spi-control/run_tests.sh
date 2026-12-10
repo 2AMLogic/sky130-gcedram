@@ -10,8 +10,8 @@ for basis in ratified extracted; do
   max="$(python3 -I "$here/params.py" "$basis")"
   iverilog -g2012 -s tb_spi_slave -o "$build/t.vvp" -P tb_spi_slave.MAX_INTERVAL="$max" "$src" "$here/tb_spi_slave.v"
   out="$(vvp "$build/t.vvp")"
-  echo "[$basis MAX_INTERVAL=$max] $(echo "$out" | grep -E '^FAIL|checks=|TB_RESULT' | head -8)"
-  echo "$out" | grep -q 'TB_RESULT: PASS' || fail=1
+  echo "[$basis MAX_INTERVAL=$max] $(grep -E '^FAIL|checks=|TB_RESULT' <<<"$out" | head -8)"
+  grep -q 'TB_RESULT: PASS' <<<"$out" || fail=1
 done
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAIL"
 exit "$fail"
