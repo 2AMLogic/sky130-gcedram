@@ -33,7 +33,7 @@ Each is stated once here, with its source.
 
 | Item | Definition | Source |
 |---|---|---|
-| Reference write `SN_ref` | In-deck write at the same corner: SN from 0 V, ideal 1.8 V WBL, 20 ns WWL | [`sim/refresh-op/README.md`](../sim/refresh-op/README.md) "Restore criterion and definitions"; `REF_WB_S` in [`gen_refresh_op.py`](../sim/refresh-op/gen_refresh_op.py) |
+| Reference write `SN_ref` | In-deck write at the same corner: SN from 0 V, ideal 1.8 V WBL, 20 ns WWL (`REF_WB_S`, **ASSUMPTION**: the committed summary files it as `assumptions.ref_wb_s` = 2e-08; sensitivity below) | [`sim/refresh-op/README.md`](../sim/refresh-op/README.md) "Restore criterion and definitions"; `REF_WB_S` in [`gen_refresh_op.py`](../sim/refresh-op/gen_refresh_op.py) |
 | Restored '1' | Decision correct and `SN(end)` >= `FRAC` x `SN_ref` | same README section; [`analyze_refresh_op.py`](../sim/refresh-op/analyze_refresh_op.py) |
 | Restored '0' | Decision correct and `SN(end)` <= 50 mV | same README section; `zero_max_v` in the committed summary |
 | Sampling instant | `SN(end)` is read `T_MEAS_S` = 2 ns after the release edge (WWL fall + `T_GUARD_S` 2 ns), so that RWL coupling has settled | `times()` and `T_MEAS_S` in [`gen_refresh_op.py`](../sim/refresh-op/gen_refresh_op.py); the bench defines it unambiguously, so no ASSUMPTION label is added beyond that of the fixed 2 ns itself |
@@ -72,13 +72,15 @@ family, same graded 22 ns:
 
 | `N_rows` | Overhead (5.029945 us) | Overhead (3.058260 us, deck `C_SN`) | Against 50 % |
 |---:|---:|---:|---|
-| 32 (row 3b's `ASSUMED` `N_ROWS`) | 14.00 % | 23.02 % | meets on both |
-| 64 | 27.99 % | 46.04 % | meets on both |
+| 32 (row 3b's `ASSUMED` `N_ROWS`) | 14.00 % | 23.02 % | below 50 % on both (nominal-cell envelope) |
+| 64 | 27.99 % | 46.04 % | below 50 % on both (nominal-cell envelope; 1.89 ns of headroom at deck `C_SN`) |
 | 128 (graded headline, illustrative) | 55.98 % | 92.08 % | **exceeds on both** |
 
 Row 3c grades the design's *own* `N_rows`, which is not yet chosen, so the
 FAIL is a statement about 128 rows, not about the 22 ns alone: at the 32 rows
-the repo's own row 3b assumes, the same graded 22 ns **meets** the ceiling.
+the repo's own row 3b assumes, the same graded 22 ns reads below the ceiling,
+as a nominal-cell envelope only (see the nominal-cell precondition below), not
+as a demonstrated pass.
 The 128-row figure stays the graded headline because it is the committed one
 and no row count is ratified; the 32- and 64-row figures are reported beside
 it, as the sense and `C_SN` sensitivities are.
@@ -167,9 +169,31 @@ contextualise 55.98 %; none was sourced for this record.
 
 **The ruling does not make row 3c pass.** At the graded 95 %, the illustrative
 128 rows are 55.98 % against the 50 % ceiling and are reported as exceeding
-it. The ceiling is not moved. On the same sense basis 32 and 64 rows meet it
-(14.00 % and 27.99 % at the `ASSUMED` interval; 23.02 % and 46.04 % at the
-deck-`C_SN` interval); see the `N_rows` table above.
+it. The ceiling is not moved. On the same sense basis 32 and 64 rows read below it
+as a nominal-cell envelope (14.00 % and 27.99 % at the `ASSUMED` interval;
+23.02 % and 46.04 % at the deck-`C_SN` interval); see the `N_rows` table above.
+The 64-row deck-`C_SN` reading is inside one pulse-grid step of failing: the
+per-row allowance at 64 rows is 23.89 ns, 1.89 ns above the graded 22 ns, and
+the next `wb_grid` write-pulse step (7.5 ns) gives `t_row` 24.5 ns and 51.27 %.
+
+**`REF_WB_S` sensitivity (ASSUMPTION).** The 20 ns reference write is a bench
+width, not a derived quantity, and the stored level creeps with it rather than
+saturating. The deck's 0.9 V-start `op1` points at `sense=10ns` (columns
+`snend_v`, run `20261120T024342Z`, `refresh_op_points_20261120T024342Z.csv`)
+at the four corners that set the graded 22 ns:
+
+| corner | `SN` at 20 ns write | `SN` at 50 ns write | creep |
+|---|---:|---:|---:|
+| ss/27 C | 1.19405 V | 1.22984 V | +3.00 % |
+| ss/125 C | 1.31775 V | 1.36357 V | +3.48 % |
+| fs/27 C | 1.14810 V | 1.18549 V | +3.26 % |
+| fs/125 C | 1.28157 V | 1.33032 V | +3.80 % |
+
+The absolute bar `FRAC` x `SN_ref` therefore scales with the unlabelled-until-now
+bench width, in the same way that one `FRAC` ladder step (0.95 to 0.98) moves
+the grade 22 to 27 ns and 55.98 to 68.71 %. Both the ruled `FRAC` and the
+reference width are assumptions that decide the grade; neither is derived here.
+This record does not re-run `SN_ref` at another width.
 
 The graded `t_row` is a **zero-mismatch, nominal-cell** figure
 (`sim/refresh-op/README.md`, "Not shown: Monte Carlo or offset in the loop").
