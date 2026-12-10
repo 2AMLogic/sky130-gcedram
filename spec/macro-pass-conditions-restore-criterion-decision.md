@@ -33,7 +33,7 @@ Each is stated once here, with its source.
 
 | Item | Definition | Source |
 |---|---|---|
-| Reference write `SN_ref` | In-deck write at the same corner: SN from 0 V, ideal 1.8 V WBL, 20 ns WWL (`REF_WB_S`, **ASSUMPTION**: the committed summary files it as `assumptions.ref_wb_s` = 2e-08; sensitivity below) | [`sim/refresh-op/README.md`](../sim/refresh-op/README.md) "Restore criterion and definitions"; `REF_WB_S` in [`gen_refresh_op.py`](../sim/refresh-op/gen_refresh_op.py) |
+| Reference write `SN_ref` | In-deck write at the same corner from 0 V with ideal 1.8 V WBL. The only reference WWL width is 20 ns (`REF_WB_S`, **ASSUMPTION**, recorded as `assumptions.ref_wb_s` = 2e-08). | [`sim/refresh-op/README.md`](../sim/refresh-op/README.md) and `REF_WB_S` in [`gen_refresh_op.py`](../sim/refresh-op/gen_refresh_op.py) |
 | Restored '1' | Decision correct and `SN(end)` >= `FRAC` x `SN_ref` | same README section; [`analyze_refresh_op.py`](../sim/refresh-op/analyze_refresh_op.py) |
 | Restored '0' | Decision correct and `SN(end)` <= 50 mV | same README section; `zero_max_v` in the committed summary |
 | Sampling instant | `SN(end)` is read `T_MEAS_S` = 2 ns after the release edge (WWL fall + `T_GUARD_S` 2 ns), so that RWL coupling has settled | `times()` and `T_MEAS_S` in [`gen_refresh_op.py`](../sim/refresh-op/gen_refresh_op.py); the bench defines it unambiguously, so no ASSUMPTION label is added beyond that of the fixed 2 ns itself |
@@ -56,34 +56,40 @@ which has exactly one storage-node capacitance, the **extracted** one
 5.029945 us interval is derived from the **ASSUMED** 1.106463 fF. `C_SN` is
 therefore an axis of the *interval derivation* (the CSV carries one row family
 per `C_SN` basis), **not** a basis the simulation run itself reports: the run
-has one `C_SN`. The self-consistent reading, measured 22 ns over the interval
-derived from the deck's own `C_SN`, is the 3.058260 us interval, i.e.
-**92.08 %** at 128 rows (46.04 % at 64 rows), a larger FAIL than the 55.98 %
-headline. The 55.98 % is kept as the graded headline because row 3c's
-`refresh_interval` is the ratified-cited 5.03 us; it is the optimistic reading
-of the mixed pair and must not be read as the self-consistent one.
+has one `C_SN`. Substituting 0.672741 fF in the interval calculation gives
+3.058260 us at the same testbench-geometry leakage. At 22 ns per row this
+**capacitance-only sensitivity** gives **92.08 %** at 128 rows and **46.04 %**
+at 64. The 1.6447-fold increase in overhead comes from the capacitance ratio
+(1.106463 / 0.672741). The leakage bench uses zero junction areas and
+perimeters (`AD/AS/PD/PS`). If the drawn junctions increase leakage, the
+interval shortens and the overhead rises further, all else equal. The pending
+`C_SN` proposal retains the ratified 5.03 us interval, so **55.98 %** grades
+the 128-row example. [Capacitance proposal §3](c-sn-re-ratification-PROPOSED.md#3-downstream-numbers-moved-by-the-new-geometry-new-dated-evidence) · [Retention budget §9.2](retention-refresh-budget.md#92-evidence-snapshot-of-committed-inputs)
 
-**`N_rows` is the lever that decides the FAIL, and it is not declared by this
-record.** The figures use 128 rows, an *illustrative* value; row 3b of
+**Row count and timing assumptions.** The headline uses 128 illustrative
+rows. Row 3b of
 [`macro-pass-conditions-PROPOSED.md`](macro-pass-conditions-PROPOSED.md) uses
-the `ASSUMED` `N_ROWS` = 32 (with `T_ROW` = `T_ACC` = 34 cycles). Same CSV,
-same run, same `contract_10ns_sense` / `FRAC` 0.95 / `ASSUMED` `C_SN`
-family, same graded 22 ns:
+the `ASSUMED` `N_ROWS` = 32 (with `T_ROW` = `T_ACC` = 34 cycles). Both
+columns use the committed 10 ns sense, `FRAC` 0.95 and 22 ns to release.
+Using that time as the row spacing in a burst assumes the next row can start
+while the released row settles.
 
-| `N_rows` | Overhead (5.029945 us) | Overhead (3.058260 us, deck `C_SN`) | Against 50 % |
+| `N_rows` | Overhead (5.029945 us) | Capacitance-only sensitivity (3.058260 us, testbench leakage) | Against 50 % at 22 ns/row |
 |---:|---:|---:|---|
 | 32 (row 3b's `ASSUMED` `N_ROWS`) | 14.00 % | 23.02 % | below 50 % on both (nominal-cell envelope) |
-| 64 | 27.99 % | 46.04 % | below 50 % on both (nominal-cell envelope; 1.89 ns of headroom at deck `C_SN`) |
+| 64 | 27.99 % | 46.04 % | below on both with overlap. Serial settling gives 50.22 % on the shorter interval (FAIL). |
 | 128 (graded headline, illustrative) | 55.98 % | 92.08 % | **exceeds on both** |
 
-Row 3c grades the design's *own* `N_rows`, which is not yet chosen, so the
-FAIL is a statement about 128 rows, not about the 22 ns alone: at the 32 rows
-the repo's own row 3b assumes, the same graded 22 ns reads below the ceiling,
-as a nominal-cell envelope only (see the nominal-cell precondition below), not
-as a demonstrated pass.
-The 128-row figure stays the graded headline because it is the committed one
-and no row count is ratified; the 32- and 64-row figures are reported beside
-it, as the sense and `C_SN` sensitivities are.
+At 64 rows the shorter interval allows `0.50 × 3058.260 / 64 = 23.89 ns`
+per row. The 1.89 ns margin above release assumes overlap. The bench samples
+`SN(end)` at 24 ns and exercises only one row operation. Until burst overlap
+is demonstrated, charging the full 2 ns settling window to each row gives
+`64 × 24 ns / 3058.260 ns = 0.5022`, or 50.22 %, above the 50 % ceiling.
+[Timing generator](../sim/refresh-op/gen_refresh_op.py) · [Bench limits](../sim/refresh-op/README.md#not-shown--limits)
+
+Row 3c grades the design's own `N_rows` once chosen. The 128-row result is
+the committed headline. The 32- and 64-row calculations describe nominal
+cells under the stated row-spacing and leakage assumptions.
 
 The `sense_basis` axis has a second value:
 `min_searched_sense` (the shortest SENSE that decides correctly), where, at
@@ -100,7 +106,7 @@ mismatch, 0.9 V pre-read), not a design claim: random offset would raise it,
 and the contract's 10 ns is the safer basis (`sim/refresh-op/README.md`,
 "Not shown / limits"). The 35.63 % figure is a sensitivity reading, not a pass. It is also
 basis-mixed in the same way as the headline: the same run, `FRAC` 0.95 and
-14 ns over the deck's own extracted `C_SN` interval (3.058260 us) is
+14 ns over the capacitance-only sensitivity interval (3.058260 us) is
 **58.60 %**, which **fails** the 50 % ceiling (`refresh_overhead_measured.csv`,
 `EXTRACTED (layout)` row, 128 rows). The searched-minimum sense passes only on
 the `ASSUMED`-`C_SN` interval.
@@ -114,10 +120,6 @@ the `ASSUMED`-`C_SN` interval.
 The summary's `slowest_corner` field names one member of each tie. Process
 (ss/fs) sets the maximum; temperature does not distinguish the tied corners
 at 0.95.
-
-The 92.08 % / 46.04 % figures above use the `EXTRACTED (layout)` interval
-(0.672741 fF, 3.058260 us), which row 3b already cites beside the ASSUMED
-one. The 55.98 % figure is specific to the `ASSUMED`-`C_SN` interval.
 
 ### Write-path vs. interval gap (open question, not quantified here)
 
@@ -141,8 +143,7 @@ as `V_SN` falls. A constant-`I_leak` recomputation from a lower start level
 therefore cannot establish even the sign of the interval shortfall. Doing so
 needs leakage measured at the decaying `V_SN` against the shipped models, a
 committed netlist and write-up, which is new simulation and outside this
-record. No number is adopted from it: the ratified interval is not changed and
-no overhead figure other than those in the tables above is stated. The gap is
+record. The overhead calculations above use the committed intervals. The gap is
 a **write-path vs. interval item the ruling did not create**: choosing 0.95
 does not cause it, and no choice of `FRAC` removes it. For reference, at
 fs/27 C, one of the four corners that set the graded 22 ns, `SN_ref` is
@@ -169,39 +170,36 @@ contextualise 55.98 %; none was sourced for this record.
 
 **The ruling does not make row 3c pass.** At the graded 95 %, the illustrative
 128 rows are 55.98 % against the 50 % ceiling and are reported as exceeding
-it. The ceiling is not moved. On the same sense basis 32 and 64 rows read below it
-as a nominal-cell envelope (14.00 % and 27.99 % at the `ASSUMED` interval;
-23.02 % and 46.04 % at the deck-`C_SN` interval); see the `N_rows` table above.
-The 64-row deck-`C_SN` reading is inside one pulse-grid step of failing: the
-per-row allowance at 64 rows is 23.89 ns, 1.89 ns above the graded 22 ns, and
-the next `wb_grid` write-pulse step (7.5 ns) gives `t_row` 24.5 ns and 51.27 %.
+it. At 64 rows the 46.04 % capacitance-only reading assumes the 22 ns row
+spacing in the table. Even with overlap, the next tested
+write pulse (7.5 ns) gives 24.5 ns to release and 51.27 % overhead.
 
-**`REF_WB_S` sensitivity (ASSUMPTION).** The 20 ns reference write is a bench
-width, not a derived quantity, and the stored level creeps with it rather than
-saturating. The deck's 0.9 V-start `op1` points at `sense=10ns` (columns
-`snend_v`, run `20261120T024342Z`, `refresh_op_points_20261120T024342Z.csv`)
-at the four corners that set the graded 22 ns:
+**Write-width proxy for the 20 ns reference assumption.** The four binding
+corners have a width sweep for a refresh starting at 0.9 V. The table uses
+`snend_v` for `kind=op1`, `sn_pre_v=0.9` and `sense_ns=10`.
+[Committed refresh-op points](../sim/refresh-op/results/refresh_op_points_20261120T024342Z.csv)
 
-| corner | `SN` at 20 ns write | `SN` at 50 ns write | creep |
+| Corner | `op1` SN at 20 ns write | `op1` SN at 50 ns write | Increase in `op1` SN |
 |---|---:|---:|---:|
 | ss/27 C | 1.19405 V | 1.22984 V | +3.00 % |
 | ss/125 C | 1.31775 V | 1.36357 V | +3.48 % |
 | fs/27 C | 1.14810 V | 1.18549 V | +3.26 % |
 | fs/125 C | 1.28157 V | 1.33032 V | +3.80 % |
 
-The absolute bar `FRAC` x `SN_ref` therefore scales with the unlabelled-until-now
-bench width, in the same way that one `FRAC` ladder step (0.95 to 0.98) moves
-the grade 22 to 27 ns and 55.98 to 68.71 %. Both the ruled `FRAC` and the
-reference width are assumptions that decide the grade; neither is derived here.
-This record does not re-run `SN_ref` at another width.
+At ss/27 C the 0 V-start reference measures 1.17387 V at 20 ns. The
+0.9 V-start refresh measures 1.19405 V at 20 ns and 1.22984 V at 50 ns.
+The +3.00 % to +3.80 % range describes only the refresh sweep. The generator
+emits the reference at a single width, so the change in `SN_ref` and in the
+absolute 0.95 × `SN_ref` threshold at 50 ns is unmeasured.
 
 The graded `t_row` is a **zero-mismatch, nominal-cell** figure
 (`sim/refresh-op/README.md`, "Not shown: Monte Carlo or offset in the loop").
 Rows 3c and 6c bound a macro over `N_rows` cells, where the worst cell sets the
 refresh time; the restored-level spread under access-device Vt mismatch is not
 measured anywhere in this repo, and the array bound needs that tail.
-This is a grading precondition, not only a limit: until that spread is
-measured, the 22 ns is a nominal-cell lower bound on the array's `t_row`.
+At the four binding corners, 3 ns write pulses fail and 5 ns pulses pass,
+bracketing the nominal time to release between a failing 20 ns and a passing
+22 ns. The worst-cell row time in a burst remains open.
 
 The restore criterion is also **unevaluable at -40 C**. The committed
 `sim/refresh-op` run has no `SN_ref` there, so the ruled relative criterion
