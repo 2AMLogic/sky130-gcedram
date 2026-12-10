@@ -51,7 +51,7 @@ study's `VDD`/2 stored level) and 1.0 V; stored '0' pre-read at -0.1 V and
 * restored '1': SN(end) >= FRAC x SN_ref. **SN_ref is the in-deck reference
   write** at the same corner: SN from 0 V, ideal 1.8 V WBL, 20 ns WWL (the
   "post-write level" of the issue). FRAC reported at 0.90 / 0.95 / 0.98;
-  **headline 0.95, operator-ruled** (r33-q87, option a, #578; see [`spec/macro-pass-conditions-restore-criterion-decision.md`](../../spec/macro-pass-conditions-restore-criterion-decision.md)); 0.90 and 0.98 stay reported as sensitivity. The 0.95 is ruled, not derived from an independent basis. Because the written level keeps creeping up
+  **headline 0.95 (ASSUMPTION, operator-ruled)** (r33-q87, option a, #578; see [`spec/macro-pass-conditions-restore-criterion-decision.md`](../../spec/macro-pass-conditions-restore-criterion-decision.md)); 0.90 and 0.98 stay reported as sensitivity. The 0.95 is ruled, not derived from an independent basis, so it remains an ASSUMPTION in the evidence chain; the CSV column `restore_fraction_ASSUMPTION` keeps that label. Because the written level keeps creeping up
   with pulse width (sub-threshold-limited NMOS write, no boosted WL), the
   minimal pulse is strongly FRAC-dependent; that dependence is the result.
 * restored '0': decision correct and SN(end) <= 50 mV.
