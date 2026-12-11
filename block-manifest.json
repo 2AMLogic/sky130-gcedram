@@ -3,7 +3,7 @@
   "kind": "mixed-signal",
   "partition_boundary": {
     "analog": "The 2T gain-cell bitcell (design/gain_cell_2t.sch/.spice, layout/gain_cell_2t.gds) and the shared-tap 4x4 array built from it (layout/gain_cell_2t_array.gds), plus the sense latch (design/sense_latch.*, layout/sense_latch.gds) and the column-periphery slice (design/column_periphery.*) schematics and netlists; the refresh controller and SPI interface are the digital partition, tracked in #24. Evidence today: items 3 and 4 cover the committed bitcell and sense-latch artifacts (layout/gain_cell_2t.gds, layout/sense_latch.gds), re-verified against the current deck by the reports cited below; item 11 (power delivery, structural) is cited for the analog partition only and covers the shared-tap 4x4 array (layout/gain_cell_2t_array.gds): its ERC and LVS reports are pinned to that layout's content hash; items 1, 2, 9 and 10 are artifact-anchored attestation envelopes under attest/ (see spec/t1-analog-attestation-decision.md).",
-    "digital": "Behavioral Verilog RTL under digital/ (refresh scheduler, SPI slave, phase sequencer and their integrations, plus the SPI clock-domain-crossing model) with Icarus Verilog regressions and mutation suites driven by digital/ci/run_digital_regressions.sh. Not synthesized, no gate-level replay, no place-and-route, not signed off: every digital-partition T1 row other than items 9 and 10 is unmet and cites no evidence. Item 9 (testbenches shipped) is cited for the digital partition only, as the artifact-anchored attestation envelope attest/item9.digital.envelope.json; it attests that the benches and cold-start command are committed with pinned tools, not that the design is correct beyond what those behavioral benches check. Item 10 (repo hygiene) is cited through the shared attest/item10.envelope.json whose inventory covers the digital regression workflow, driver and README."
+    "digital": "Behavioral Verilog RTL under digital/ (refresh scheduler, SPI slave, phase sequencer and their integrations, plus the SPI clock-domain-crossing model) with Icarus Verilog regressions and mutation suites driven by digital/ci/run_digital_regressions.sh. The synthesized top is gc_ctrl_top with its three submodules spi_slave, cfg_xfer and refresh_sched_rt (digital/control-integration/synth/, klt synthesize on sky130_fd_sc_hd, ss_100C_1v60 liberty, sv2v front end); phase_seq is not instantiated by gc_ctrl_top and is outside that partition, and coupled_top is not synthesized. The committed gate-level netlist is replayed against the control-integration bench (digital/control-integration/run_gate_level.sh). Item 1 (design sources) is cited for the digital partition as the artifact-anchored attestation envelope attest/item1.digital.envelope.json. No timing, CDC, place-and-route or sign-off exists: every digital-partition T1 row other than items 1, 9 and 10 is unmet and cites no evidence. Item 9 (testbenches shipped) is cited for the digital partition only, as the artifact-anchored attestation envelope attest/item9.digital.envelope.json; it attests that the benches and cold-start command are committed with pinned tools, not that the design is correct beyond what those behavioral benches check. Item 10 (repo hygiene) is cited through the shared attest/item10.envelope.json whose inventory covers the digital regression workflow, driver and README."
   },
   "evidence": {
     "1.analog": {
@@ -70,9 +70,13 @@
       "file": "attest/item10.envelope.json",
       "content_hash": "sha256:e57e3fe5f2f6401147e30889840b257825ea54443226ce725cddd280895d288f"
     },
+    "1.digital": {
+      "file": "attest/item1.digital.envelope.json",
+      "content_hash": "sha256:625068b6f4d4726d652a0effc5ebd5afbeddc737adde0ee70cc2b60b4a45efca"
+    },
     "9.digital": {
       "file": "attest/item9.digital.envelope.json",
-      "content_hash": "sha256:f652c6d88dac8c1cc7bf0f3a18f98883eeacc3273ed6282c0d913fba26f75bb6"
+      "content_hash": "sha256:cfd672dfacb2a8abe4c257663b1c0804f20b6075ce3c76f39b585e26dc35e551"
     },
     "10.digital": {
       "file": "attest/item10.envelope.json",

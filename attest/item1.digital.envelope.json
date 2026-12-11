@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 1,
+  "summary": "T1 item 1 (Design sources): 9/9 attestation checks passed (klt signoff --attest)",
+  "source": "attest/item1.digital.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 9,
+    "passed_count": 9,
+    "checks": [
+      {
+        "check": "present",
+        "role": "source",
+        "path": "digital/control-integration/cfg_xfer.v",
+        "passed": true,
+        "content_hash": "sha256:58cedd334e5c0cf7aff54ef4cf5f43de1c32c35e9faa29996b896d83dbb2c69d"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "digital/control-integration/gc_ctrl_top.v",
+        "passed": true,
+        "content_hash": "sha256:a6a2dae99fadf242278dd31a18c81cd09dc9222c11a0a0eeba9fe9ef2318a9a5"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "digital/control-integration/refresh_sched_rt.v",
+        "passed": true,
+        "content_hash": "sha256:c344bebebcb8bb23c4aa6cda217af46f7240e718a99d12ef13b7f3ab8a4ce731"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "digital/control-integration/synth/gc_ctrl_top.synth.json",
+        "passed": true,
+        "content_hash": "sha256:cf7ee54735618e2e1c1d50bd899bbaeb9b324386bf5111171f67d8520c43d76d"
+      },
+      {
+        "check": "present",
+        "role": "source",
+        "path": "digital/spi-control/spi_slave.v",
+        "passed": true,
+        "content_hash": "sha256:151fe8a69e76c5d55418173efe31d778489bfc8f9dfad099c697ee715a94e942"
+      },
+      {
+        "check": "present",
+        "role": "derived",
+        "path": "digital/control-integration/synth/gc_ctrl_top.synth.report.json",
+        "passed": true,
+        "content_hash": "sha256:791d19ba7e00b1ff9559d973d6fe63112b63f39b9538ee47cde1b88701e926c1"
+      },
+      {
+        "check": "present",
+        "role": "derived",
+        "path": "digital/control-integration/synth/run/gc_ctrl_top_synth.v",
+        "passed": true,
+        "content_hash": "sha256:0d29de1d2963ff7ef8af020e8887542f44f8ea3ae664fb7f34b93da68715dd9c"
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "digital/control-integration/synth/gc_ctrl_top.synth.report.json",
+        "generator": "klt synthesize",
+        "argv": [
+          "klt",
+          "synthesize",
+          "digital/control-integration/synth/gc_ctrl_top.synth.json",
+          "--pdk",
+          "sky130A",
+          "--check",
+          "digital/control-integration/synth/gc_ctrl_top.synth.report.json"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "local_only": true
+      },
+      {
+        "check": "command",
+        "role": "freshness",
+        "target": "digital/control-integration/synth/run/gc_ctrl_top_synth.v",
+        "generator": "klt synthesize",
+        "argv": [
+          "klt",
+          "synthesize",
+          "digital/control-integration/synth/gc_ctrl_top.synth.json",
+          "--pdk",
+          "sky130A",
+          "--check",
+          "digital/control-integration/synth/gc_ctrl_top.synth.report.json"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "local_only": true
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klayout_version": null,
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "paths": [
+        {
+          "path": {
+            "path": "attest/item1.digital.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:33e7ac8d0212fe411412b5dc3ba6326489767073d129b56c789cda684a49d304"
+        },
+        {
+          "path": {
+            "path": "digital/control-integration/cfg_xfer.v",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:58cedd334e5c0cf7aff54ef4cf5f43de1c32c35e9faa29996b896d83dbb2c69d"
+        },
+        {
+          "path": {
+            "path": "digital/control-integration/gc_ctrl_top.v",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:a6a2dae99fadf242278dd31a18c81cd09dc9222c11a0a0eeba9fe9ef2318a9a5"
+        },
+        {
+          "path": {
+            "path": "digital/control-integration/refresh_sched_rt.v",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:c344bebebcb8bb23c4aa6cda217af46f7240e718a99d12ef13b7f3ab8a4ce731"
+        },
+        {
+          "path": {
+            "path": "digital/control-integration/synth/gc_ctrl_top.synth.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:cf7ee54735618e2e1c1d50bd899bbaeb9b324386bf5111171f67d8520c43d76d"
+        },
+        {
+          "path": {
+            "path": "digital/control-integration/synth/gc_ctrl_top.synth.report.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:791d19ba7e00b1ff9559d973d6fe63112b63f39b9538ee47cde1b88701e926c1"
+        },
+        {
+          "path": {
+            "path": "digital/control-integration/synth/run/gc_ctrl_top_synth.v",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:0d29de1d2963ff7ef8af020e8887542f44f8ea3ae664fb7f34b93da68715dd9c"
+        },
+        {
+          "path": {
+            "path": "digital/spi-control/spi_slave.v",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:151fe8a69e76c5d55418173efe31d778489bfc8f9dfad099c697ee715a94e942"
+        }
+      ],
+      "content_hash": "sha256:625068b6f4d4726d652a0effc5ebd5afbeddc737adde0ee70cc2b60b4a45efca"
+    }
+  }
+}

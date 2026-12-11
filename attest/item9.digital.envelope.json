@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 37/37 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 38/38 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.digital.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 37,
-    "passed_count": 37,
+    "check_count": 38,
+    "passed_count": 38,
     "checks": [
       {
         "check": "present",
@@ -50,6 +50,13 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "digital/control-integration/run_gate_level.sh",
+        "passed": true,
+        "content_hash": "sha256:9cbfa879394a4a2c6f306df8b79caee05a7e24af4ae43409ed42c0d193f84ae2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "digital/control-integration/run_mutation.sh",
         "passed": true,
         "content_hash": "sha256:e68b8bc8f691ac03a2bb19727a03d4acfd1216dd2338490834c16f42598a9dc2"
@@ -73,7 +80,7 @@
         "role": "testbench",
         "path": "digital/control-integration/tb_ctrl_integ.v",
         "passed": true,
-        "content_hash": "sha256:ccfd07ec9cf8fa2ae4e2b7b518eafacbd8bb01aff015628cf447bd2ca027a336"
+        "content_hash": "sha256:4a6e94b5748becbb16edbd30a893279ac1a10107c6d08de8dff19ae3716378eb"
       },
       {
         "check": "present",
@@ -277,7 +284,7 @@
         "passed": true,
         "value": {
           "iverilog": "v13_0 (dfeee909ed9f20b4870dd93423156c0170c0e1ff)",
-          "klt": "0.9.1",
+          "klt": "0.9.2",
           "python3": "system python3 from the ubuntu runner image (not pinned by digital-regressions.yml)"
         }
       }
@@ -293,7 +300,7 @@
         "path": "attest/item9.digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:f652c6d88dac8c1cc7bf0f3a18f98883eeacc3273ed6282c0d913fba26f75bb6"
+      "content_hash": "sha256:cfd672dfacb2a8abe4c257663b1c0804f20b6075ce3c76f39b585e26dc35e551"
     }
   }
 }
