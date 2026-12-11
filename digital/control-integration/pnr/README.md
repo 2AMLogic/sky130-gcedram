@@ -85,6 +85,68 @@ sky130 deck merges the tie-low cell's poly resistor into its ground conductor.
 An independent `klt extract` with `--def-net-names` and only
 `sky130_fd_sc_hd__conb_1` abstracted found all 30,696 NMOS bodies on `VSS`.
 
+### Reachability of routed power straps
+
+The LVS `power_connectivity` result above verifies device pin assignments. A
+strap fragment with no device contact can escape that check. Digital item 11
+cites the routed ERC report. The additional strap measurement comes from
+[check_pdn_reachability.py](check_pdn_reachability.py), which reads the VDD and VSS
+wire footprints on met1, met4 and met5 from the routed DEF's `SPECIALNETS`.
+It checks the full area of each footprint against the drawn GDS metal. It
+traces physical connectivity through li1, met1–met5 and their intervening
+cuts, including shapes in placed cells. The trace starts at the top-level
+VDD or VSS text on 72/5. Ordinary DEF signal wires contribute no expected
+footprints.
+
+Run from this directory with KLayout 0.30.13. The six rows below are the
+result on the committed DEF and GDS. A missing region is an undrawn part of
+a DEF footprint. An unreachable fragment is a contiguous part that is drawn
+but has no path to its own supply label. Either causes exit 1.
+
+```sh
+uv run --no-project --isolated --with klayout==0.30.13 python -I check_pdn_reachability.py
+```
+
+```text
+supply layer DEF_routes missing_regions unreachable_fragments
+VDD met1 72 0 0
+VDD met4 14 0 0
+VDD met5 14 0 0
+VSS met1 73 0 0
+VSS met4 15 0 0
+VSS met5 14 0 0
+```
+
+For the negative control, cut a 0.2 µm slot in the VDD met5 stripe at
+y = 386.24 µm, between its left edge and its first via. Subtract the slot
+from all top-level 72/20 shapes so the overlapping pin polygon is cut too.
+
+```sh
+trial=$(mktemp -d)
+uv run --no-project --isolated --with klayout==0.30.13 python - "$trial/cut.gds" <<'PY'
+import sys
+import klayout.db as kdb
+
+layout = kdb.Layout()
+layout.read("run/gc_ctrl_top.gds")
+metal = layout.top_cell().shapes(layout.layer(72, 20))
+slot = kdb.Region(kdb.Box(9900, 385400, 10100, 387100))  # 1 nm database units
+cut_metal = kdb.Region(metal) - slot
+metal.clear()
+metal.insert(cut_metal)
+layout.write(sys.argv[1])
+PY
+uv run --no-project --isolated --with klayout==0.30.13 python -I check_pdn_reachability.py --gds "$trial/cut.gds"
+```
+
+The check exited 1. It found one missing region at the slot and one
+unreachable VDD fragment to its left. The other five rows still passed.
+
+```text
+supply layer DEF_routes missing_regions unreachable_fragments
+VDD met5 14 1 1
+```
+
 ## Limits (plain statement)
 
 - **Unconstrained run.** No clock period is ratified for this partition, so klt
