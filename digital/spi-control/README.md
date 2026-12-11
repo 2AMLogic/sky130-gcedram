@@ -47,9 +47,10 @@ Synthesis: `spi_slave.synth.request.json` (`klt synthesize`, sv2v frontend,
 library cells (259 instances, no warnings); report and netlist in
 `results/*_2026-11-16_issue342.*`.
 
-**Not yet verified:** timing (recovery/removal of `clr_n` against `sclk`,
-glitches on the combinational `clr_n`), CDC, gate-level behaviour of the commit
-race, and `gc_ctrl_top` synthesis (#230).
+The [`gc_ctrl_top` netlist and gate-level replay](../control-integration/README.md#synthesis-and-gate-level-replay)
+include the SPI slave. Timing (recovery/removal of `clr_n` against `sclk`,
+glitches on the combinational `clr_n`), CDC and gate-level behaviour of the
+commit race in the standalone netlist remain unverified.
 
 ## CI
 

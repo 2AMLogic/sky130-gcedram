@@ -50,9 +50,10 @@ Against the six macro items of #24:
   regression suites in CI (`digital/ci/run_digital_regressions.sh`).
   `spi_slave` became synthesizable in PR #274 and its standard-cell-mapped
   netlist is committed as a result artifact
-  (`digital/spi-control/results/spi_slave_synth_2026-11-11_issue273.v`); no
-  `gc_ctrl_top` gate-level netlist, no gate-level replay and no layout is on
-  `main`.
+  (`digital/spi-control/results/spi_slave_synth_2026-11-11_issue273.v`).
+  After this November snapshot, PR #276 added the
+  [`gc_ctrl_top` gate-level netlist and bench replay](../digital/control-integration/README.md#synthesis-and-gate-level-replay).
+  Digital layout remains open.
 - **Macro layout and post-layout PVT:** full-macro integration layout not started. Block-level
   sense-latch layout is committed (`layout/sense_latch.gds`, DRC clean, LVS
   matched; #387, signoff-integrated in #382 / PR #434).
