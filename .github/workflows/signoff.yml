@@ -55,6 +55,10 @@ jobs:
           klt drc --check sense_latch.drc.result.json
           klt lvs --check sense_latch.lvs.result.json
 
+      - name: Verify the routed controller DRC report against the committed GDS and deck
+        working-directory: digital/control-integration/pnr
+        run: klt drc --check gc_ctrl_top.drc.result.json
+
       - name: Re-attest the repo-hygiene and analog testbench inventories (T1 items 10 and 9, analog)
         # --check re-runs each inventoried command and refuses a drifted
         # envelope. Item 9's cold start needs ngspice + the pinned PDK, which
