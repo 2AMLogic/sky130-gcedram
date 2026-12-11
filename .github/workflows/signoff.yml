@@ -55,6 +55,15 @@ jobs:
           klt drc --check sense_latch.drc.result.json
           klt lvs --check sense_latch.lvs.result.json
 
+      - name: Verify committed ERC reports are fresh against the current artifacts
+        # Repo-root paths: both reports record root-relative input paths, so do
+        # not run this from layout/. The block-manifest re-grade below pins only
+        # the GDS hash; this step is what ties each report to its supply spec
+        # and deck (provenance.spec / provenance.deck).
+        run: |
+          klt erc --check layout/gain_cell_2t_array.erc.result.json
+          klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
+
       - name: Re-attest the repo-hygiene and analog testbench inventories (T1 items 10 and 9, analog)
         # --check re-runs each inventoried command and refuses a drifted
         # envelope. Item 9's cold start needs ngspice + the pinned PDK, which
