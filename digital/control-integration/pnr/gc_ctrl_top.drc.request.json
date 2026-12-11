@@ -1,0 +1,8 @@
+{
+  "schema": "klt.drc.request/1",
+  "file": "run/gc_ctrl_top.gds",
+  "deck": "sky130",
+  "top": "gc_ctrl_top",
+  "engine": "curated",
+  "output": "gc_ctrl_top.drc.result.json"
+}

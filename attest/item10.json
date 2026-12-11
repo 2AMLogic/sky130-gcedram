@@ -445,6 +445,16 @@
         "sense_latch.lvs.result.json"
       ],
       "cwd": "layout"
+    },
+    {
+      "name": "klt drc --check gc_ctrl_top.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "gc_ctrl_top.drc.result.json"
+      ],
+      "cwd": "digital/control-integration/pnr"
     }
   ]
 }
