@@ -28,7 +28,7 @@ replacement.
 | Input | Kind | Source |
 |---|---|---|
 | `refresh_interval` = `t_retention / 2` = ~5.03 us (worst case, `sf`/125 C, 2T) | **ratified** (value), 2x margin itself is an ASSUMPTION stated by the spec | spec Sec. 5 and 7; read from [`retention_results.csv`](../../sim/retention/results/retention_results.csv) 2026-08-20 row by `params.py`, floored to **5029 cycles** |
-| Newer layout-extracted-`C_SN` interval ~2.75 us (**2751 cycles**) | newer evidence, **not ratified** | CSV 2026-08-25 row (see [`sim/refresh-overhead/README.md`](../../sim/refresh-overhead/README.md)); run as a stress variant only |
+| Layout-extracted `C_SN` stress interval ~3.058 us (**3058 cycles**) | qualified, unratified | `qualified_retention_rows()` selects the 2026-11-20 `2T-min` row at `sf`/125 C and checks its extracted capacitance basis and stamp-matched leakage job. See the [qualification record](../../sim/refresh-overhead/README.md#qualified-measured-record-under-open_pdks-f6eeac7-issue-171-2026-11-20). |
 | 1 cycle = 1 ns | **ASSUMPTION** | arbitrary time base for converting ns to cycles; not a clock-rate claim |
 | `N_ROWS` = 32 | **ASSUMPTION** | array not designed; a value already in the refresh-overhead grid |
 | `t_row_refresh_op` = `T_ROW` = 34 cycles | **ASSUMPTION** | the `anchored` scenario of [`refresh_overhead.py`](../../sim/refresh-overhead/refresh_overhead.py); derived from no real sense stage or controller circuit (the sense latch is schematic-only, `design/sense_latch.sch`, #109) |
@@ -56,19 +56,20 @@ Scenarios: (a) `SCENARIO=0` idle; (b) `1` saturating back-to-back reads
 (worst case, no write ever helps); (c) `2` seeded random traffic
 (xorshift32, seed `32'h1badcafe`, bursty light/medium/saturating phases,
 random read/write and rows). Each runs 12 intervals at the ratified interval
-and at the 2751-cycle stress interval.
+and at the 3058-cycle qualified extracted interval.
 
 ## Results (`results/run_tests_2026-10-09.txt`, iverilog 13.0)
 
-All six runs PASS. Selected measured values (cycles = ns under the 1 ns
-assumption), `N_ROWS`=32, `T_ROW`=`T_ACC`=34:
+All six runs passed. The October run used the historical **2751-cycle**
+extracted interval from the 2026-08-25 CSV row. Measurements below use the
+1 ns/cycle assumption, `N_ROWS`=32 and `T_ROW`=`T_ACC`=34.
 
 | Interval | Scenario | min slack to deadline | worst external stall | refresh busy fraction |
 |---|---|---|---|---|
 | 5029 (ratified) | idle | 1091 | n/a | 28.84 % |
 | 5029 | saturating | 25 | 1153 | 22.09 % |
 | 5029 | random | 3 | 1119 | 23.43 % |
-| 2751 (not ratified) | idle | 1091 | n/a | 65.91 % |
+| 2751 (historical extracted) | idle | 1091 | n/a | 65.91 % |
 | 2751 | saturating | 22 | 1153 | 40.29 % |
 | 2751 | random | 6 | 1153 | 43.25 % |
 
@@ -77,7 +78,7 @@ assumption), `N_ROWS`=32, `T_ROW`=`T_ACC`=34:
 The refresh-overhead envelope gives, for these same assumed inputs
 (`N_ROWS`=32, 34 ns, 5.03 us), `refresh_bandwidth_overhead` = **21.63 %**
 (`sim/refresh-overhead/results/refresh_overhead_results.csv`; 39.54 % for the
-2.75 us interval). The scheduler's measured saturated refresh fraction, **22.09 %**
+historical 2.75 us interval). The scheduler's measured saturated refresh fraction, **22.09 %**
 (40.29 %), agrees with the formula to within ~0.5 percentage point (extra from
 the scheduling guard and the start-up sweep). The idle fraction is higher
 (28.84 %) because the eager policy refreshes earlier than needed; that is
@@ -110,10 +111,8 @@ they are unchanged from earlier logs.
 
 Re-run at the ratified interval after this change: `max_stall` 1153 (saturating)
 and 1119 (random) are unchanged, `pending_wait=0` in all six runs
-(`results/run_tests_2026-11-30_issue392_drain.txt`). The `extracted` basis now
-derives `INTERVAL=3058` from the current CSV, not the 2751 in the 2026-10-09
-log and the table above; that log is a historical record of the earlier CSV
-state and is superseded for that basis by the 2026-11-30 file. The
+([`results/run_tests_2026-11-30_issue392_drain.txt`](results/run_tests_2026-11-30_issue392_drain.txt)).
+That run used the 3058-cycle extracted interval. The
 `foreground_starves` mutant (foreground acceptance stops after cycle 5000) is
 killed only by this accounting
 (`results/run_mutation_2026-11-30_issue392_drain.txt`).

@@ -12,8 +12,9 @@ this is not an SRAM controller.
 **Scope: behavioral simulation only (Icarus Verilog).** No physical CDC or
 metastability evidence, no synthesis, no timing sign-off, no maximum `sclk`
 rate, no analog restoration or SPICE, and no change to any ratified value
-(`INTERVAL` 5029 ratified, 2751 unratified stress variant) or to any production
-module. 1 cycle = 1 ns is an ASSUMPTION inherited from the scheduler.
+or to any production module. The scheduler supplies a ratified interval of
+5029 cycles and a qualified, unratified extracted stress interval of 3058 cycles.
+1 cycle = 1 ns is an ASSUMPTION inherited from the scheduler.
 
 | File | Role |
 |---|---|
@@ -153,7 +154,7 @@ repo base `fb02960`. This local build reports the `v13_0` tag rather than the
   `BUDGET_UNDER`, `DROPPED_LAUNCH` and SPI readback/status checks.
 
 Parameters: `N_ROWS` 32; scheduler `GUARD` 2, effective `GUARD_C` 35; ratified
-`INTERVAL` 5029 (extracted 2751); anchored phases PRE 2 / SENSE 10 / WB 20 /
+`INTERVAL` 5029 (historical extracted interval 2751); anchored phases PRE 2 / SENSE 10 / WB 20 /
 GUARD 2 / GAP 0 give `D_REF` 34, `D_RD` 14, `D_WR` 22, `T_ROW` 35, `T_ACC` 23,
 `MIN_INTERVAL` 1178 for both bases (floor identical in the SPI slave,
 `gc_ctrl_top` and the scheduler). `T_XFER` bench bound 6, `T_SWEEP` =
@@ -169,7 +170,7 @@ These are behavioral measurements, not margins of a physical design:
 | launch -> sequencer busy | 1 (min = max) | `LAT` = 1 |
 | scheduler fall - sequencer fall (read / write / refresh) | 8 / 0 / 0 (never negative) | >= 0 |
 | SPI commit -> applied | at most 4 | `T_XFER` 6 |
-| worst per-row age / ratified bound | 4993 / 5029 (2712 / 2751 extracted) | `INTERVAL` |
+| worst per-row age / ratified bound | 4993 / 5029 (2712 / 2751 historical extracted) | `INTERVAL` |
 | minimum deadline slack (against the committed interval) | 26 anchored; 11 in the `fast` set | 0 |
 | START_SWEEP accept -> `sweep_done` | up to 1178 anchored | `T_SWEEP` 1184 |
 | longest shortening transition (a row above the new value) | up to 1177 anchored | `T_XFER`+`T_SETTLE` 1184 |

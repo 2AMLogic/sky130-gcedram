@@ -52,7 +52,7 @@ suite was re-run (`../refresh-scheduler/results/run_tests_2026-10-09_issue93.txt
 | Input | Kind | Source |
 |---|---|---|
 | `INTERVAL` = 5029 cycles | ratified value (the 2x margin is an ASSUMPTION stated by the spec) | `params.py ratified` via [`../refresh-scheduler/params.py`](../refresh-scheduler/params.py), [`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) Sec. 7 |
-| `INTERVAL` = 2751 cycles | newer layout-extracted `C_SN` evidence, **not ratified**, stress variant | `params.py extracted` |
+| `INTERVAL` = 3058 cycles | qualified layout-extracted `C_SN` stress interval, unratified | `params.py extracted` |
 | `N_ROWS`=32, `T_ROW`=34, `T_ACC`=34, `GUARD`=2 | **ASSUMPTION** (#74) | `refresh_sched.v` parameter defaults |
 | `MIN_INTERVAL` = 1124 cycles | derived: #74 feasibility constraint | `params.py` (Python) and `gc_ctrl_top.v` (Verilog), cross-checked by the bench |
 | 1 scheduler `clk` cycle = 1 ns, one `rst_n` | **ASSUMPTION** (bench time base only) | CONTRACT.md Sec. 1 |
@@ -128,7 +128,7 @@ Selected measured values (cycles; `N_ROWS`=32, `T_ROW`=`T_ACC`=34):
 | Interval basis | worst observed shortening transition | stated bound `T_SETTLE` | min slack vs committed deadline | min slack vs `INTERVAL` (saturating / random) |
 |---|---|---|---|---|
 | 5029 (ratified) | 1157 | 1163 | 5 | 25 / 5 |
-| 2751 (not ratified) | 1155 | 1163 | 5 | 22 / 6 |
+| 2751 (historical extracted) | 1155 | 1163 | 5 | 22 / 6 |
 
 The shortening transition sits close to its bound, as expected: after a
 shortening to the floor, the scheduler must finish one in-flight external op
