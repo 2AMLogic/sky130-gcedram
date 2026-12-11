@@ -39,6 +39,23 @@ All 46 signal pins match by name. The power check covers 22,374 instances
 and verifies the four assignments in the DEF `SPECIALNETS` section.
 `VGND` and `VNB` connect to `VSS`. `VPWR` and `VPB` connect to `VDD`.
 
+Both checks report `match`. The LVS report lists five warnings
+(`mismatch_count: 5`, `error_count: 0`):
+
+- Three `topology` warnings for the empty `nfet`, `pfet` and `pnp` device
+  classes. The black-box signal comparison extracts no devices of these
+  classes, so these are not topology mismatches.
+- One `topology.power_only_pruned` warning. The signal comparison removes
+  the layout-side `sky130_fd_sc_hd__fill_1`, `sky130_fd_sc_hd__fill_2`,
+  `sky130_fd_sc_hd__fill_4`, `sky130_fd_sc_hd__fill_8` and
+  `sky130_fd_sc_hd__tapvpwrvgnd_1` circuits and all their instances before
+  comparing. These cells have only power and ground pins. The separate
+  power check still verifies the well and substrate connections as
+  described below.
+- One `topology.top_level_pins_anchored` warning records that the comparison
+  anchors all 46 signal pins by name. This prevents a swap between
+  topologically identical bus bits from passing the comparison.
+
 The following commands regenerate the report and check both verdicts.
 Run them from this directory with the same sky130A PDK.
 
@@ -59,10 +76,12 @@ The block manifest is graded with the repository's klt 0.9.2 signoff pin.
 
 The library LEF identifies the well and substrate pins. klt checks `VPB`
 through the merged n-well conductor and `VNB` through a flat NMOS bulk
-extraction. The request uses the drawn rail labels and the boundary pin
-names from `run/gc_ctrl_top.def`. Applying internal DEF net names during
-the flat pass would name the ground rail `_3_` because the sky130 deck
-merges the tie-low cell's poly resistor into its ground conductor.
+extraction. The signal comparison's `body_verification.status` is
+`unchecked` because it extracts no MOS devices. That field does not describe
+the separate power-connectivity check. The request uses the drawn rail labels
+and the boundary pin names from `run/gc_ctrl_top.def`. Applying internal DEF
+net names during the flat pass would name the ground rail `_3_` because the
+sky130 deck merges the tie-low cell's poly resistor into its ground conductor.
 An independent `klt extract` with `--def-net-names` and only
 `sky130_fd_sc_hd__conb_1` abstracted found all 30,696 NMOS bodies on `VSS`.
 
