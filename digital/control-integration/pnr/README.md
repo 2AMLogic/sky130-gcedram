@@ -12,6 +12,7 @@ and tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1` (14 um pitch).
 | `run/gc_ctrl_top.gds` / `.def` / `.v` | routed stream, routed DEF, as-built netlist (unconstrained run, no CTS: see Limits) |
 | `check_pnr_report.py` | stdlib audit of the report, run as the item 2 declared check |
 | `regenerate_pnr.py` | clean rerun and SHA-256 comparison with the committed GDS |
+| `gc_ctrl_top.lvs.request.json` / `gc_ctrl_top.lvs.result.json` | gate-level LVS request and report for the routed controller |
 
 From the repository root, with klt revision
 `e500c682f4d6e414a66052543d5ad1827fbf127e` and OpenROAD
@@ -28,6 +29,42 @@ the new report and outputs for inspection. Set `TMPDIR` to choose a filesystem
 with room for the routing intermediates. The tracked report and layout are
 left untouched. The attestation is `attest/item2.digital.envelope.json`
 (`attest/item2.digital.json`), cited as `2.digital`.
+
+## Gate-level LVS
+
+The `4.digital` report compares `run/gc_ctrl_top.gds` against
+`run/gc_ctrl_top.v`, the as-built gate-level netlist from the same route.
+KLayout treats the standard cells as black boxes for the signal comparison.
+All 46 signal pins match by name. The power check covers 22,374 instances
+and verifies the four assignments in the DEF `SPECIALNETS` section.
+`VGND` and `VNB` connect to `VSS`. `VPWR` and `VPB` connect to `VDD`.
+
+The following commands regenerate the report and check both verdicts.
+Run them from this directory with the same sky130A PDK.
+
+```sh
+export PDK_ROOT="${PDK_ROOT:-$HOME/.ciel}"
+uv run --no-project --isolated --with klayout-tools==0.10.0 --with klayout==0.30.13 \
+  klt lvs gc_ctrl_top.lvs.request.json --format json > gc_ctrl_top.lvs.result.json
+jq -e '.status == "match" and .power_connectivity.status == "match"
+       and .power_connectivity.unchecked_expected_pins == []' gc_ctrl_top.lvs.result.json
+```
+
+For a freshness check, use the same tool versions with
+`klt lvs --check gc_ctrl_top.lvs.result.json`. To replay the saved request
+and compare the report byte for byte, pipe the LVS JSON output to
+`cmp gc_ctrl_top.lvs.result.json -`. klt 0.10.0's `--check --rerun`
+expands the portable LEF path and reports that spelling change as drift.
+The block manifest is graded with the repository's klt 0.9.2 signoff pin.
+
+The library LEF identifies the well and substrate pins. klt checks `VPB`
+through the merged n-well conductor and `VNB` through a flat NMOS bulk
+extraction. The request uses the drawn rail labels and the boundary pin
+names from `run/gc_ctrl_top.def`. Applying internal DEF net names during
+the flat pass would name the ground rail `_3_` because the sky130 deck
+merges the tie-low cell's poly resistor into its ground conductor.
+An independent `klt extract` with `--def-net-names` and only
+`sky130_fd_sc_hd__conb_1` abstracted found all 30,696 NMOS bodies on `VSS`.
 
 ## Limits (plain statement)
 
