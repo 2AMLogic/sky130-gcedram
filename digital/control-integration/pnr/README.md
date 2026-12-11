@@ -166,22 +166,23 @@ Freshness is `klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.re
 with the same versions.
 
 **What the substrate complement claims.** The `psub_to_vss` tie uses
-`well_complement_of: "64/20"`: the top-cell extent minus the merged n-well.
-klt derives that region from the drawn n-well, so it cannot go stale, and
-deliberately emits no `well_assertion_coverage` entry. That is why this
-report's `erc_coverage.well_assertion_coverage` is `[]` while the analog
-report (`layout/gain_cell_2t_array.erc.result.json`) lists its hand-drawn
-well boxes. The empty list is the stronger mechanism, not missing evidence.
-The assertion covers every substrate point outside the n-well being tied to
-`VSS` by a tap reaching li1. It does not model silicon continuity between
-taps. The klt caveat about a row boundary clipping the complement does not
-apply: the selected top cell is the routed block itself.
+`well_complement_of: "64/20"` to subtract the merged n-well from the top-cell
+extent. The selected top cell is the routed block, so no row boundary clips
+the complement. For each merged polygon in the complement, klt requires at
+least one P+ tap with a licon1 contact connected to `VSS` through li1. The
+routed GDS has one such polygon. Silicon continuity between taps is outside
+the scope of this check.
+
+klt derives the complement from the layout on each run, so the digital report
+records `erc_coverage.well_assertion_coverage` as `[]`. The analog spec gives
+the four explicit box coordinates in `ties[].well_boxes`, and the analog
+report records their coverage measurements. [Analog spec](../../../layout/erc-supply-spec.json) · [Analog report](../../../layout/gain_cell_2t_array.erc.result.json)
 
 **Undeclared layers.** `erc_coverage.layers_in_stream_without_declaration`
-lists `64/5`, `64/59`, `67/5`, `68/5`, `70/5` and `83/44`. In names these are
-`nwell.pin`, `nwell.label`, `li1.pin`, `met1.pin`, `met3.pin` and
-`text.drawing`. All six are pin, label or text layers, so no conductor level
-is undeclared and the clean result is not narrower than the layout.
+lists `64/5` (`nwell.label`), `64/59` (`pwell.label`), `67/5` (`li1.label`),
+`68/5` (`met1.label`), `70/5` (`met3.label`) and `83/44` (`text.drawing`).
+All six carry only text in this GDS. Every conductor level in the stream is
+declared. [Pinned SKY130A layer map](https://github.com/RTimothyEdwards/open_pdks/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130/klayout/sky130.lyp)
 
 **Negative control.** In a temporary copy of the spec, renaming `VDD` to
 `VDD_MISSING` in both the net declaration and the `nwell_to_vdd` tie reference
