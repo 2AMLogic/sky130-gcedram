@@ -13,6 +13,7 @@ and tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1` (14 um pitch).
 | `check_pnr_report.py` | stdlib audit of the report, run as the item 2 declared check |
 | `regenerate_pnr.py` | clean rerun and SHA-256 comparison with the committed GDS |
 | `gc_ctrl_top.lvs.request.json` / `gc_ctrl_top.lvs.result.json` | gate-level LVS request and report for the routed controller |
+| `gc_ctrl_top.erc-supply-spec.json` / `gc_ctrl_top.erc.result.json` | supply-connectivity ERC spec and report for the routed controller (see Supply ERC) |
 
 From the repository root, with klt revision
 `e500c682f4d6e414a66052543d5ad1827fbf127e` and OpenROAD
@@ -84,6 +85,48 @@ net names during the flat pass would name the ground rail `_3_` because the
 sky130 deck merges the tie-low cell's poly resistor into its ground conductor.
 An independent `klt extract` with `--def-net-names` and only
 `sky130_fd_sc_hd__conb_1` abstracted found all 30,696 NMOS bodies on `VSS`.
+
+## Supply ERC
+
+`gc_ctrl_top.erc.result.json` is the T1 item 11 (digital) power-delivery
+report: `klt erc` traces `VDD` and `VSS` from the met5 labels down to li1
+through the full metal and via stack and checks the well and substrate ties.
+The report records `erc_status: clean` and `erc_finding_count: 0`. Its top-level
+`status` is `not_checked` because the findings-only run skips antenna, so read
+`erc_status` for the connectivity verdict.
+
+From the repository root, with klt 0.9.2 and KLayout 0.30.14 (the command is
+also in the spec's `_comment`; it exits 4 for the antenna reason above):
+
+    klt erc digital/control-integration/pnr/run/gc_ctrl_top.gds digital/control-integration/pnr/gc_ctrl_top.erc-supply-spec.json --deck sky130 --findings-only --omit-antenna-tables --compact --format json > digital/control-integration/pnr/gc_ctrl_top.erc.result.json
+
+Freshness is `klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json`
+with the same versions.
+
+**What the substrate complement claims.** The `psub_to_vss` tie uses
+`well_complement_of: "64/20"`: the top-cell extent minus the merged n-well.
+klt derives that region from the drawn n-well, so it cannot go stale, and
+deliberately emits no `well_assertion_coverage` entry. That is why this
+report's `erc_coverage.well_assertion_coverage` is `[]` while the analog
+report (`layout/gain_cell_2t_array.erc.result.json`) lists its hand-drawn
+well boxes. The empty list is the stronger mechanism, not missing evidence.
+The assertion covers every substrate point outside the n-well being tied to
+`VSS` by a tap reaching li1. It does not model silicon continuity between
+taps. The klt caveat about a row boundary clipping the complement does not
+apply: the selected top cell is the routed block itself.
+
+**Undeclared layers.** `erc_coverage.layers_in_stream_without_declaration`
+lists `64/5`, `64/59`, `67/5`, `68/5`, `70/5` and `83/44`. In names these are
+`nwell.pin`, `nwell.label`, `li1.pin`, `met1.pin`, `met3.pin` and
+`text.drawing`. All six are pin, label or text layers, so no conductor level
+is undeclared and the clean result is not narrower than the layout.
+
+**Negative control.** In a temporary copy of the spec, renaming `VDD` to
+`VDD_MISSING` in both the net declaration and the `nwell_to_vdd` tie reference
+yields `erc.unconnected_net` with `matched_islands: 0` for `VDD_MISSING` and
+`1` for `VSS`, plus 72 `erc.missing_tie` findings (one per n-well body, since
+the tie's net no longer exists), and exit 3. It was reproduced under klt 0.9.2
+during review of PR #594 and is not rerun by CI.
 
 ## Limits (plain statement)
 
