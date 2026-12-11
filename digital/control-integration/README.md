@@ -3,9 +3,10 @@
 This directory joins the #83 SPI slave to the #74 refresh scheduler through a
 proposed configuration-transfer contract
 ([`CONTRACT.md`](CONTRACT.md)). It contains a combined **behavioral** adapter
-and a self-checking integration bench. `gc_ctrl_top` is synthesised (see
-[Synthesis and gate-level replay](#synthesis-and-gate-level-replay)); nothing
-here is timed, CDC-signed-off, or ratified, and `spec/` is not edited.
+and a self-checking integration bench. The synthesised `gc_ctrl_top` has a
+gate-level replay and a pre-layout setup timing estimate for the scheduler
+clock. See [Synthesis and gate-level replay](#synthesis-and-gate-level-replay)
+and [Scheduler clock timing](#scheduler-clock-timing).
 
 **Plain statement.** A gain cell is dynamic. This control path sets how often
 rows are refreshed, and it reports when the retention guarantee does **not**
@@ -54,7 +55,7 @@ suite was re-run (`../refresh-scheduler/results/run_tests_2026-10-09_issue93.txt
 | `INTERVAL` = 2751 cycles | newer layout-extracted `C_SN` evidence, **not ratified**, stress variant | `params.py extracted` |
 | `N_ROWS`=32, `T_ROW`=34, `T_ACC`=34, `GUARD`=2 | **ASSUMPTION** (#74) | `refresh_sched.v` parameter defaults |
 | `MIN_INTERVAL` = 1124 cycles | derived: #74 feasibility constraint | `params.py` (Python) and `gc_ctrl_top.v` (Verilog), cross-checked by the bench |
-| 1 cycle = 1 ns, single `clk`, one `rst_n` | **ASSUMPTION** | CONTRACT.md Sec. 1 |
+| 1 scheduler `clk` cycle = 1 ns, one `rst_n` | **ASSUMPTION** (bench time base only) | CONTRACT.md Sec. 1 |
 | frame spacing: `cs_n` high and low >= 4 `clk` periods | **ASSUMPTION** (master obligation) | CONTRACT.md Sec. 2 |
 | START_SWEEP refused while BUSY; DATA_LOST sticky to reset; shortening without BUSY | **ASSUMPTION** (protocol choices) | CONTRACT.md Sec. 3-5 |
 
@@ -132,7 +133,7 @@ Selected measured values (cycles; `N_ROWS`=32, `T_ROW`=`T_ACC`=34):
 The shortening transition sits close to its bound, as expected: after a
 shortening to the floor, the scheduler must finish one in-flight external op
 and then refresh all 32 rows back to back, at `T_ROW+1` cycles each. The
-transition is therefore a real ~1.16 us window under these assumptions.
+1157-cycle transition therefore spans ~1.16 us on the bench's time base.
 During that window only the previous, longer interval is guaranteed. A
 minimum slack of 5 cycles against the committed deadline shows the guard is
 tight, which matches the #74 finding.
@@ -212,13 +213,43 @@ ratified basis only. Port list unchanged.
   `disable_not_applied` are applied to the RTL, re-synthesised and replayed:
   both are killed. Output: `results/run_gate_level_2026-11-12_issue230.txt`.
   About 5 min serial.
-- Not covered: timing, post-synthesis STA, delays, CDC, X-pessimism with real
-  reset sequencing on silicon, the extracted basis, and place-and-route.
+
+## Scheduler clock timing
+
+At the slow `ss_100C_1v60` corner, the committed netlist needs an estimated
+**15.987 ns per scheduler `clk` cycle (62.55 MHz)** for register-to-register
+setup. At the bench's 1 ns period, OpenSTA reports −14.98717 ns of setup
+slack from `u_sched/_7272_/Q` (row pointer `ptr[2]`) to `u_sched/_6654_/D`
+(the register driving `op_row[0]`). Both registers use the rising edge of
+`clk`, so the estimated minimum period is `1.0 − (−14.98717)` ns, about 16
+bench cycles. The synthesis report's 14.451 ns is ABC's per-module mapping
+estimate for `refresh_sched_rt`. [Recorded STA result](results/sta_gc_ctrl_top_2026-12-11_issue587.json)
+and [synthesis report](synth/gc_ctrl_top.synth.report.json).
+
+The behavioral and zero-delay gate-level benches use 1 ns only as a time
+base. The synthesis request leaves the clock unconstrained because the
+design has no ratified operating period. The separate STA request applies
+an ideal clock at `clk` and the `sky130_fd_sc_hd` library's `Small` wire-load
+model in `top` mode.
+Reproduce from the repository root with klt 0.9.2, OpenROAD on `PATH`, and
+the sky130A PDK. The result records the engine version and the hashes of the
+netlist and corner Liberty file.
+
+```sh
+klt sta digital/control-integration/synth/gc_ctrl_top.sta.json --pdk sky130A --format json
+```
+
+Only `clk` is constrained. The SPI clocks (`sclk`, `cs_n`) and external I/O
+delays are unspecified. OpenSTA reports 60 unclocked registers and 95
+unconstrained endpoints. The estimate uses no routed parasitics or clock
+uncertainty.
 
 ## Not covered
 
-Physical CDC safety and metastability. Timing, and the maximum
-`sclk` rate. The real `N_ROWS`/`T_ROW`/`T_ACC`. A memory datapath, and with it
+Physical CDC safety, metastability, the maximum `sclk` rate, place-and-route
+and silicon timing sign-off. Gate-level replay with delays, X-pessimism during
+reset, and gate-level replay at the extracted interval. The real
+`N_ROWS`/`T_ROW`/`T_ACC`. A memory datapath, and with it
 any validity recovery finer than "reset clears DATA_LOST". Multi-bank
 refresh. Production or ratified specification. The worst-case
 external-access stall is unchanged from #74 and is not re-measured here.
