@@ -3,7 +3,11 @@
     "Run from the repository root with klt 0.9.2:",
     "klt erc digital/control-integration/pnr/run/gc_ctrl_top.gds digital/control-integration/pnr/gc_ctrl_top.erc-supply-spec.json --deck sky130 --findings-only --omit-antenna-tables --compact --format json",
     "The routed VDD and VSS labels are on met5 (72/5). Trace both rails down to li1 through the full metal and via stack.",
-    "Each tie requires a licon1 cut on implanted tap diffusion reaching li1. N+ taps in the drawn n-well reach VDD. P+ taps in the substrate outside the n-well reach VSS."
+    "Each tie requires a licon1 cut on implanted tap diffusion reaching li1. Each merged n-well polygon requires at least one N+ tap connected to VDD.",
+    "psub_to_vss uses well_complement_of 64/20 to subtract the merged n-well from the top-cell extent. The top cell is the routed block itself, so no row boundary clips the complement. klt derives the complement on each run and omits the well_assertion_coverage entry (klayout-tools docs/cli/erc.md).",
+    "Each merged polygon in the complement requires at least one P+ tap connected to VSS through li1. The routed GDS has one such polygon. Silicon continuity between taps is outside the scope of this check.",
+    "The undeclared stream layers in erc_coverage.layers_in_stream_without_declaration are 64/5 (nwell.label), 64/59 (pwell.label), 67/5 (li1.label), 68/5 (met1.label), 70/5 (met3.label) and 83/44 (text.drawing). All six carry only text in this GDS. Every conductor level in the stream is declared.",
+    "Falsifiability: renaming VDD to VDD_MISSING in the net declaration and the nwell_to_vdd tie yields erc.unconnected_net (matched_islands 0 for the missing name, 1 for VSS) and 72 erc.missing_tie findings, exit 3. Recorded in digital/control-integration/pnr/README.md, section Supply ERC (issue #597)."
   ],
   "stackup": [
     {"name": "poly", "layer": "66/20", "role": "gate", "active_layer": "65/20"},

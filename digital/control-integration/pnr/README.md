@@ -13,6 +13,7 @@ and tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1` (14 um pitch).
 | `check_pnr_report.py` | stdlib audit of the report, run as the item 2 declared check |
 | `regenerate_pnr.py` | clean rerun and SHA-256 comparison with the committed GDS |
 | `gc_ctrl_top.lvs.request.json` / `gc_ctrl_top.lvs.result.json` | gate-level LVS request and report for the routed controller |
+| `gc_ctrl_top.erc-supply-spec.json` / `gc_ctrl_top.erc.result.json` | supply-connectivity ERC spec and report for the routed controller (see Supply ERC) |
 
 From the repository root, with klt revision
 `e500c682f4d6e414a66052543d5ad1827fbf127e` and OpenROAD
@@ -146,6 +147,49 @@ unreachable VDD fragment to its left. The other five rows still passed.
 supply layer DEF_routes missing_regions unreachable_fragments
 VDD met5 14 1 1
 ```
+
+## Supply ERC
+
+`gc_ctrl_top.erc.result.json` is the T1 item 11 (digital) power-delivery
+report: `klt erc` traces `VDD` and `VSS` from the met5 labels down to li1
+through the full metal and via stack and checks the well and substrate ties.
+The report records `erc_status: clean` and `erc_finding_count: 0`. Its top-level
+`status` is `not_checked` because the findings-only run skips antenna, so read
+`erc_status` for the connectivity verdict.
+
+From the repository root, with klt 0.9.2 and KLayout 0.30.14 (the command is
+also in the spec's `_comment`; it exits 4 for the antenna reason above):
+
+    klt erc digital/control-integration/pnr/run/gc_ctrl_top.gds digital/control-integration/pnr/gc_ctrl_top.erc-supply-spec.json --deck sky130 --findings-only --omit-antenna-tables --compact --format json > digital/control-integration/pnr/gc_ctrl_top.erc.result.json
+
+Freshness is `klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json`
+with the same versions.
+
+**What the substrate complement claims.** The `psub_to_vss` tie uses
+`well_complement_of: "64/20"` to subtract the merged n-well from the top-cell
+extent. The selected top cell is the routed block, so no row boundary clips
+the complement. For each merged polygon in the complement, klt requires at
+least one P+ tap with a licon1 contact connected to `VSS` through li1. The
+routed GDS has one such polygon. Silicon continuity between taps is outside
+the scope of this check.
+
+klt derives the complement from the layout on each run, so the digital report
+records `erc_coverage.well_assertion_coverage` as `[]`. The analog spec gives
+the four explicit box coordinates in `ties[].well_boxes`, and the analog
+report records their coverage measurements. [Analog spec](../../../layout/erc-supply-spec.json) · [Analog report](../../../layout/gain_cell_2t_array.erc.result.json)
+
+**Undeclared layers.** `erc_coverage.layers_in_stream_without_declaration`
+lists `64/5` (`nwell.label`), `64/59` (`pwell.label`), `67/5` (`li1.label`),
+`68/5` (`met1.label`), `70/5` (`met3.label`) and `83/44` (`text.drawing`).
+All six carry only text in this GDS. Every conductor level in the stream is
+declared. [Pinned SKY130A layer map](https://github.com/RTimothyEdwards/open_pdks/blob/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7/sky130/klayout/sky130.lyp)
+
+**Negative control.** In a temporary copy of the spec, renaming `VDD` to
+`VDD_MISSING` in both the net declaration and the `nwell_to_vdd` tie reference
+yields `erc.unconnected_net` with `matched_islands: 0` for `VDD_MISSING` and
+`1` for `VSS`, plus 72 `erc.missing_tie` findings (one per n-well body, since
+the tie's net no longer exists), and exit 3. It was reproduced under klt 0.9.2
+during review of PR #594 and is not rerun by CI.
 
 ## Limits (plain statement)
 
