@@ -1,6 +1,7 @@
 // Runtime-configurable behavioral refresh scheduler (issue #93, epic #24).
-// PROPOSED, behavioral, NOT synthesis. A gain-cell array is dynamic; this is a
-// refresh controller model, not an SRAM-replacement controller.
+// PROPOSED. Synthesized as part of gc_ctrl_top in synth/run/gc_ctrl_top_synth.v.
+// A gain-cell array is dynamic; this is a refresh controller model, not an
+// SRAM-replacement controller.
 //
 // Derived from digital/refresh-scheduler/refresh_sched.v (#74), which is left
 // unchanged. Same policy (lazy, deadline-driven, round-robin, one
