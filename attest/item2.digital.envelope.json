@@ -50,7 +50,7 @@
         "path": "attest/item2.digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:eef79176eb00a23d11470e14b94917ac3f71e6b7afbb37b55ff062cc704af4ca",
+      "content_hash": "sha256:3b03f3cd0e682791d27631dfe106d8320ef39d0db597af1c844c87a79c955e20",
       "schema_version": 1
     }
   },
@@ -67,7 +67,7 @@
       "content_hash": "sha256:7561679b815a85943dfa9518a464e5665660cb1494203ffe76fa05034ce97c47"
     },
     "regeneration": {
-      "generator": "klt place-and-route digital/control-integration/pnr/gc_ctrl_top.pnr.json --pdk sky130A",
+      "generator": "python3 -I digital/control-integration/pnr/regenerate_pnr.py --threads 2",
       "regenerated_hash": "sha256:7561679b815a85943dfa9518a464e5665660cb1494203ffe76fa05034ce97c47"
     }
   }

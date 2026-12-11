@@ -379,7 +379,7 @@
             "passed_count": 4
           },
           "regeneration": {
-            "generator": "klt place-and-route digital/control-integration/pnr/gc_ctrl_top.pnr.json --pdk sky130A",
+            "generator": "python3 -I digital/control-integration/pnr/regenerate_pnr.py --threads 2",
             "regenerated_hash": "sha256:7561679b815a85943dfa9518a464e5665660cb1494203ffe76fa05034ce97c47",
             "executed_by_klt": false
           }

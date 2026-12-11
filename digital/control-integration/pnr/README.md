@@ -7,17 +7,26 @@ and tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1` (14 um pitch).
 
 | File | Purpose |
 |---|---|
-| `gc_ctrl_top.pnr.json` | the flow: place-and-route request (seed 1, 37% utilization, `portable_paths`) |
+| `gc_ctrl_top.pnr.json` | the flow: place-and-route request (seed 1, 35% target utilization, `portable_paths`) |
 | `gc_ctrl_top.pnr.report.json` | the klt report (0 route DRC, 0 antenna violations, complete power audit) |
 | `run/gc_ctrl_top.gds` / `.def` / `.v` | routed stream, routed DEF, as-built netlist (unconstrained run, no CTS: see Limits) |
 | `check_pnr_report.py` | stdlib audit of the report, run as the item 2 declared check |
+| `regenerate_pnr.py` | clean rerun and SHA-256 comparison with the committed GDS |
 
-Regenerate (about 25 min on 2 threads; needs `openroad` and sky130A):
+From the repository root, with klt revision
+`e500c682f4d6e414a66052543d5ad1827fbf127e` and OpenROAD
+`26Q3-1510-g6cb3f2b704` on `PATH`, and the sky130A PDK at open_pdks revision
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`), run:
 
-    klt place-and-route digital/control-integration/pnr/gc_ctrl_top.pnr.json --pdk sky130A --threads 2 --format json > digital/control-integration/pnr/gc_ctrl_top.pnr.report.json
+    python3 -I digital/control-integration/pnr/regenerate_pnr.py --threads 2
 
-A from-scratch rerun reproduced the DEF, as-built netlist and GDS byte for byte
-(GDS sha256 `7561679b...`). The attestation is `attest/item2.digital.envelope.json`
+The script copies the request and input netlist into a fresh temporary tree
+with the same relative paths. It runs `klt place-and-route` locally on two
+threads (about 25 minutes) and exits nonzero unless the routed GDS SHA-256
+matches the committed GDS. It prints and retains the temporary directory with
+the new report and outputs for inspection. Set `TMPDIR` to choose a filesystem
+with room for the routing intermediates. The tracked report and layout are
+left untouched. The attestation is `attest/item2.digital.envelope.json`
 (`attest/item2.digital.json`), cited as `2.digital`.
 
 ## Limits (plain statement)
