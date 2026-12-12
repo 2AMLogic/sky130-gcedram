@@ -59,6 +59,29 @@ jobs:
         working-directory: digital/control-integration/pnr
         run: klt drc --check gc_ctrl_top.drc.result.json
 
+      - name: Verify committed digital LVS report is fresh against the current artifacts
+        # Dedicated tool pin for the 4.digital LVS report (separate-digital-pin,
+        # issue #593): gc_ctrl_top.lvs.result.json was generated under klt 0.10.0
+        # + KLayout 0.30.13 (which moved the bundled sky130 LVS deck hash relative
+        # to the klt 0.9.2 signoff grading baseline above). Running this check in
+        # an isolated uvx environment preserves the klt 0.9.2 grading baseline
+        # while verifying both the layout GDS and reference Verilog hashes, the
+        # deck hash, and the recorded SKY130 pin-order SPICE source (Ciel 2.6.1 /
+        # open_pdks revision from docs/pdk-pin.md).
+        env:
+          DIGITAL_LVS_KLT_VERSION: "0.10.0"
+          DIGITAL_LVS_KLAYOUT_VERSION: "0.30.13"
+          CIEL_VERSION: "2.6.1"
+          SKY130_OPEN_PDKS_COMMIT: "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+          PDK_ROOT: "${{ runner.temp }}/ciel-pdk"
+        run: |
+          uvx --from "ciel==${CIEL_VERSION}" \
+            ciel enable --pdk-family sky130 --pdk-root "${PDK_ROOT}" \
+            -l sky130_fd_sc_hd "${SKY130_OPEN_PDKS_COMMIT}"
+          uvx --from "klayout-tools==${DIGITAL_LVS_KLT_VERSION}" \
+            --with "klayout==${DIGITAL_LVS_KLAYOUT_VERSION}" \
+            klt lvs --check digital/control-integration/pnr/gc_ctrl_top.lvs.result.json
+
       - name: Verify committed ERC reports are fresh against the current artifacts
         # Repo-root paths: both reports record root-relative input paths, so do
         # not run this from layout/. The block-manifest re-grade below pins only
