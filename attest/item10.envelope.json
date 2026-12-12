@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 63/63 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 64/64 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 63,
-    "passed_count": 63,
+    "check_count": 64,
+    "passed_count": 64,
     "checks": [
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": ".github/workflows/signoff.yml",
         "passed": true,
-        "content_hash": "sha256:e2b06fd67d184ee69a7d27b97837f24198494ceb6a9a24b654bd0c9757b69ce7"
+        "content_hash": "sha256:05289bdda9c39985174c59904a4b1e7bec105a37bd17055b935d6b5afa7383e7"
       },
       {
         "check": "present",
@@ -771,6 +771,20 @@
         "cwd": "layout",
         "exit_status": 0,
         "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "klt drc --check gc_ctrl_top.drc.result.json",
+        "argv": [
+          "klt",
+          "drc",
+          "--check",
+          "gc_ctrl_top.drc.result.json"
+        ],
+        "cwd": "digital/control-integration/pnr",
+        "exit_status": 0,
+        "passed": true
       }
     ]
   },
@@ -784,7 +798,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:e57e3fe5f2f6401147e30889840b257825ea54443226ce725cddd280895d288f"
+      "content_hash": "sha256:6951a9956d5f9a964ecafbd2c6b1d84948886054513c246b247e5de3f655a6cc"
     }
   }
 }

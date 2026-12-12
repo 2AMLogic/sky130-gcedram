@@ -55,6 +55,10 @@ jobs:
           klt drc --check sense_latch.drc.result.json
           klt lvs --check sense_latch.lvs.result.json
 
+      - name: Verify the routed controller DRC report against the committed GDS and deck
+        working-directory: digital/control-integration/pnr
+        run: klt drc --check gc_ctrl_top.drc.result.json
+
       - name: Verify committed digital LVS report is fresh against the current artifacts
         # Dedicated tool pin for the 4.digital LVS report (separate-digital-pin,
         # issue #593): gc_ctrl_top.lvs.result.json was generated under klt 0.10.0
