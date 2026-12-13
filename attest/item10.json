@@ -387,6 +387,14 @@
       ]
     },
     {
+      "name": "Item-8 retention evidence table reducer and fixture checks (issue #603)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_item8_retention_table.py"
+      ]
+    },
+    {
       "name": "klt drc --check gain_cell_2t.drc.result.json",
       "argv": [
         "klt",

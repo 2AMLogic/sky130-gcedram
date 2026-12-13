@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 64/64 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 65/65 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 64,
-    "passed_count": 64,
+    "check_count": 65,
+    "passed_count": 65,
     "checks": [
       {
         "check": "present",
@@ -691,6 +691,19 @@
       {
         "check": "command",
         "role": "audit",
+        "name": "Item-8 retention evidence table reducer and fixture checks (issue #603)",
+        "argv": [
+          "python3",
+          "-I",
+          "scripts/tests/test_item8_retention_table.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
         "name": "klt drc --check gain_cell_2t.drc.result.json",
         "argv": [
           "klt",
@@ -798,7 +811,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:6951a9956d5f9a964ecafbd2c6b1d84948886054513c246b247e5de3f655a6cc"
+      "content_hash": "sha256:522bd16190068a08f67e34262917f41c06a8f6bd48eddc6eaaf4fbd7884a8522"
     }
   }
 }
