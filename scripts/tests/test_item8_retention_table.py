@@ -67,6 +67,7 @@ class CommittedEvidenceTests(unittest.TestCase):
     def test_committed_markdown_matches_fresh_reduction(self) -> None:
         proc = subprocess.run(
             [sys.executable, "-I", str(SCRIPTS_DIR / "build_item8_retention_table.py"), "--check"],
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -82,6 +83,7 @@ class CommittedEvidenceTests(unittest.TestCase):
                 "--format",
                 "json",
             ],
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -237,6 +239,7 @@ class FixtureValidationTests(unittest.TestCase):
                 "--repo",
                 str(self.root),
             ],
+            check=False,
             capture_output=True,
             text=True,
         )
@@ -278,6 +281,7 @@ class FixtureValidationTests(unittest.TestCase):
                 "--repo",
                 str(self.root),
             ],
+            check=False,
             capture_output=True,
             text=True,
         )

@@ -1402,10 +1402,14 @@ def render_markdown(data: dict[str, Any]) -> str:
         "",
         "## Current T1 Item 8 Signoff Status",
         "",
-        f"- Manifest (`{sc['block_manifest_path']}`): `8.analog` cited = `{sc['manifest_has_8_analog']}`, "
-        f"`8.digital` cited = `{sc['manifest_has_8_digital']}`.",
-        f"- Committed signoff record (`{sc['signoff_record_path']}`): `tier = {sc['tier']}`, "
-        f"`t1_met_count = {sc['t1_met_count']}/{sc['t1_item_count']}`.",
+        (
+            f"- Manifest (`{sc['block_manifest_path']}`): `8.analog` cited = `{sc['manifest_has_8_analog']}`, "
+            f"`8.digital` cited = `{sc['manifest_has_8_digital']}`."
+        ),
+        (
+            f"- Committed signoff record (`{sc['signoff_record_path']}`): `tier = {sc['tier']}`, "
+            f"`t1_met_count = {sc['t1_met_count']}/{sc['t1_item_count']}`."
+        ),
     ]
     for row in sc["item8_rows"]:
         lines.append(
@@ -1585,7 +1589,7 @@ def render_markdown(data: dict[str, Any]) -> str:
             "",
             f"- Run ID: `{col['run_id']}`.",
             f"- Originating paths: `{col['source_paths']['points_csv']}`, `{col['source_paths']['summary_json']}`, `{col['source_paths']['klt_report']}`.",
-            f"- Recorded design revision: **unavailable** (neither summary JSON nor `klt_report` records `repo_git_sha`; artifact-addition commit is not substituted).",
+            "- Recorded design revision: **unavailable** (neither summary JSON nor `klt_report` records `repo_git_sha`; artifact-addition commit is not substituted).",
             f"- Design-input digests: `netlist_sha256 = {col['design_input_digest']['netlist_sha256']}`, `netlist_identity = {col['design_input_digest']['netlist_identity']}`, `models_lib_sha256 = {col['design_input_digest']['models_lib_sha256']}`.",
             f"- Tooling & pin status: worker PDK `open_pdks {PDK_OPEN_PDKS_COMMIT}` (`pdk_stamp_comparison = match`, 10/10 fleet jobs), simulator `{NGSPICE_VERSION_PIN}` (`engine_build_comparison = match`, 10/10), `klt_version = {col['klt_provenance']['klt_version']}` (dev build vs signoff pin `{SIGNOFF_KLT_PIN}`), `pdk.ambiguous_sources = {col['klt_provenance']['pdk_ambiguous_sources']}`, `deck.released = {col['klt_provenance']['deck_released']}`.",
             f"- Loading & circuit: 4-row column (ASSUMPTION), `C_RBL = {col['loading']['c_rbl_ff']:.6f}` fF (extracted 4-row worst total), `C_SN = {col['loading']['c_sn_ff_array_min_wiring']:.6f}` fF (extracted array-min wiring), `VRBL = {col['loading']['vrbl_v']}` V, `VREF = {col['loading']['vrbl_v'] - col['loading']['dvref_v']:.1f}` V (`dVref = {col['loading']['dvref_v']}` V ASSUMPTION), ideal drivers and 100 ohm precharge switch, no mismatch. Selected rows `0..3` ({col['loading']['selected_row_axis_note']}); neighbour patterns `{', '.join(col['loading']['neighbour_patterns'])}`; tested ages `{col['loading']['ages_ns']}` ns.",
@@ -1617,7 +1621,7 @@ def render_markdown(data: dict[str, Any]) -> str:
             "",
             "## 4. Repeated Closed-Loop Refresh Evidence (`sim/closed-loop-refresh`, run `20261118T220449Z`)",
             "",
-            f"- Fixed committed variants reduced: normal dwell runs `d2500` (2.50 us, 10 cycles), `d5030` (5.03 us, 10 cycles), `d8000` (8.00 us, 10 cycles) and **excess-dwell control** `d60000` (60.00 us, 2 cycles). (The single-corner paired diagnostic `d5030nbr` from run `20261119T024944Z` is outside this fixed 4-variant set.)",
+            "- Fixed committed variants reduced: normal dwell runs `d2500` (2.50 us, 10 cycles), `d5030` (5.03 us, 10 cycles), `d8000` (8.00 us, 10 cycles) and **excess-dwell control** `d60000` (60.00 us, 2 cycles). (The single-corner paired diagnostic `d5030nbr` from run `20261119T024944Z` is outside this fixed 4-variant set.)",
             "- Recorded design revision: **unavailable** across all 4 variants (per-variant `netlist_sha256` and `netlist_identity` are reported below; artifact-addition commit is not substituted).",
             f"- Tooling & pin status: worker PDK `open_pdks {PDK_OPEN_PDKS_COMMIT}` (`pdk_stamp_comparison = match`, 10/10 per variant), simulator `{NGSPICE_VERSION_PIN}` (`engine_build_comparison = match`, 10/10 per variant), `klt_version = {cl['normal_variants'][0]['klt_provenance']['klt_version']}` (dev build vs signoff pin `{SIGNOFF_KLT_PIN}`), `pdk.ambiguous_sources = {cl['normal_variants'][0]['klt_provenance']['pdk_ambiguous_sources']}`, `deck.released = {cl['normal_variants'][0]['klt_provenance']['deck_released']}`.",
             f"- Read criterion: {cl['criterion_read']}.",
@@ -1705,9 +1709,11 @@ def render_markdown(data: dict[str, Any]) -> str:
             f"`{d8000_sf['rows_with_wrong_read']}/{d8000_sf['total_rows']}` rows fail at cycle 1 read and cycle 1 restore: "
             + ", ".join(f"`{rk}` (cycle {cyc})" for rk, cyc in sorted(d8000_sf["first_failure_cycle_by_row"].items()))
             + ".",
-            "- `control_rtl_unchanged` (`rtl` waveform) illustrates why read and restore must stay separate: "
-            "reads stay correct in `10/10` corners across 10 cycles at `d2500`, `d5030`, and `d8000`, "
-            "while the `0.95 x sn_ref` restore gate fails in `10/10` corners (8/16 rows per corner, cycle 1).",
+            (
+                "- `control_rtl_unchanged` (`rtl` waveform) illustrates why read and restore must stay separate: "
+                "reads stay correct in `10/10` corners across 10 cycles at `d2500`, `d5030`, and `d8000`, "
+                "while the `0.95 x sn_ref` restore gate fails in `10/10` corners (8/16 rows per corner, cycle 1)."
+            ),
             "",
             "## 5. Outcome Classification & Remaining Gaps Before T1 Item 8 Signoff",
             "",
