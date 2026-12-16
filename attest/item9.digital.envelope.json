@@ -38,7 +38,7 @@
         "role": "testbench",
         "path": "digital/ci/run_digital_regressions.sh",
         "passed": true,
-        "content_hash": "sha256:4f5cee5f2e9843d1c5fae24c76d1cffa234e0ed7919e7424c9d9f97abc54b7b2"
+        "content_hash": "sha256:1962e53836d18fd1ed7ca6fd3a542069a355f76c30346dd4aa48c79a3543f867"
       },
       {
         "check": "present",
