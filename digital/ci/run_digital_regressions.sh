@@ -33,43 +33,32 @@ echo "parallel jobs: $jobs"
 meta="$(mktemp -d)"
 trap 'rm -rf "$meta"' EXIT
 
-# Canonical reporting order (preserved in stdout groups and summary.txt).
-order=(
-  refresh-scheduler-tests
-  refresh-scheduler-mutation
-  spi-control-tests
-  spi-control-mutation
-  phase-control-tests
-  phase-control-mutation
-  control-integration
-  sched-phase-integration-tests
-  sched-phase-integration-mutation
-  sched-phase-coupled-tests
-  sched-phase-coupled-mutation
-  spi-sched-phase-tests
-  spi-sched-phase-mutation
-  spi-crossing-tests
+# One row per suite, "name|script|launch priority", in canonical reporting
+# order (preserved in stdout groups and summary.txt). The launch priority
+# (1 launches first) derives the longest-first schedule, so a suite cannot
+# run without being reported. Every suite creates its own mktemp -d build/tmp
+# tree (verified per script), so all 14 suites are independent.
+suites=(
+  "refresh-scheduler-tests|$root/digital/refresh-scheduler/run_tests.sh|7"
+  "refresh-scheduler-mutation|$root/digital/refresh-scheduler/run_mutation.sh|4"
+  "spi-control-tests|$root/digital/spi-control/run_tests.sh|13"
+  "spi-control-mutation|$root/digital/spi-control/run_mutation.sh|8"
+  "phase-control-tests|$root/digital/phase-control/run_tests.sh|14"
+  "phase-control-mutation|$root/digital/phase-control/run_mutation.sh|10"
+  "control-integration|$root/digital/control-integration/run_tests.sh|1"
+  "sched-phase-integration-tests|$root/digital/sched-phase-integration/run_tests.sh|9"
+  "sched-phase-integration-mutation|$root/digital/sched-phase-integration/run_mutation.sh|11"
+  "sched-phase-coupled-tests|$root/digital/sched-phase-integration/run_coupled.sh|5"
+  "sched-phase-coupled-mutation|$root/digital/sched-phase-integration/run_coupled_mutation.sh|6"
+  "spi-sched-phase-tests|$root/digital/spi-sched-phase-integration/run_tests.sh|2"
+  "spi-sched-phase-mutation|$root/digital/spi-sched-phase-integration/run_mutation.sh|3"
+  "spi-crossing-tests|$root/digital/spi-crossing/run_tests.sh|12"
 )
 
 # Longest-first schedule so slow suites start immediately on dedicated cores.
-# Every suite creates its own mktemp -d build/tmp tree (verified per script),
-# so all 14 suites are independent.
-schedule=(
-  "control-integration|$root/digital/control-integration/run_tests.sh"
-  "spi-sched-phase-tests|$root/digital/spi-sched-phase-integration/run_tests.sh"
-  "spi-sched-phase-mutation|$root/digital/spi-sched-phase-integration/run_mutation.sh"
-  "refresh-scheduler-mutation|$root/digital/refresh-scheduler/run_mutation.sh"
-  "sched-phase-coupled-tests|$root/digital/sched-phase-integration/run_coupled.sh"
-  "sched-phase-coupled-mutation|$root/digital/sched-phase-integration/run_coupled_mutation.sh"
-  "refresh-scheduler-tests|$root/digital/refresh-scheduler/run_tests.sh"
-  "spi-control-mutation|$root/digital/spi-control/run_mutation.sh"
-  "sched-phase-integration-tests|$root/digital/sched-phase-integration/run_tests.sh"
-  "phase-control-mutation|$root/digital/phase-control/run_mutation.sh"
-  "sched-phase-integration-mutation|$root/digital/sched-phase-integration/run_mutation.sh"
-  "spi-crossing-tests|$root/digital/spi-crossing/run_tests.sh"
-  "spi-control-tests|$root/digital/spi-control/run_tests.sh"
-  "phase-control-tests|$root/digital/phase-control/run_tests.sh"
-)
+schedule=()
+while IFS= read -r entry; do schedule+=("$entry"); done \
+  < <(printf '%s\n' "${suites[@]}" | LC_ALL=C sort -t'|' -k3,3n -s)
 
 run_suite() {  # name, script
   local name="$1" script="$2"
@@ -87,7 +76,7 @@ fi
 active=0
 pids=()
 for entry in "${schedule[@]}"; do
-  IFS='|' read -r name script <<< "$entry"
+  IFS='|' read -r name script _ <<< "$entry"
   if [ "$jobs" -le 1 ]; then
     run_suite "$name" "$script"
   else
@@ -109,7 +98,8 @@ done
 wait || true
 
 fail=0
-for name in "${order[@]}"; do
+for entry in "${suites[@]}"; do
+  IFS='|' read -r name _ _ <<< "$entry"
   rc="$(cat "$meta/$name.rc" 2>/dev/null || echo 1)"
   dur="$(cat "$meta/$name.dur" 2>/dev/null || echo 0)"
   echo "::group::$name"
