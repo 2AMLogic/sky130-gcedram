@@ -1,13 +1,18 @@
 #!/usr/bin/env python3
-"""Print the ratified INTERVAL (cycles, 1 cycle = 1 ns ASSUMPTION), read from
-the committed retention CSV rather than retyped.  usage: params.py [ratified|extracted]"""
-import csv, math, pathlib, sys
-CSV = pathlib.Path(__file__).resolve().parents[2] / "sim/retention/results/retention_results.csv"
+"""Print the ratified or extracted refresh interval in cycles (1 ns/cycle assumed)."""
+
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(
+    0, str(Path(__file__).resolve().parents[2] / "sim" / "refresh-overhead")
+)
+from refresh_overhead import SAFETY_MARGIN_ASSUMPTION, qualified_retention_rows
+
 which = sys.argv[1] if len(sys.argv) > 1 else "ratified"
-rows = [r for r in csv.DictReader(CSV.open()) if r["geometry_name"] == "2T-min"
-        and r["leakage_source_row"] == "corner=sf,temp_c=125"]
-rows.sort(key=lambda r: r["timestamp_utc"])
-row = rows[0] if which == "ratified" else rows[-1]   # 2026-08-20 ASSUMED-C_SN row is the ratified one
+ratified, extracted = qualified_retention_rows()
+row = ratified if which == "ratified" else extracted
 t_ret = float(row["retention_time_s"])
-interval_ns = t_ret / 2 * 1e9               # 2x margin: spec Sec.7 ASSUMPTION
-print(math.floor(interval_ns))               # floor = conservative
+interval_ns = t_ret / SAFETY_MARGIN_ASSUMPTION * 1e9
+print(math.floor(interval_ns))
