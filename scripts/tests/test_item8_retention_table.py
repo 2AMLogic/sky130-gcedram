@@ -3,8 +3,11 @@
 
 Stdlib only. Verifies:
 - Committed docs/item8-retention-evidence.md matches fresh reduction (--check).
-- Known isolated-cell fixture (2026-11-02T18:46:05+00:00, 42e53c1, tt/125 C,
-  stored 1) transcribes verbatim with its PDK stamp mismatch preserved.
+- Known isolated-cell fixture (2026-12-19T20:22:25+00:00, 8c3b2c32, tt/125 C,
+  stored 1) transcribes verbatim with its matched PDK stamp.
+- With several fleet runs of the same request archived (issue #182), an
+  both report links use the registered archive run ID, including for a
+  delayed reduction. Missing reports and unregistered batch rows fail validation.
 - Loaded-column and closed-loop refresh records preserve sampled bounds,
   separate read vs restore verdicts, control failures, and unavailable
   provenance flags.
@@ -24,6 +27,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 SCRIPTS_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = SCRIPTS_DIR.parent
@@ -40,7 +44,9 @@ def _copy_fixed_inputs(src_repo: Path, dst_repo: Path) -> None:
         reducer.AGED_READ_SUMMARY_REL,
         reducer.AGED_READ_REPORT_REL,
     ]
-    for p in sorted((src_repo / reducer.BITCELL_RESULTS_DIR_REL).glob("klt_report_*_20261102T1845Z.json")):
+    # Every archived fleet run: the CSV's batch rows link to the reports of
+    # their own run, so a fixture without one run's reports fails to link.
+    for p in sorted((src_repo / reducer.BITCELL_RESULTS_DIR_REL).glob("klt_report_*.json")):
         fixed_files.append(p.relative_to(src_repo).as_posix())
     for var in reducer.CLOSED_LOOP_VARIANTS:
         fixed_files.extend(
@@ -97,8 +103,8 @@ class CommittedEvidenceTests(unittest.TestCase):
             raw_matches = [
                 (idx, row)
                 for idx, row in enumerate(csv.DictReader(fh), start=2)
-                if row["timestamp_utc"] == "2026-11-02T18:46:05+00:00"
-                and row["repo_git_sha"] == "42e53c1"
+                if row["timestamp_utc"] == "2026-12-19T20:22:25+00:00"
+                and row["repo_git_sha"] == "8c3b2c32"
                 and row["corner"] == "tt"
                 and row["temp_c"] == "125"
                 and row["stored_value"] == "1"
@@ -109,7 +115,7 @@ class CommittedEvidenceTests(unittest.TestCase):
         self.assertEqual(raw_row["t_ret_tran_s"], "1.096962e-04")
         self.assertEqual(raw_row["delta_v_sense_margin_v_ASSUMPTION"], "0.9")
         self.assertEqual(raw_row["c_sn_ff"], "0.672741")
-        self.assertIn("pdk_stamp_comparison=mismatch", raw_row["notes"])
+        self.assertIn("pdk_stamp_comparison=match", raw_row["notes"])
 
         iso_rows = self.evidence["isolated_cell"]["latest_run"]["rows"]
         gen_matches = [
@@ -129,13 +135,13 @@ class CommittedEvidenceTests(unittest.TestCase):
         self.assertAlmostEqual(gen["delta_v_sense_margin_v_ASSUMPTION"], 0.9, places=9)
         self.assertAlmostEqual(gen["c_sn_ff"], 0.672741, places=9)
         self.assertEqual(gen["c_sn_source"], "extracted")
-        self.assertEqual(gen["pdk_stamp_comparison"], "mismatch")
-        self.assertTrue(any("mismatch" in flag for flag in gen["pin_flags"]))
+        self.assertEqual(gen["pdk_stamp_comparison"], "match")
+        self.assertEqual(gen["pdk_stamp"], reducer.PDK_OPEN_PDKS_COMMIT)
 
         expected_md_row = (
-            f"| `line_{raw_line}` | `{reducer.BITCELL_CSV_REL}` | `42e53c1` | `tt` | `125` | `1` | "
+            f"| `line_{raw_line}` | `{reducer.BITCELL_CSV_REL}` | `8c3b2c32` | `tt` | `125` | `1` | "
             "`0.672741` | `1.131921` | `0.000007` | `0.9` | `1.096962e-04` | `8.948496e-05` | "
-            "`measured` | `pdk_stamp_comparison=mismatch`, `ngspice-46` |"
+            "`measured` | `pdk_stamp_comparison=match`, `ngspice-47` |"
         )
         self.assertIn(expected_md_row, self.md_text)
 
@@ -156,6 +162,25 @@ class CommittedEvidenceTests(unittest.TestCase):
             self.assertIsNone(r["t_ret_tran_s"])
             self.assertIsNone(r["t_ret_linear_extrap_s"])
             self.assertEqual(r["blank_reason"], "undefined_for_stored_0")
+
+    def test_isolated_cell_rows_link_to_the_report_of_their_own_run(self) -> None:
+        iso = self.evidence["isolated_cell"]
+        self.assertEqual(iso["linked_report_count"], 40)
+        latest = iso["latest_run"]
+        self.assertEqual(latest["run_id"], "20261219T1846Z")
+        self.assertEqual(latest["linked_report_count"], 20)
+        summary = next(line for line in self.md_text.splitlines() if line.startswith("| Isolated cell (latest batch)"))
+        self.assertIn("20261219T1846Z", summary)
+        self.assertIn("20 `klt_report", summary)
+        for row in latest["rows"]:
+            self.assertEqual(len(row["linked_reports"]), 2)
+            for rel in row["linked_reports"]:
+                self.assertTrue(rel.endswith("_20261219T1846Z.json"), rel)
+        by_ts = {g["timestamp_utc"]: g for g in iso["run_groups"]}
+        self.assertEqual(by_ts["2026-11-02T18:46:05+00:00"]["pdk_stamp_comparison"], "mismatch")
+        self.assertEqual(by_ts["2026-12-19T20:22:25+00:00"]["pdk_stamp_comparison"], "match")
+        self.assertEqual(by_ts["2026-12-19T20:22:25+00:00"]["pin_flags"],
+                         ["klt_version=0.10.8.dev155+gf99d271725ce_vs_signoff_pin(0.9.2)"])
 
     def test_loaded_column_bounds_and_provenance_flags(self) -> None:
         col = self.evidence["loaded_column"]
@@ -222,6 +247,41 @@ class FixtureValidationTests(unittest.TestCase):
     def test_baseline_fixture_validates(self) -> None:
         ev = reducer.build_evidence(self.root)
         self.assertEqual(ev["loaded_column"]["run_id"], reducer.AGED_READ_RUN_ID)
+
+    def test_missing_member_names_exact_report_even_when_other_run_is_complete(self) -> None:
+        results = self.root / reducer.BITCELL_RESULTS_DIR_REL
+        for path in sorted(results.glob("klt_report_*.json")):
+            with self.subTest(report=path.name):
+                withheld = path.with_suffix(".withheld")
+                path.rename(withheld)
+                try:
+                    with self.assertRaises(reducer.ValidationError) as ctx:
+                        reducer._reduce_isolated_cell(self.root)
+                    self.assertEqual(ctx.exception.input_path, path.relative_to(self.root).as_posix())
+                finally:
+                    withheld.rename(path)
+
+    def test_delayed_november_reduction_requires_its_own_archive_run_id(self) -> None:
+        csv_path = self.root / reducer.BITCELL_CSV_REL
+        replay_ts = "2026-12-20T00:00:00+00:00"
+        with csv_path.open(newline="") as fh:
+            reader = csv.DictReader(fh)
+            replay = [row for row in reader if row["timestamp_utc"] == "2026-11-02T18:46:05+00:00"]
+        self.assertEqual(len(replay), 30)
+        with csv_path.open("a", newline="") as fh:
+            writer = csv.DictWriter(fh, fieldnames=replay[0].keys())
+            writer.writerows(dict(row, timestamp_utc=replay_ts, repo_git_sha="abcd1234") for row in replay)
+
+        with self.assertRaisesRegex(reducer.ValidationError, "no archive run ID") as ctx:
+            reducer._reduce_isolated_cell(self.root)
+        self.assertEqual(ctx.exception.input_path, reducer.BITCELL_CSV_REL)
+        with patch.dict(reducer.BITCELL_REPORT_RUNS, {(replay_ts, "abcd1234"): "20261102T1845Z"}):
+            iso = reducer._reduce_isolated_cell(self.root)
+        group = next(g for g in iso["run_groups"] if g["timestamp_utc"] == replay_ts)
+        self.assertEqual(group["run_id"], "20261102T1845Z")
+        self.assertEqual(group["pdk_stamp_comparison"], "mismatch")
+        self.assertEqual(group["simulator_major"], "ngspice-46")
+        self.assertEqual(iso["latest_run"]["run_id"], "20261219T1846Z")
 
     def test_missing_loaded_column_points_csv_fails_naming_input(self) -> None:
         target = self.root / reducer.AGED_READ_POINTS_REL
