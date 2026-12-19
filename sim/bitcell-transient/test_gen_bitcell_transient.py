@@ -606,9 +606,11 @@ class CommittedFleetRuns(unittest.TestCase):
         with run_dir(RESULTS, MATCH_RUN) as root:
             fresh, _ = RED.build_rows(root)
         with R.RESULTS_CSV.open(newline="") as fh:
-            committed = [r for r in csv.DictReader(fh) if r["pdk_open_pdks_commit"] == G.PIN]
+            committed = [
+                r for r in csv.DictReader(fh)
+                if (r["timestamp_utc"], r["repo_git_sha"]) == ("2026-12-19T20:22:25+00:00", "8c3b2c32")
+            ]
         self.assertEqual(len(committed), 30)
-        self.assertEqual(len({(r["timestamp_utc"], r["repo_git_sha"]) for r in committed}), 1)
         by_key = {self._key(r): r for r in committed}
         for row in self._as_committed(fresh):
             for field in R.CSV_FIELDS:

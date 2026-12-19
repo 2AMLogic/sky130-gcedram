@@ -21,7 +21,6 @@ import math
 import re
 import sys
 from collections import defaultdict
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -40,8 +39,12 @@ SIGNOFF_RECORD_REL = "block-manifest.signoff.json"
 
 BITCELL_CSV_REL = "sim/bitcell-transient/results/bitcell_transient_results.csv"
 BITCELL_RESULTS_DIR_REL = "sim/bitcell-transient/results"
-BITCELL_LATEST_TS = "2026-11-02T18:46:05+00:00"
-BITCELL_LATEST_SHA = "42e53c1"
+# The append-only CSV records when and at which checkout a batch was reduced.
+# Register each such group with the run ID used to archive its 20 reports.
+BITCELL_REPORT_RUNS = {
+    ("2026-11-02T18:46:05+00:00", "42e53c1"): "20261102T1845Z",
+    ("2026-12-19T20:22:25+00:00", "8c3b2c32"): "20261219T1846Z",
+}
 
 AGED_READ_RUN_ID = "20261118T201556Z"
 AGED_READ_POINTS_REL = f"sim/aged-read/results/aged_points_{AGED_READ_RUN_ID}.csv"
@@ -278,60 +281,6 @@ def _close(a: float | None, b: float | None, tol: float = 1e-9) -> bool:
     return abs(a - b) <= tol
 
 
-def _instant(raw: str, rel: str, field: str, evidence_level: str) -> datetime:
-    try:
-        at = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
-    except ValueError as exc:
-        raise ValidationError(rel, evidence_level, f"invalid {field} {raw!r}") from exc
-    if at.tzinfo is None:
-        raise ValidationError(rel, evidence_level, f"{field} {raw!r} carries no time zone")
-    return at
-
-
-def _reports_reduced_into(
-    repo: Path,
-    hits: list[Path],
-    row_ts: str,
-    collected_cache: dict[str, str],
-    evidence_level: str,
-) -> list[Path]:
-    """The one report of `hits` a CSV row stamped `row_ts` was reduced from.
-
-    The archive keeps one `klt_report_<stem>_<RUN_ID>.json` per fleet run of
-    the same request, so a stem alone stops identifying a report once a
-    second run is archived. A row can only be reduced from reports collected
-    before its own `timestamp_utc`: the latest such run is its own.
-    """
-    row_at = _instant(row_ts, BITCELL_CSV_REL, "timestamp_utc", evidence_level)
-    collected: list[tuple[datetime, str]] = []
-    for hit in hits:
-        rel = hit.relative_to(repo).as_posix()
-        if rel not in collected_cache:
-            report = _load_json_file(repo, rel, evidence_level)
-            remote = (report.get("environment") or {}).get("remote") or {}
-            collected_cache[rel] = str(remote.get("client_collected_at") or "")
-        if not collected_cache[rel]:
-            raise ValidationError(
-                rel, evidence_level, "klt report has no environment.remote.client_collected_at"
-            )
-        collected.append(
-            (_instant(collected_cache[rel], rel, "client_collected_at", evidence_level), rel)
-        )
-    eligible = [(at, rel) for at, rel in collected if at <= row_at]
-    if not eligible:
-        return []
-    newest = max(at for at, _ in eligible)
-    own = [repo / rel for at, rel in eligible if at == newest]
-    if len(own) != 1:
-        raise ValidationError(
-            ", ".join(p.name for p in own),
-            evidence_level,
-            f"several klt reports were collected at {newest.isoformat()}, before the CSV row's "
-            f"{row_ts}: cannot tell which run the row was reduced from",
-        )
-    return own
-
-
 def _extract_klt_fleet_provenance(
     report: dict[str, Any], rel: str, evidence_level: str
 ) -> dict[str, Any]:
@@ -483,7 +432,6 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
     )
 
     klt_cache: dict[str, dict[str, Any]] = {}
-    collected_cache: dict[str, str] = {}
     parsed_rows: list[dict[str, Any]] = []
     by_group: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
 
@@ -547,7 +495,9 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
         pdk_stamp = r["pdk_open_pdks_commit"].strip()
         sim_banner = r["ngspice_version"].strip()
         sim_major = ngspice_major_version(sim_banner) or "unknown"
-        if not r["timestamp_utc"].strip() or not r["repo_git_sha"].strip():
+        ts = r["timestamp_utc"].strip()
+        sha = r["repo_git_sha"].strip()
+        if not ts or not sha:
             raise ValidationError(
                 BITCELL_CSV_REL, level, f"line {line_no}: missing timestamp_utc or repo_git_sha"
             )
@@ -556,23 +506,18 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
         linked_netlist_sha: str | None = None
         linked_klt_version: str | None = None
         pdk_cmp_status: str | None = None
-        m = re.search(r"hold\s+(request_\S+)\s*;\s*read\s+(request_\S+?)(?:;|$)", notes)
-        if m:
-            bt_dir = repo / BITCELL_RESULTS_DIR_REL
-            for stem_idx, stem in enumerate((m.group(1), m.group(2))):
-                suffix = stem.removeprefix("request_")
-                hits = sorted(bt_dir.glob(f"klt_report_{suffix}_*.json"))
-                if hits:
-                    hits = _reports_reduced_into(
-                        repo, hits, r["timestamp_utc"], collected_cache, level
-                    )
-                if len(hits) != 1:
-                    raise ValidationError(
-                        f"{BITCELL_RESULTS_DIR_REL}/klt_report_{suffix}_*.json",
-                        level,
-                        f"line {line_no}: expected 1 linked klt report for {stem}, found {len(hits)}",
-                    )
-                rel_rep = hits[0].relative_to(repo).as_posix()
+        run_id = BITCELL_REPORT_RUNS.get((ts, sha))
+        stems = re.search(r"hold\s+request_(\w+)\s*;\s*read\s+request_(\w+)(?:;|$)", notes)
+        if run_id is not None or stems or "klt sim batch" in sim_banner:
+            if run_id is None:
+                raise ValidationError(
+                    BITCELL_CSV_REL, level,
+                    f"line {line_no}: no archive run ID for batch ({ts}, {sha}) in BITCELL_REPORT_RUNS",
+                )
+            if not stems:
+                raise ValidationError(BITCELL_CSV_REL, level, f"line {line_no}: missing hold/read request stems")
+            for stem_idx, stem in enumerate(stems.groups()):
+                rel_rep = f"{BITCELL_RESULTS_DIR_REL}/klt_report_{stem}_{run_id}.json"
                 linked_reports.append(rel_rep)
                 if rel_rep not in klt_cache:
                     rep_json = _load_json_file(repo, rel_rep, level)
@@ -608,8 +553,8 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
             "csv_line": line_no,
             "source_path": BITCELL_CSV_REL,
             "linked_reports": linked_reports,
-            "timestamp_utc": r["timestamp_utc"].strip(),
-            "repo_git_sha": r["repo_git_sha"].strip(),
+            "timestamp_utc": ts,
+            "repo_git_sha": sha,
             "netlist_sha256": linked_netlist_sha,
             "pdk_stamp": pdk_stamp,
             "pdk_stamp_comparison": pdk_cmp_status
@@ -664,6 +609,7 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
             {
                 "timestamp_utc": ts,
                 "repo_git_sha": sha,
+                "run_id": BITCELL_REPORT_RUNS.get((ts, sha)),
                 "c_sn_ff": float(c_sn_str),
                 "c_sn_source": c_sn_src,
                 "t_wl_pulse_ns": float(twl_str),
@@ -703,20 +649,24 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
             }
         )
 
+    # Archive IDs sort by acquisition time, including when an older batch is replayed.
+    latest_ts, latest_sha = max(BITCELL_REPORT_RUNS, key=BITCELL_REPORT_RUNS.__getitem__)
     latest_rows = [
         x
         for x in parsed_rows
-        if x["timestamp_utc"] == BITCELL_LATEST_TS and x["repo_git_sha"] == BITCELL_LATEST_SHA
+        if x["timestamp_utc"] == latest_ts and x["repo_git_sha"] == latest_sha
     ]
     if len(latest_rows) != 30:
         raise ValidationError(
             BITCELL_CSV_REL,
             level,
-            f"expected 30 rows for latest batch run ({BITCELL_LATEST_TS}, {BITCELL_LATEST_SHA}), "
+            f"expected 30 rows for latest batch run ({latest_ts}, {latest_sha}), "
             f"found {len(latest_rows)}",
         )
     latest_d1_tran = [x for x in latest_rows if x["stored_value"] == 1 and x["t_ret_tran_s"] is not None]
     latest_limiting = min(latest_d1_tran, key=lambda x: x["t_ret_tran_s"])
+    latest_paths = {rel for row in latest_rows for rel in row["linked_reports"]}
+    latest_reports = [klt_cache[rel] for rel in latest_paths]
 
     return {
         "evidence_level": level,
@@ -725,8 +675,14 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
         "total_rows": len(parsed_rows),
         "run_groups": run_groups,
         "latest_run": {
-            "timestamp_utc": BITCELL_LATEST_TS,
-            "repo_git_sha": BITCELL_LATEST_SHA,
+            "run_id": BITCELL_REPORT_RUNS[(latest_ts, latest_sha)],
+            "linked_report_count": len(latest_reports),
+            "worker_pdk_stamps": sorted({s for rep in latest_reports for s in rep["worker_pdk_stamps"]}),
+            "pdk_stamp_comparisons": sorted({s for rep in latest_reports for s in rep["worker_pdk_stamp_statuses"]}),
+            "worker_simulators": sorted({s for rep in latest_reports for s in rep["worker_simulators"]}),
+            "klt_versions": sorted({rep["klt_version"] or "unavailable" for rep in latest_reports}),
+            "timestamp_utc": latest_ts,
+            "repo_git_sha": latest_sha,
             "c_sn_ff": latest_rows[0]["c_sn_ff"],
             "c_sn_source": latest_rows[0]["c_sn_source"],
             "delta_v_sense_margin_v_ASSUMPTION": latest_rows[0]["delta_v_sense_margin_v_ASSUMPTION"],
@@ -1388,9 +1344,8 @@ def build_evidence(repo: Path) -> dict[str, Any]:
             {
                 "category": "toolchain_and_provenance",
                 "summary": (
-                    "Isolated-cell transient records (sim/bitcell-transient) are all ngspice-46 under open_pdks "
-                    "c6d73a3 (pdk_stamp_comparison=mismatch on the 42e53c1 batch run), awaiting re-qualification "
-                    "under pinned f6eeac7 + ngspice-47 (#182). Loaded-column aged-read and closed-loop-refresh "
+                    f"The latest isolated-cell batch used klt {', '.join(isolated['latest_run']['klt_versions'])} "
+                    f"(signoff pin {SIGNOFF_KLT_PIN}). Loaded-column aged-read and closed-loop-refresh "
                     "summaries record netlist_sha256/netlist_identity but no repo_git_sha, and ran under dev "
                     "klt 0.9.3.dev1601 with ambiguous ~/.volare search root reported."
                 ),
@@ -1509,8 +1464,8 @@ def render_markdown(data: dict[str, Any]) -> str:
     d1_shas = ", ".join(s[:12] for s in iso_latest["netlist_sha256_by_stored_value"]["1"]) or "unavailable"
     d0_shas = ", ".join(s[:12] for s in iso_latest["netlist_sha256_by_stored_value"]["0"]) or "unavailable"
     lines.append(
-        f"| Isolated cell (latest batch) | `{iso_latest['timestamp_utc']}` | "
-        f"`{iso['source_path']}` (+ {iso['linked_report_count']} `klt_report_*.json`) | "
+        f"| Isolated cell (latest batch) | `{iso_latest['run_id']}` | "
+        f"`{iso['source_path']}` (+ {iso_latest['linked_report_count']} `klt_report_*.json`) | "
         f"git `{iso_latest['repo_git_sha']}`; netlist `{d1_shas}` (`d1`) / `{d0_shas}` (`d0`) | "
         f"Single 2T cell; `C_SN = {iso_latest['c_sn_ff']:.6f}` fF extracted + intrinsic C; ideal `VRBL = 0.9` V; no column/latch | "
         f"ASSUMED `delta_V = {iso_latest['delta_v_sense_margin_v_ASSUMPTION']}` V droop below `v_sn_hold_start_v`; transient ladder crossing vs linear extrapolation | "
@@ -1590,7 +1545,7 @@ def render_markdown(data: dict[str, Any]) -> str:
             "",
             "## 2. Isolated Cell Evidence (`sim/bitcell-transient`)",
             "",
-            f"- Originating CSV: `{iso['source_path']}` ({iso['total_rows']} committed rows across {len(iso['run_groups'])} run groups).",
+            f"- Originating CSV: `{iso['source_path']}` ({iso['total_rows']} committed rows across {len(iso['run_groups'])} run groups, {iso['linked_report_count']} linked fleet reports).",
             f"- Pinned repo targets: PDK `open_pdks {data['pinned_pdk_open_pdks_commit']}`, simulator `{data['pinned_simulator']}`.",
             "- Transient measurements (`t_ret_tran_s`) and linear initial-slope extrapolations (`t_ret_linear_extrap_s`) are kept distinct in every table below; blanks are preserved with their recorded reasons.",
             "",
@@ -1622,10 +1577,12 @@ def render_markdown(data: dict[str, Any]) -> str:
             "",
             f"### 2b. Latest Isolated-Cell Sweep (`{iso_latest['timestamp_utc']}`, design `{iso_latest['repo_git_sha']}`, `C_SN = {iso_latest['c_sn_ff']:.6f}` fF extracted)",
             "",
-            "> **Pin mismatch qualification:** Every row in this run executed on a fleet worker stamped",
-            "> `open_pdks c6d73a35f524070e85faff4a6a9eef49553ebc2b` (`pdk_stamp_comparison = mismatch`;",
-            "> repo pin `f6eeac7` NOT confirmed) with `ngspice-46` (vs pinned `ngspice-47`) under",
-            "> `klt 0.8.1.dev1084+g7eebf2d2d867`.",
+            (
+                f"> The {iso_latest['linked_report_count']} reports for run `{iso_latest['run_id']}` record worker PDK "
+                f"`{', '.join(iso_latest['worker_pdk_stamps'])}` "
+                f"(`pdk_stamp_comparison = {', '.join(iso_latest['pdk_stamp_comparisons'])}`), "
+                f"simulator `{', '.join(iso_latest['worker_simulators'])}` and klt `{', '.join(iso_latest['klt_versions'])}`."
+            ),
             "",
             "| Row ID | Path | Design rev | Corner | Temp (C) | Stored | `C_SN` (fF) | `v_sn_hold_start` (V) | `v_sn_hold_end` (V) | Assumed droop `delta_V` (V) | `t_ret_tran_s` (s) | `t_ret_linear_extrap_s` (s) | Blank / failure reason | Provenance & pin status |",
             "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | --- |",
@@ -1780,7 +1737,7 @@ def render_markdown(data: dict[str, Any]) -> str:
             "### Classification of Non-Passing / Absent Entries",
             "",
             "1. **Missing required input:** Fails reducer validation immediately naming the missing path (0 missing in the committed tree; verified by negative regression fixture).",
-            "2. **Recorded failing measurement:** Preserved verbatim in the tables above — isolated-cell write-margin failures (`ss/-40C`, `fs/-40C`, `fs/27C` on `42e53c1` where `v_sn_hold_start_v - 0.9 V <= 0.05 V`), closed-loop `d5030` (`6/32` rows) and `d8000` (`9/32` rows) first-read failures at `sf/125C`, and control failures (`control_weak_write`, `control_missing_writeback`, `control_rtl_unchanged`, `control_excessive_dwell`).",
+            f"2. **Recorded failing measurement:** Preserved verbatim in the tables above — isolated-cell write-margin failures (`ss/-40C`, `fs/-40C`, `fs/27C` on `{iso_latest['repo_git_sha']}` where `v_sn_hold_start_v - 0.9 V <= 0.05 V`), closed-loop `d5030` (`6/32` rows) and `d8000` (`9/32` rows) first-read failures at `sf/125C`, and control failures (`control_weak_write`, `control_missing_writeback`, `control_rtl_unchanged`, `control_excessive_dwell`).",
             "3. **Untested condition:** Explicitly marked as untested rather than pass or missing-file — `-40` C in `sim/aged-read` and `sim/closed-loop-refresh`, hold ages `> 12` us in `sim/aged-read`, cycles `> 10` in `sim/closed-loop-refresh`, and mismatch / Monte Carlo across all three retention benches.",
             "",
             "### Remaining Gaps Blocking T1 Item 8",

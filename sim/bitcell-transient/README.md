@@ -704,7 +704,9 @@ and each row's `notes` saying so. The fleet's PDK was a worker-spec change in 2A
 The `c6d73a3` rows above are untouched. Each fleet run appended 30 rows (15 corners x stored 1/0) through
 `reduce_bitcell_transient.py`; the raw `klt sim` reports are `results/klt_report_*_20261102T1845Z.json` (ngspice 46)
 and `results/klt_report_*_20261219T1846Z.json` (ngspice 47), 20 each. A row's `notes` name its paired hold and read
-requests; the batch job id is in each report's `environment.remote.job_id`.
+requests; the batch job id is in each report's `environment.remote.job_id`. When adding a fleet reduction,
+register the CSV group's `(timestamp_utc, repo_git_sha)` and its archive run ID in `BITCELL_REPORT_RUNS` in
+`scripts/build_item8_retention_table.py` so the item-8 table can link both reports.
 
 ### How the grid is expressed
 
