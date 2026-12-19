@@ -5,6 +5,10 @@ Stdlib only. Verifies:
 - Committed docs/item8-retention-evidence.md matches fresh reduction (--check).
 - Known isolated-cell fixture (2026-11-02T18:46:05+00:00, 42e53c1, tt/125 C,
   stored 1) transcribes verbatim with its PDK stamp mismatch preserved.
+- With several fleet runs of the same request archived (issue #182), an
+  isolated-cell row links to the report of the run collected before its own
+  timestamp; a missing run report fails validation instead of linking a
+  later run.
 - Loaded-column and closed-loop refresh records preserve sampled bounds,
   separate read vs restore verdicts, control failures, and unavailable
   provenance flags.
@@ -40,7 +44,9 @@ def _copy_fixed_inputs(src_repo: Path, dst_repo: Path) -> None:
         reducer.AGED_READ_SUMMARY_REL,
         reducer.AGED_READ_REPORT_REL,
     ]
-    for p in sorted((src_repo / reducer.BITCELL_RESULTS_DIR_REL).glob("klt_report_*_20261102T1845Z.json")):
+    # Every archived fleet run: the CSV's batch rows link to the reports of
+    # their own run, so a fixture without one run's reports fails to link.
+    for p in sorted((src_repo / reducer.BITCELL_RESULTS_DIR_REL).glob("klt_report_*.json")):
         fixed_files.append(p.relative_to(src_repo).as_posix())
     for var in reducer.CLOSED_LOOP_VARIANTS:
         fixed_files.extend(
@@ -157,6 +163,22 @@ class CommittedEvidenceTests(unittest.TestCase):
             self.assertIsNone(r["t_ret_linear_extrap_s"])
             self.assertEqual(r["blank_reason"], "undefined_for_stored_0")
 
+    def test_isolated_cell_rows_link_to_the_report_of_their_own_run(self) -> None:
+        """The archive holds one report per fleet run of the same requests
+        (issue #182); a row must link to the run collected before its own
+        timestamp, never to a later run of the same stem."""
+        iso = self.evidence["isolated_cell"]
+        self.assertEqual(iso["linked_report_count"], 40)
+        for row in iso["latest_run"]["rows"]:
+            self.assertEqual(len(row["linked_reports"]), 2)
+            for rel in row["linked_reports"]:
+                self.assertTrue(rel.endswith("_20261102T1845Z.json"), rel)
+        by_ts = {g["timestamp_utc"]: g for g in iso["run_groups"]}
+        self.assertEqual(by_ts["2026-11-02T18:46:05+00:00"]["pdk_stamp_comparison"], "mismatch")
+        self.assertEqual(by_ts["2026-12-19T20:22:25+00:00"]["pdk_stamp_comparison"], "match")
+        self.assertEqual(by_ts["2026-12-19T20:22:25+00:00"]["pin_flags"],
+                         ["klt_version=0.10.8.dev155+gf99d271725ce_vs_signoff_pin(0.9.2)"])
+
     def test_loaded_column_bounds_and_provenance_flags(self) -> None:
         col = self.evidence["loaded_column"]
         self.assertEqual(col["failing_main_points_total"], 0)
@@ -222,6 +244,15 @@ class FixtureValidationTests(unittest.TestCase):
     def test_baseline_fixture_validates(self) -> None:
         ev = reducer.build_evidence(self.root)
         self.assertEqual(ev["loaded_column"]["run_id"], reducer.AGED_READ_RUN_ID)
+
+    def test_missing_run_report_is_not_relinked_to_a_later_run(self) -> None:
+        rel = f"{reducer.BITCELL_RESULTS_DIR_REL}/klt_report_hold_d1_tt_t125_20261102T1845Z.json"
+        (self.root / rel).unlink()
+        with self.assertRaises(reducer.ValidationError) as ctx:
+            reducer.build_evidence(self.root)
+        pattern = f"{reducer.BITCELL_RESULTS_DIR_REL}/klt_report_hold_d1_tt_t125_*.json"
+        self.assertEqual(ctx.exception.input_path, pattern)
+        self.assertIn("expected 1 linked klt report for request_hold_d1_tt_t125, found 0", str(ctx.exception))
 
     def test_missing_loaded_column_points_csv_fails_naming_input(self) -> None:
         target = self.root / reducer.AGED_READ_POINTS_REL

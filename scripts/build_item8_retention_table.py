@@ -21,6 +21,7 @@ import math
 import re
 import sys
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -277,6 +278,60 @@ def _close(a: float | None, b: float | None, tol: float = 1e-9) -> bool:
     return abs(a - b) <= tol
 
 
+def _instant(raw: str, rel: str, field: str, evidence_level: str) -> datetime:
+    try:
+        at = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValidationError(rel, evidence_level, f"invalid {field} {raw!r}") from exc
+    if at.tzinfo is None:
+        raise ValidationError(rel, evidence_level, f"{field} {raw!r} carries no time zone")
+    return at
+
+
+def _reports_reduced_into(
+    repo: Path,
+    hits: list[Path],
+    row_ts: str,
+    collected_cache: dict[str, str],
+    evidence_level: str,
+) -> list[Path]:
+    """The one report of `hits` a CSV row stamped `row_ts` was reduced from.
+
+    The archive keeps one `klt_report_<stem>_<RUN_ID>.json` per fleet run of
+    the same request, so a stem alone stops identifying a report once a
+    second run is archived. A row can only be reduced from reports collected
+    before its own `timestamp_utc`: the latest such run is its own.
+    """
+    row_at = _instant(row_ts, BITCELL_CSV_REL, "timestamp_utc", evidence_level)
+    collected: list[tuple[datetime, str]] = []
+    for hit in hits:
+        rel = hit.relative_to(repo).as_posix()
+        if rel not in collected_cache:
+            report = _load_json_file(repo, rel, evidence_level)
+            remote = (report.get("environment") or {}).get("remote") or {}
+            collected_cache[rel] = str(remote.get("client_collected_at") or "")
+        if not collected_cache[rel]:
+            raise ValidationError(
+                rel, evidence_level, "klt report has no environment.remote.client_collected_at"
+            )
+        collected.append(
+            (_instant(collected_cache[rel], rel, "client_collected_at", evidence_level), rel)
+        )
+    eligible = [(at, rel) for at, rel in collected if at <= row_at]
+    if not eligible:
+        return []
+    newest = max(at for at, _ in eligible)
+    own = [repo / rel for at, rel in eligible if at == newest]
+    if len(own) != 1:
+        raise ValidationError(
+            ", ".join(p.name for p in own),
+            evidence_level,
+            f"several klt reports were collected at {newest.isoformat()}, before the CSV row's "
+            f"{row_ts}: cannot tell which run the row was reduced from",
+        )
+    return own
+
+
 def _extract_klt_fleet_provenance(
     report: dict[str, Any], rel: str, evidence_level: str
 ) -> dict[str, Any]:
@@ -428,6 +483,7 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
     )
 
     klt_cache: dict[str, dict[str, Any]] = {}
+    collected_cache: dict[str, str] = {}
     parsed_rows: list[dict[str, Any]] = []
     by_group: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = defaultdict(list)
 
@@ -506,6 +562,10 @@ def _reduce_isolated_cell(repo: Path) -> dict[str, Any]:
             for stem_idx, stem in enumerate((m.group(1), m.group(2))):
                 suffix = stem.removeprefix("request_")
                 hits = sorted(bt_dir.glob(f"klt_report_{suffix}_*.json"))
+                if hits:
+                    hits = _reports_reduced_into(
+                        repo, hits, r["timestamp_utc"], collected_cache, level
+                    )
                 if len(hits) != 1:
                     raise ValidationError(
                         f"{BITCELL_RESULTS_DIR_REL}/klt_report_{suffix}_*.json",
