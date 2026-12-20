@@ -1,0 +1,56 @@
+{
+  "netlist": "rem_wr_lvt_fresh_sel0.spice",
+  "engine": "ngspice",
+  "backend": "batch",
+  "models": {
+    "pdk": "sky130A",
+    "lib": "libs.tech/combined/sky130.lib.spice"
+  },
+  "corners": {
+    "process": [
+      "ss"
+    ],
+    "temperature_c": [
+      -40
+    ]
+  },
+  "analysis": {
+    "kind": "tran",
+    "args": "10p 1.350000e-07 0 5.000e-10"
+  },
+  "measurements": [
+    {
+      "name": "rbl_sense_{case}",
+      "unit": "V",
+      "spice": ".meas tran rbl_sense_{case} FIND v(rbl_{case}) AT=1.200000000e-07"
+    }
+  ],
+  "options": {
+    "timeout_s": 180,
+    "keep_artifacts": true,
+    "waveforms": true,
+    "ngspice_init": [
+      "set measureprec=12",
+      "set numdgt=12"
+    ],
+    "measurement_cases": [
+      "p00",
+      "p01",
+      "p02",
+      "p03",
+      "p04",
+      "p05",
+      "p06",
+      "p07",
+      "p08",
+      "p09",
+      "p10",
+      "p11",
+      "p12",
+      "p13",
+      "p14",
+      "p15"
+    ],
+    "save_mode": "netlist"
+  }
+}
