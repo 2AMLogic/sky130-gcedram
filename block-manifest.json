@@ -64,7 +64,7 @@
     ],
     "9.analog": {
       "file": "attest/item9.envelope.json",
-      "content_hash": "sha256:aaff482942837d6fa7483250b77316173aab12ba94caffc12b95b5f0333dea29"
+      "content_hash": "sha256:9467961e3a0a08837760b562dcf65e359e36e669cf3d5772ee63fb1884979ddf"
     },
     "10.analog": {
       "file": "attest/item10.envelope.json",
