@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import hashlib
 import json
 import os
@@ -37,6 +38,8 @@ OPEN_PDKS = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 # Forward pin (docs/pdk-pin.md, sim/_evidence_common.py), post re-pin #165.
 FORWARD_OPEN_PDKS = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
 HASHES = {
+    "closure_20261220.json.gz": "1599129085c1b4c269d07482250fe93ca46685629d1505c36425d41baa1549cb",
+    "preflight_20261220T232457Z/receipt.json": "4aa40af5836e729ac30abd1664b36038adb6bccc2f29ce7568ed00290c266d3d",
     "summary_20261005T145658Z.json": "5c449e87c4b492d8a746a7e5edbdf1f247204b57e4ea87b10112570b85d15df4",
     "pass_fail_20261005T145658Z.csv": "42fc77a6d56f82822520ecbc5bd0d0fcb7905e88eeadcedd698885f0a202ae99",
 }
@@ -96,7 +99,11 @@ def pins() -> None:
     for rid, n in RUN_IDS.items():
         got = sum(1 for r in rr if r["run_id"] == rid)
         check(got == n, f"run {rid} has {got} rows (expect {n})")
-    check(all(r["pdk_open_pdks_commit"] == OPEN_PDKS for r in rr), "every variant row carries the open_pdks pin")
+    check({r["run_id"] for r in rr} == set(RUN_IDS), "only registered variant evidence runs")
+    check(all(r["pdk_open_pdks_commit"] in {OPEN_PDKS, FORWARD_OPEN_PDKS} for r in rr),
+          "every variant row uses a named PDK")
+    check(all(r["pdk_open_pdks_commit"] == OPEN_PDKS for r in rr if r["run_id"] in
+              {"20261005T135553Z", "20261005T141748Z"}), "legacy variant runs retain the evidence-era pin")
     root = Path(os.environ.get("PDK_ROOT", "~/.ciel")).expanduser() / "sky130A"
     src, lib = root / "SOURCES", root / "libs.tech/combined/sky130.lib.spice"
     if src.exists() and OPEN_PDKS not in src.read_text():
@@ -109,6 +116,31 @@ def pins() -> None:
         check(sha(lib) == LIB_SHA, "installed model library sha256 matches the recorded one")
     else:
         print("SKIP installed PDK not found (set PDK_ROOT to verify SOURCES and library hash)")
+
+
+def forward_preflight() -> None:
+    probe = RES / "preflight_20261220T232457Z"
+    rec = json.loads((probe / "receipt.json").read_bytes())
+    check(rec["backend"] == "local" and rec["pdk_open_pdks_commit"] == FORWARD_OPEN_PDKS
+          and rec["klt_version"] == "klt 0.10.0", "forward preflight tool and local PDK stamp")
+    check(len(rec["probes"]) == 3 and all(p["cases"] == 16 and p["vectors"] == 145 for p in rec["probes"]),
+          "exactly three 16-pattern probes with full vector coverage")
+    for p in rec["probes"]:
+        for kind in ("request", "netlist", "control", "report"):
+            f = p["files"][kind]
+            if kind in ("control", "report"):
+                data = gzip.decompress((probe / (f["name"] + ".gz")).read_bytes())
+            else:
+                data = (HERE / "klt/probes" / f["name"]).read_bytes()
+            check(len(data) == f["bytes"] and hashlib.sha256(data).hexdigest() == f["sha256"],
+                  f"{p['variant_id']} {kind} matches native preflight bytes")
+    check(sha(HERE / "klt/grid.tar.gz") == "98284c0aed38785131ce6f4c43b231b6cc08061d7cad51fa38f63b16c0474d5d",
+          "sparse forward campaign input archive")
+    closure = json.loads(gzip.decompress((RES / "closure_20261220.json.gz").read_bytes()))
+    check(closure["verdict"] == "all-deltas-outside-instantiated-set"
+          and set(closure["corner_sections"]) == {"tt", "ss", "ff", "sf", "fs"}
+          and {m["name"] for m in closure["instantiated_models"]}
+          == {"sky130_fd_pr__nfet_01v8", "sky130_fd_pr__nfet_01v8_lvt"}, "cold-corner model closure")
 
 
 def numbers() -> None:
@@ -381,6 +413,7 @@ def main() -> int:
     a = ap.parse_args()
     links()
     pins()
+    forward_preflight()
     numbers()
     status()
     issue51()

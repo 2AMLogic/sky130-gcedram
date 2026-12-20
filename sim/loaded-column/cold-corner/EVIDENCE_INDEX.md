@@ -233,3 +233,29 @@ simulator upgrade (ngspice-46 -> ngspice-47), tracked in **#300**, not absorbed
 here. Tabulate it with `python3 -I sim/loaded-column/compare_pins.py`, which
 exits 1 while any field is outside its declared comparison tolerance.
 
+
+## G2b forward-pin preflight, 2026-12-20
+
+The qualified variant generation remains `20261005T135553Z` and
+`20261005T141748Z` on `c6d73a35f524070e85faff4a6a9eef49553ebc2b`.
+The local preflight `20261220T232457Z` on
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` covers 48 cases across the
+aged baseline, forced-start and LVT write probes. The fleet generation and
+supersession are pending. [Probe receipt and hashes](results/preflight_20261220T232457Z/receipt.json)
+
+The receipt identifies each native report, control CSV, deck, request, raw
+waveform and waveform JSON by SHA-256. The compressed native reports and
+control CSVs sit beside the receipt. Replaying the recorded probes regenerates
+the waveforms. Each per-field control comparison lists the case with the
+largest relative difference and its absolute difference. An all-exact field
+has a zero difference and no worst-case locator. [Inputs and replay commands](README.md#replaying-the-inputs)
+
+The static closure audit used the `common.tar.zst` and
+`sky130_fd_pr.tar.zst` archives from the retired release. Their respective
+SHA-256 digests are
+`8a7f06212c6d9fa5a1da6145f559f48a903434a5c5b6cd5352363700b6cadb94`
+and `dcb49c7450dfb55c91ce315d258563895df1ed75d4a9090064aade8290030a87`.
+For replay, extract both into one PDK root, unpack the campaign inputs, and
+pass every request to `sim/pdk-closure-identity/check_closure_identity.py`
+with that root as `--root-a` and the forward installation as `--root-b`.
+[Full closure comparison](results/closure_20261220.json.gz) · [Campaign inputs](klt/grid.tar.gz)

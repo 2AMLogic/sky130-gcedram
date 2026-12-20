@@ -36,6 +36,7 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime
+import json
 import math
 import sys
 from pathlib import Path
@@ -276,6 +277,35 @@ def evaluate_variant(vid, rows):
     }
 
 
+def compare_groups(previous, current):
+    """Join all 189 evaluated points by their physical keys, including failures."""
+    def points(variants):
+        return {(v, p["corner"], p["temp_c"], p["age"]): p
+                for v, record in variants.items() for p in record["points"]}
+
+    before, after = points(previous), points(current)
+    expected = {(v, *point) for v in [PHASE2_ID, *V.BY_ID] for point in expected_points(v)}
+    if set(before) != expected or set(after) != expected:
+        raise ValueError("cannot compare incomplete campaign groups")
+    comparisons = []
+    for key, new in after.items():
+        old = before[key]
+        comparisons.append({
+            "variant_id": key[0], "corner": key[1], "temp_c": key[2], "age": key[3],
+            "legacy_pass": old["PASS"], "forward_pass": new["PASS"],
+            "changed_criteria": [k for k in old["criteria"] if old["criteria"][k] != new["criteria"][k]],
+            "legacy_worst_patterns": old["worst_patterns"], "forward_worst_patterns": new["worst_patterns"],
+            "separation_delta_v": new["worst_case_separation_v"] - old["worst_case_separation_v"]
+            if None not in (old["worst_case_separation_v"], new["worst_case_separation_v"]) else None,
+        })
+    levels = [p["stored1_after_write_v"]["min"] for p in current[PHASE2_ID]["points"]
+              if p["stored1_after_write_v"]]
+    lowest = min(levels, default=None)
+    return {"legacy_report": "summary_20261005T145658Z.json", "groups": comparisons,
+            "verdict_flips": [r for r in comparisons if r["legacy_pass"] != r["forward_pass"]],
+            "phase2_worst_stored1_after_write_v": lowest, "below_written_level_0p9_v": lowest < 0.9 if lowest is not None else None}
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--variant-csv", default=str(VARIANT_CSV))
@@ -383,6 +413,12 @@ def main(argv=None) -> int:
         "errors": errors,
         "variants": ev,
     }
+    if a.generation == "forward":
+        summary["generation"] = {"pin": PDK_OPEN_PDKS_COMMIT, "phase2_run": FORWARD_PHASE2_RUN,
+                                 "variant_run": a.variant_run_id}
+        if not a.variants and not a.no_phase2:
+            legacy = json.loads((HERE / "results/summary_20261005T145658Z.json").read_bytes())
+            summary["legacy_comparison"] = compare_groups(legacy["variants"], ev)
     if a.generation == "forward" and "baseline" in by_v:
         summary["relative_vs_absolute_latency"] = reproduce(by_v["baseline"], ref, fields=["latency_s"])
     if not a.no_summary:

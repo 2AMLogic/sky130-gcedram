@@ -15,7 +15,9 @@ import datetime
 import hashlib
 import json
 import math
+import os
 import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -100,8 +102,9 @@ def read_reports(paths, run_id, probes, phase2_comparison=False):
         try:
             report = json.loads(path.read_bytes())
             prov = D.gate(report)
+            worker = report["environment"]["remote"]["worker_environment"]
             if (report["environment"]["backend"]["resolved"] != "batch"
-                    or ngspice_version_problems(prov["ngspice_version"])
+                    or ngspice_version_problems(worker.get("simulator", {}).get("version_banner") or "")
                     or prov["client_klt_version"] != "0.10.0" or prov["runner_klt_version"] == "unknown"
                     or prov["job_id"] == "unknown" or report["environment"]["engine_version"] != "47"):
                 raise ValueError("missing worker provenance or unexpected client/simulator version")
@@ -111,6 +114,8 @@ def read_reports(paths, run_id, probes, phase2_comparison=False):
                 raise ValueError(f"report deck differs from generated {name}")
             knobs = V.knobs(vid)
             P = G.params(knobs)
+            if report.get("status") != "pass" or report.get("corner_count") != len(report["corners"]):
+                errors.append(f"{path}: invalid report status or corner count ({report.get('status')})")
             for corner in report["corners"]:
                 c, t = corner["process"], corner["temperature_c"]
                 key = name, c, t
@@ -165,11 +170,15 @@ def main():
     a = ap.parse_args()
     try:
         rows = read_reports(a.reports, a.run_id, a.probes, a.phase2_comparison)
-        with a.out.open("x", newline="") as fh:
+        # Publish an entire file without replacing a prior run, including
+        # when a second reducer finishes while this one is writing.
+        with tempfile.NamedTemporaryFile(mode="w", dir=a.out.parent, newline="") as fh:
             writer = csv.DictWriter(fh, G.R.FIELDS if a.phase2_comparison else RV.FIELDS,
                                     extrasaction="ignore", lineterminator="\n")
             writer.writeheader()
             writer.writerows(rows)
+            fh.flush()
+            os.link(fh.name, a.out)
     except (OSError, ValueError) as e:
         ap.exit(1, f"{e}\n")
 

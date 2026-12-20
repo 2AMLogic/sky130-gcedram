@@ -4,12 +4,16 @@
 Synthetic cases always run (no ngspice needed); the committed-evidence cases
 run when results/variant_results.csv exists."""
 
+import copy
 import contextlib
 import csv
+import hashlib
 import io
+import json
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -365,6 +369,52 @@ class WaveformCampaign(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "measurement case"):
                 self.measure()
 
+    def test_committed_inputs_match_generator(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            Q.main(["--outdir", d])
+            with tarfile.open(HERE / "klt/grid.tar.gz") as archive:
+                names = set()
+                for member in archive:
+                    if member.isfile():
+                        name = Path(member.name).name
+                        names.add(name)
+                        self.assertEqual(archive.extractfile(member).read(), (root / name).read_bytes(), name)
+            self.assertEqual(names, {p.name for p in root.iterdir()})
+            probes = root / "probes"
+            Q.main(["--probes", "--outdir", str(probes)])
+            for p in probes.iterdir():
+                self.assertEqual(p.read_bytes(), (HERE / "klt/probes" / p.name).read_bytes())
+
+    def test_reduce_one_report_and_refuse_repeated_unit(self):
+        job = ("attr_force_sn1_0p9", "fresh", 1, [("fs", -40)])
+        name, deck, _ = Q.render(*job, Q.G.c_sn_farads())
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(Q, "jobs", return_value=[job]):
+            path = Path(d) / "report.json"
+            wave = Path(d) / "wave.json"
+            wave.write_text(json.dumps(self.wave))
+            remote = {"client_klt_version": "0.10.0", "runner_klt_version": "0.10.0",
+                      "job_id": "fixture", "worker_environment": {
+                          "pdk_stamp_comparison": {"status": "match"},
+                          "pdk": {"stamp_text": f"open_pdks {RV.PDK_OPEN_PDKS_COMMIT}"},
+                          "simulator": {"version_banner": "ngspice-47"}}}
+            env = {"remote": remote, "backend": {"resolved": "batch"}, "engine_version": "47",
+                   "netlist_sha256": hashlib.sha256(deck.encode()).hexdigest()}
+            report = {"status": "pass", "corner_count": 1, "netlist": {"path": name}, "environment": env, "corners": [
+                dict(self.corner, process="fs", temperature_c=-40, status="pass", corner_id="fs",
+                     artifacts={"waveform": str(wave)})]}
+            path.write_text(json.dumps(report))
+            rows = D.read_reports([path], "fixture", probes=True)
+            self.assertEqual([r["stored_value"] for r in rows], [(p >> 1) & 1 for p in range(16)])
+            self.assertTrue(all(r["variant_sha"] == V.variant_sha(job[0]) and r["status"] == "ok"
+                                for r in rows))
+            with self.assertRaisesRegex(ValueError, "duplicate corner"):
+                D.read_reports([path, path], "fixture", probes=True)
+            del env["remote"]["worker_environment"]["pdk_stamp_comparison"]
+            path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "stamp comparison"):
+                D.read_reports([path], "fixture", probes=True)
+
     def test_bad_waveform_refused(self):
         self.wave["variables"][-1]["name"] = "different"
         with self.assertRaisesRegex(ValueError, "waveform vector"):
@@ -394,6 +444,19 @@ class Committed(unittest.TestCase):
     def test_every_declared_variant_has_evidence(self):
         present = set(X.latest_per_variant(X.read_csv(X.VARIANT_CSV)))
         self.assertEqual({v["id"] for v in V.VARIANTS} - present, set())
+
+    def test_group_comparison_includes_failures_and_identifies_flip(self):
+        legacy = json.loads((HERE / "results/summary_20261005T145658Z.json").read_text())["variants"]
+        current = copy.deepcopy(legacy)
+        changed = current["nc_write_disabled"]["points"][0]
+        changed["PASS"] = True
+        out = X.compare_groups(legacy, current)
+        self.assertEqual(len(out["groups"]), 189)
+        flip, = out["verdict_flips"]
+        self.assertEqual((flip["variant_id"], flip["corner"]), ("nc_write_disabled", changed["corner"]))
+        del current["baseline"]
+        with self.assertRaises(ValueError):
+            X.compare_groups(legacy, current)
 
     def test_explicit_forward_generation_and_failures(self):
         # Reuse historical case keys for selection tests only. The fixture
