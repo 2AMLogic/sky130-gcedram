@@ -458,19 +458,12 @@ A single corner can be re-run locally for a debug probe
 (`klt sim <request> --backend local` with the request's `corners` narrowed);
 the full grid must go to the fleet.
 
-### Not re-qualified here
+### Cold-corner variant campaign
 
-The **cold-corner variant campaign** in [`cold-corner/`](cold-corner) is still
-pinned to `c6d73a3` and ngspice-46. Its grid is 10176 points (30 variants x
-their scopes x 4 selected rows x 16 patterns), and at ~29 `.meas` declarations
-per point -- the only reduction shape `klt sim` offers for a transient grid --
-it does not fit a committed request/report evidence set at that granularity
-(~305k measurement declarations, tens of MB of JSON). See
-2AMLogic/klayout-tools#5731 for the tool gap and **#301** for the follow-up,
-which names the three ways out and the checks that must move with it. `gen_column_requests.py` is already knob-parameterised
-(`BASELINE_KNOBS` is asserted equal to `cold-corner/variants.py`'s `BASELINE`)
-so that campaign can reuse this shape unchanged once its size question is
-settled.
+The 10,176 qualified G2b rows still carry the legacy PDK and ngspice-46.
+Issue #301 selected the full per-case route. A klayout-tools 0.10.0 local
+preflight exercised aged, forced-start and LVT shapes on the forward pin;
+the full grid awaits batch-worker qualification. [G2b preflight and fleet status](cold-corner/README.md#forward-pin-preflight-issue-301-2026-12-20)
 
 ### Grid-wide PDK-revision exclusion (static, 2026-11-16, issue #338)
 

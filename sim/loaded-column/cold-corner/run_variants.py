@@ -154,32 +154,38 @@ def batches_for(vid: str):
     return out
 
 
+def case_row(vid, pattern, sel, corner, temp, age, P, t_read, c_sn_f, run_id,
+             template_sha, notes):
+    """Shared case identity, knob settings and loading for either execution path."""
+    k = V.knobs(vid)
+    row = {f: "" for f in FIELDS}
+    row.update({
+        "variant_id": vid, "variant_class": V.BY_ID[vid]["class"],
+        "variant_sha": V.variant_sha(vid),
+        "changed_knobs": ";".join(f"{a}={b}" for a, b in sorted(V.BY_ID[vid]["changes"].items())),
+        "vwl_v": k["vwl_v"], "twpulse_s": k["twpulse_s"], "vrwl_sel_v": k["vrwl_sel_v"],
+        "wr_model": k["wr_model"], "wr_w_um": k["wr_w_um"], "rd_model": k["rd_model"],
+        "rd_w_um": k["rd_w_um"], "force_sn": k["force"], "vsn1_v": k["vsn1_v"],
+        "template_sha": template_sha,
+    })
+    row.update(R.base_row(
+        pattern, sel, P, t_read, c_sn_f, run_id, corner, temp, age,
+        c_rbl_f=k["c_rbl_f"], t_sense_s=k["t_sense_s"],
+        notes=notes,
+    ))
+    return row
+
+
 def run_batch(args):
     vid, lib, corner, temp, age, cases, c_sn_f, run_id, prov, tmax = args
     k = V.knobs(vid)
     P = params(k)
     t_read = read_time(P, age)
     tmpl_sha = sha256_hex(TEMPLATE)[:16]
-    rows = []
-    for pattern, sel in cases:
-        row = {f: "" for f in FIELDS}
-        row.update(prov)
-        row.update({
-            "variant_id": vid, "variant_class": V.BY_ID[vid]["class"],
-            "variant_sha": V.variant_sha(vid),
-            "changed_knobs": ";".join(f"{a}={b}" for a, b in sorted(V.BY_ID[vid]["changes"].items())),
-            "vwl_v": k["vwl_v"], "twpulse_s": k["twpulse_s"], "vrwl_sel_v": k["vrwl_sel_v"],
-            "wr_model": k["wr_model"], "wr_w_um": k["wr_w_um"], "rd_model": k["rd_model"],
-            "rd_w_um": k["rd_w_um"], "force_sn": k["force"], "vsn1_v": k["vsn1_v"],
-            "template_sha": tmpl_sha,
-        })
-        row.update(R.base_row(
-            pattern, sel, P, t_read, c_sn_f, run_id, corner, temp, age,
-            c_rbl_f=k["c_rbl_f"], t_sense_s=k["t_sense_s"],
-            notes=f"issue #47 variant {vid}: {V.BY_ID[vid]['why']}; schematic-level ASSUMED "
-                  "C_RBL, extracted C_SN, no extracted bitline parasitics",
-        ))
-        rows.append(row)
+    notes = (f"issue #47 variant {vid}: {V.BY_ID[vid]['why']}; schematic-level ASSUMED "
+             "C_RBL, extracted C_SN, no extracted bitline parasitics")
+    rows = [case_row(vid, pattern, sel, corner, temp, age, P, t_read, c_sn_f, run_id,
+                     tmpl_sha, notes) | prov for pattern, sel in cases]
     return R.execute_batch(
         rows,
         lambda outdir: render(k, lib, corner, temp, [(p, s, t_read) for p, s in cases],
