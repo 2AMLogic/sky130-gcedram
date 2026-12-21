@@ -67,8 +67,12 @@ Known limits, with committed evidence:
   ([`COLD_READ_FINDING.md`](../sim/loaded-column/cold-read/COLD_READ_FINDING.md)).
   The restricted-range wording stays proposed
   ([`spec/operating-range-decision-PROPOSED.md`](../spec/operating-range-decision-PROPOSED.md)).
-- **Retention.** Device-inclusive retention measures 6.45-7.96 us at
-  sf/125 C against the ratified 10.06 us (#208).
+- **Retention.** At sf/125 C, the estimated idle-bias retention of the
+  limiting storage node in the extracted compact-v2 4x4 array is
+  6.45-7.96 us, below the ratified 10.06 us (#208). The simulation measures
+  effective capacitance. The estimate uses that capacitance, an assumed
+  0.9 V swing and geometry-matched leakage.
+  [Measurement and derivation](../sim/retention/README.md#device-inclusive-c_sn-of-the-compact-v2-array-issue-208)
 - **Density.** The drawn 2T cell is 2.79x the quoted public sky130 6T SRAM
   cell ([`spec/density-vs-sram.md`](../spec/density-vs-sram.md),
   `spec/density-inputs-refresh-PROPOSED.md`).
@@ -86,16 +90,24 @@ Known limits, with committed evidence:
    The batch submission has not run (see Blocked).
 3. **Ratify the operating range** (#385, PR #390): the first of the two-key
    passes, because the macro pass conditions take their corner set from it.
+4. **Route the two Q9 decisions independently.** Section 7 of the proposed
+   macro pass conditions ends at Q7 on `main`. Use PR #397's Q9 text to
+   ask the operator about the row 2d post-write sampling instant (a) and
+   row 2a pattern coverage at macro depth (b). Both questions can be filed
+   now. Add the decision links to section 7 once PR #397 lands its Q9 text.
+   [Decision scope and dependencies (#581)](https://github.com/2AMLogic/sky130-gcedram/issues/581)
 
 ## Next
 
 - **Refresh the macro pass conditions against landed evidence** (#386,
-  PR #397; follow-up #418), then put that record to the two keys. Items 5, 6
-  and 8 cannot grade until its rows are ratified.
-- **Restore criterion for refresh rows 3c and 6c** (#578, PR #585): the
-  choice between 90%, 95% and 98% flips the row 3c verdict.
-- **File Q9** (row 2d sampling rule, macro pattern coverage) as a decision
-  issue (#581); it is the one open question in section 7 with no issue.
+  PR #397, follow-up #418). PR #397 awaits the Q9(a) sampling ruling and
+  two-key ratification. Items 5, 6 and 8 depend on ratified rows.
+  [PR #397 hold](https://github.com/2AMLogic/sky130-gcedram/pull/397#issuecomment-7601031422)
+- **Record the restore criterion for refresh rows 3c and 6c** (PR #585).
+  The operator selected 95% of `SN_ref` for grading, with 90% and 98%
+  reported for sensitivity. At 95%, the illustrative 128-row case spends
+  55.98% of the 5.03 us interval on refresh, above row 3c's 50% ceiling.
+  [Restore ruling](https://github.com/2AMLogic/sky130-gcedram/issues/578#issuecomment-7570099830)
 - **Refresh budget on the device-inclusive bound** (#208, PR #223): the
   operator directed a spec PR carrying the shorter interval through
   ratification (2026-10-24).
@@ -136,8 +148,12 @@ Known limits, with committed evidence:
   under `loom:blocked`; PR #223 (refresh budget) has changes requested.
 - **PR #575** (#445): routed to the operator after four review passes with
   no change, with CI failing.
-- **PR #585** (#578): held until the comparator figure it cites is confirmed
-  from a primary source.
+- **PR #585** (#578). The operator kept the PR on hold until sub-banking or
+  other refresh-overhead work brings overhead below 50%. Market review also
+  awaits a primary source confirming the 65 nm comparator's availability
+  definition, row count and refresh interval.
+  [Overhead ruling](https://github.com/2AMLogic/sky130-gcedram/pull/585#issuecomment-7658691220) ·
+  [Market review hold](https://github.com/2AMLogic/sky130-gcedram/pull/585#issuecomment-7891942985)
 - **PR #424** (Q7 supply ruling record, #396): routed to the operator.
 - **#301:** the first batch submission failed at upload because the submit
   profile was unavailable
