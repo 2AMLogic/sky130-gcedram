@@ -15,6 +15,12 @@ Stdlib only. Writes, next to this file:
 Re-run after editing any constant; ``test_sense_stage.py`` fails if the
 committed files are stale.
 
+This module is also the single source of the deck elements every sense-path
+generator shares (issue #456): ``sn_mv_tag``, ``emit_column_cells``,
+``emit_bitline_precharge``, ``emit_sense_latch``, ``ic_lines`` and
+``sense_stage_meas``. Each generator's committed deck pins their output byte
+for byte.
+
 PROPOSED, NOT RATIFIED: the corner/temperature set is the restricted range
 of ``spec/operating-range-decision-PROPOSED.md`` (27 C and 125 C, five
 global process corners, VDD = 1.8 V). Nothing outside it is simulated.
@@ -31,17 +37,19 @@ REPO = HERE.parent.parent
 sys.path.insert(0, str(REPO / "sim" / "retention"))
 from derive_retention import load_extracted_c_sn  # noqa: E402
 sys.path.insert(0, str(REPO / "sim"))
-from klt_request import build_request as klt_request  # noqa: E402
+from _evidence_common import VDD_V, fmt_g6, load_json, parse_bitcell_cards, parse_cards  # noqa: E402
+from klt_request import build_request as klt_request, find_at  # noqa: E402
 
 NETLIST_PATH = HERE / "sense_stage.spice"
 REQUEST_PATH = HERE / "request.json"
-DESIGN_NETLIST = REPO / "design" / "gain_cell_2t.spice"
+DESIGN = REPO / "design"
+DESIGN_NETLIST = DESIGN / "gain_cell_2t.spice"
+LATCH_SPICE = DESIGN / "sense_latch.spice"
 EXTRACT_JSON = REPO / "layout" / "gain_cell_2t.extract.parasitics.json"
 
 # ---- scope: restricted range of the PROPOSED record (nothing outside it) ----
 PROCESS_CORNERS = ["tt", "ss", "ff", "sf", "fs"]
 TEMPS_C = [27, 125]            # 27 C = restricted cold bound; 125 C = worst-case retention corner
-VDD_V = 1.8
 
 # ---- bias / timing (contract inputs, SENSE_INPUT_CONTRACT.md) ----
 VRBL_V = 0.9                   # rbl precharge (contract)
@@ -61,36 +69,188 @@ SN0_LEVELS_V = [-0.10, 0.00]   # stored '0' pre-read level (undershoot floor -0.
 N_ROWS = 4                     # contract column size (ASSUMPTION)
 
 # ---- sense-stage devices (ASSUMPTION: sizes are first-pass choices) ----
-# (model, W um, L um); ad/as/pd/ps follow the bitcell convention 0.29 um diffusion.
-LATCH_N = ("sky130_fd_pr__nfet_01v8", 1.0, 0.15)
-LATCH_P = ("sky130_fd_pr__pfet_01v8", 2.0, 0.15)
-FOOTER = ("sky130_fd_pr__nfet_01v8", 2.0, 0.15)
-HEADER = ("sky130_fd_pr__pfet_01v8", 4.0, 0.15)
-DIFF_UM = 0.29
+# The latch/footer/header device cards are emitted from the schematic-derived
+# design/sense_latch.spice via parse_cards() (issue #293), so the simulated
+# geometry (incl. nrd/nrs/sa/sb/sd) is the design netlist's, never retyped.
+# Sizes there are first-pass choices: latch N 1.0/0.15, P 2.0/0.15,
+# footer 2.0/0.15, header 4.0/0.15 um.
+
+# ---- issue #88 variants (default output above is unchanged) ----
+# ``--variant NAME`` writes ``sense_stage_<NAME>.spice`` and ``request_<NAME>.json``
+# instead; without ``--variant`` the output is unchanged byte for byte. A variant
+# changes only the lumped C_RBL (on ``rbl`` AND on the matched dummy reference
+# load) and, for ``*_layoutcard``, the bitcell diffusion card.
+PARASITICS_SUMMARY = REPO / "layout" / "gain_cell_2t_array.parasitics.summary.json"
+C_RBL_KEY = ("comparison", "c_rbl", "extracted_4row_worst_total_ff")
+# Diffusion card drawn by the layout (layout/gain_cell_2t_array.extract.parasitics.spice);
+# design/gain_cell_2t.spice uses ad=as=0.1218, pd=ps=1.42. Reconciliation is issue #89.
+LAYOUT_CARD = {"ad": "0.1974", "as": "0.1974", "pd": "1.78", "ps": "1.78"}
 
 
-def _fmt(x: float) -> str:
-    return f"{x:.6g}"
+def extracted_c_rbl_ff() -> float:
+    v = load_json(PARASITICS_SUMMARY)
+    for k in C_RBL_KEY:
+        v = v[k]
+    return float(v)
 
 
-def dev_params(w: float, l: float) -> str:
-    ad = w * DIFF_UM
-    pd = 2 * (w + DIFF_UM)
-    return (f"L={_fmt(l)} W={_fmt(w)} nf=1 ad={_fmt(ad)} as={_fmt(ad)} "
-            f"pd={_fmt(pd)} ps={_fmt(pd)} mult=1 m=1")
+PRE244_C_RBL_FF = 0.859179   # extracted_4row_worst_total_ff before PR #248 (issue #244) regenerated the layout
 
 
-def design_cell_cards() -> tuple[str, str]:
+def variants() -> dict:
+    """Variant registry. ``*_p244_l293`` are generated from the current layout summary.
+
+    ``legacy`` entries are committed history (``sim/`` is append-only): their decks
+    and results are frozen and no longer regenerated. The un-suffixed ids are the
+    2026-10-11 pre-#244 variants and carry the frozen pre-#244 C_RBL; the ``*_p244``
+    ids are the 2026-10-29 post-#244 variants, simulated on the pre-#293 latch
+    (retyped geometry without nrd/nrs/sa/sb/sd). Both keep their summaries
+    reproducible. The ``*_p244_l293`` ids are the same post-#244 C_RBL on the
+    schematic-derived latch of issue #293; their decks are generated and committed
+    but not yet simulated.
+    """
+    ext_ff = extracted_c_rbl_ff()
+    ext = ext_ff * 1e-15
+    lab = ("EXTRACTED-4-ROW (layout/gain_cell_2t_array.parasitics.summary.json "
+           "comparison.c_rbl.extracted_4row_worst_total_ff; N_rows = 4 is a STUDY-ASSUMPTION)")
+    lab_old = lab   # unchanged text: the frozen summaries record exactly this label
+    old = PRE244_C_RBL_FF * 1e-15
+    reg = {
+        "crbl_ext4row": dict(c_rbl_f=old, c_rbl_label=lab_old, card="design", legacy=True,
+                             c_rbl_source_ff=PRE244_C_RBL_FF),
+        "crbl_2f": dict(c_rbl_f=2e-15, c_rbl_label="ASSUMPTION (mid-point, not extracted)", card="design",
+                        legacy=True, c_rbl_source_ff=PRE244_C_RBL_FF),
+        "crbl_ext4row_layoutcard": dict(c_rbl_f=old, c_rbl_label=lab_old, card="layout", legacy=True,
+                                        c_rbl_source_ff=PRE244_C_RBL_FF),
+        "crbl_ext4row_p244": dict(c_rbl_f=ext, c_rbl_label=lab, card="design", legacy=True,
+                                  c_rbl_source_ff=ext_ff),
+        "crbl_2f_p244": dict(c_rbl_f=2e-15, c_rbl_label="ASSUMPTION (mid-point, not extracted)", card="design",
+                             legacy=True, c_rbl_source_ff=ext_ff),
+        "crbl_ext4row_layoutcard_p244": dict(c_rbl_f=ext, c_rbl_label=lab, card="layout", legacy=True,
+                                             c_rbl_source_ff=ext_ff),
+    }
+    for k in [k for k in reg if k.endswith("_p244")]:
+        reg[k + "_l293"] = {**reg[k], "legacy": False}
+    return reg
+
+
+def current_variants() -> dict:
+    return {k: v for k, v in variants().items() if not v["legacy"]}
+
+
+def layout_card(params: str) -> str:
+    out = params
+    for k, v in LAYOUT_CARD.items():
+        out, n = re.subn(rf"\b{k}=[0-9.eE+-]+", f"{k}={v}", out)
+        if n != 1:
+            raise RuntimeError(f"card has {n} '{k}=' fields: {params}")
+    return out
+
+
+def variant_paths(variant: str | None) -> tuple[Path, Path]:
+    if variant is None:
+        return NETLIST_PATH, REQUEST_PATH
+    return HERE / f"sense_stage_{variant}.spice", HERE / f"request_{variant}.json"
+
+
+def design_cell_cards() -> tuple[tuple[str, str], tuple[str, str]]:
     """(model, trailing params) of M_WR and M_RD from design/gain_cell_2t.spice."""
-    text = re.sub(r"\n\+", " ", DESIGN_NETLIST.read_text())
-    out = {}
-    for line in text.splitlines():
-        m = re.match(r"^X(M_WR|M_RD)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$", line)
-        if m:
-            out[m.group(1)] = (m.group(6), m.group(7).strip())
-    if set(out) != {"M_WR", "M_RD"}:
-        raise RuntimeError("could not parse M_WR/M_RD from design/gain_cell_2t.spice")
-    return out["M_WR"], out["M_RD"]
+    devs = parse_bitcell_cards(DESIGN_NETLIST)
+    return devs["M_WR"], devs["M_RD"]
+
+
+def sn_mv_tag(sn_v: float) -> str:
+    """Instance-name tag of a storage-node level in mV: ``n100`` for -0.10 V, ``0900`` for 0.90 V."""
+    return ("n%03d" % round(-sn_v * 1000)) if sn_v < 0 else ("%04d" % round(sn_v * 1000))
+
+
+def _row_net(spec, r: int) -> str:
+    """The net row ``r``'s control connects to under ``spec``: a ``(selected, deselected)`` pair -- row 0
+    selected, the read-select convention of every deck here -- or a callable of the row index for the
+    decks with a per-row write wordline / select (aged-read, closed-loop)."""
+    if callable(spec):
+        return spec(r)
+    return spec[0] if r == 0 else spec[1]
+
+
+def emit_column_cells(a, ics: list[str], name: str, rbl: str, wbl: str, wr_card: tuple[str, str],
+                      rd_card: tuple[str, str], *, rwl, wwl=("0", "0"), sn_ic, n_rows: int = N_ROWS) -> None:
+    """Emit the ``n_rows``-row gain-cell column of instance ``name``: per row ``r`` the write device
+    ``XMWR_<name>_<r>`` (drain on the storage node, gate on the row's write wordline, source on
+    ``wbl``), the read device ``XMRD_<name>_<r>`` (drain on ``rbl``, gate on the row's read wordline)
+    and ``csn_<name>_<r>``, then append ``v(sn_<name>_<r>)=`` to the initial conditions ``ics``.
+
+    ``wr_card`` / ``rd_card`` are the ``(model, params)`` bitcell cards; each deck passes its own
+    (``design_cell_cards()`` or a ``parse_cards`` tuple, whose spacing differs). ``wbl`` = ``"0"`` with
+    ``wwl`` left at its default leaves the write device off (the sense-stage decks). ``rwl`` / ``wwl``:
+    see ``_row_net``. ``sn_ic(r)`` is the pre-read storage-node level (V) of row ``r``.
+    """
+    (wr_m, wr_p), (rd_m, rd_p) = wr_card, rd_card
+    for r in range(n_rows):
+        sn = f"sn_{name}_{r}"
+        a(f"XMWR_{name}_{r} {sn} {_row_net(wwl, r)} {wbl} 0 {wr_m} {wr_p}")
+        a(f"XMRD_{name}_{r} {rbl} {sn} {_row_net(rwl, r)} 0 {rd_m} {rd_p}")
+        a(f"csn_{name}_{r} {sn} 0 {{C_SN}}")
+        ics.append(f"v({sn})={fmt_g6(sn_ic(r))}")
+
+
+def emit_bitline_precharge(a, ics: list[str], name: str, rbl: str, ref: str, *, ctl: str = "ctl",
+                           rbl_ic: float, ref_ic: float) -> None:
+    """Emit the bitline precharge / load block of instance ``name``: the ideal precharge switches
+    ``spa_<name>`` (``prea`` onto ``rbl``) and ``spr_<name>`` (``pref`` onto ``ref``), both gated by
+    the deck's precharge control node ``ctl``; the bitline load ``crbl_<name>`` and the matched dummy
+    reference load ``cref_<name>`` (both ``{C_RBL}``); then append the rail initial conditions
+    ``v(rbl)=rbl_ic`` / ``v(ref)=ref_ic`` to ``ics`` (the previous-op rails, worst case for precharge).
+    The ``prea`` / ``pref`` sources and the ``swpre`` model are the deck's shared drivers.
+    """
+    a(f"spa_{name} prea {rbl} {ctl} 0 swpre")
+    a(f"spr_{name} pref {ref} {ctl} 0 swpre")
+    a(f"crbl_{name} {rbl} 0 {{C_RBL}}")
+    a(f"cref_{name} {ref} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
+    ics.append(f"v({rbl})={fmt_g6(rbl_ic)}")
+    ics.append(f"v({ref})={fmt_g6(ref_ic)}")
+
+
+def emit_sense_latch(a, ics: list[str], name: str, rbl: str, ref: str, latch: dict, *, en: str = "en",
+                     enb: str = "enb", bdabs: bool = True) -> None:
+    """Emit the sense latch of instance ``name``: the ``design/sense_latch.spice`` cards ``latch`` (via
+    ``parse_cards``, issue #293) with its inputs on ``rbl`` / ``ref`` and its enable on ``en`` /
+    ``enb``; the tail-node initial conditions appended to ``ics`` (settle values of the floating tail
+    nodes; ASSUMPTION: ~ source-follower levels, then settle in idle time); and the differential
+    probe source ``bd_<name>`` on ``d_<name>``, plus ``bdabs_<name>`` on ``dabs_<name>`` when ``bdabs``.
+    """
+    vn, vp = f"vn_{name}", f"vp_{name}"
+    lmap = {"rbl": rbl, "ref": ref, "vn": vn, "vp": vp, "en": en, "enb": enb,
+            "vdd": "vdd", "GND": "0", "0": "0"}
+    for dev, (nets, model, params) in latch.items():
+        a(f"X{dev}_{name} {' '.join(lmap[x] for x in nets)} {model} {params}")
+    ics.append(f"v({vn})=0.45")
+    ics.append(f"v({vp})=1.35")
+    a(f"bd_{name} d_{name} 0 v=v({rbl})-v({ref})")
+    if bdabs:
+        a(f"bdabs_{name} dabs_{name} 0 v=abs(v({rbl})-v({ref}))")
+
+
+def ic_lines(ics: list[str], per_line: int = 6) -> list[str]:
+    """``.ic`` cards (``tran uic``): ``per_line`` node assignments per card."""
+    return [".ic " + " ".join(ics[k:k + per_line]) for k in range(0, len(ics), per_line)]
+
+
+def sense_stage_meas(names: list[str], *, t_en_s: float = T_EN_S, t_stop_s: float = T_STOP_S) -> list[dict]:
+    """The sense-stage measurement set per instance in ``names``: ``din`` (differential at the enable
+    instant ``t_en_s``), ``dend`` (at ``t_stop_s``) and ``tdec`` (shared ``en`` rise -> |differential|
+    0.9 V)."""
+    t_en_ns = fmt_g6(t_en_s * 1e9)
+    t_stop_ns = fmt_g6(t_stop_s * 1e9)
+    meas: list[dict] = []
+    for n in names:
+        meas += [
+            find_at(f"din_{n}", f"d_{n}", f"{t_en_ns}n"),
+            find_at(f"dend_{n}", f"d_{n}", f"{t_stop_ns}n"),
+            {"name": f"tdec_{n}", "unit": "s",
+             "spice": f".meas tran tdec_{n} TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_{n}) VAL=0.9 RISE=1"},
+        ]
+    return meas
 
 
 def instances() -> list[dict]:
@@ -109,19 +269,34 @@ def instances() -> list[dict]:
             # against ngspice's lower-cased output (klayout-tools#2914)
             p["name"] = f"st_{'p' if p['d_mv'] > 0 else 'm'}{abs(p['d_mv'])}mv"
         else:
-            tag = ("n%03d" % round(-p["sn"] * 1000)) if p["sn"] < 0 else ("%04d" % round(p["sn"] * 1000))
-            p["name"] = f"{p['kind']}_r{round(p['dref'] * 1000):03d}_{tag}"
+            p["name"] = f"{p['kind']}_r{round(p['dref'] * 1000):03d}_{sn_mv_tag(p['sn'])}"
         p["idx"] = i
     return pts
 
 
-def build_netlist(c_sn_f: float) -> str:
+def build_netlist(c_sn_f: float, variant: str | None = None) -> str:
     (wr_m, wr_p), (rd_m, rd_p) = design_cell_cards()
+    c_rbl_f, c_rbl_label = C_RBL_F, "ASSUMPTION (contract; not extracted)"
+    if variant is not None:
+        v = variants()[variant]
+        if v["legacy"]:
+            raise ValueError(f"variant {variant!r} is frozen pre-#244 history; its deck is not regenerated")
+        c_rbl_f, c_rbl_label = v["c_rbl_f"], v["c_rbl_label"]
+        if v["card"] == "layout":
+            wr_p, rd_p = layout_card(wr_p), layout_card(rd_p)
+    latch = parse_cards(LATCH_SPICE)
     pts = instances()
     L: list[str] = []
     a = L.append
-    a("* sense_stage.spice -- single-ended latch sense stage on the 2T gain-cell read bitline")
-    a("* (issue #60, Epic #24 item 2). GENERATED by gen_sense_stage.py; do not edit by hand.")
+    if variant is None:
+        a("* sense_stage.spice -- single-ended latch sense stage on the 2T gain-cell read bitline")
+        a("* (issue #60, Epic #24 item 2). GENERATED by gen_sense_stage.py; do not edit by hand.")
+    else:
+        a(f"* sense_stage_{variant}.spice -- issue #88 variant of the issue #60 sense-stage deck.")
+        a(f"* GENERATED by gen_sense_stage.py --variant {variant}; do not edit by hand.")
+        a(f"* Changed from the default deck ONLY: C_RBL on rbl and on the matched dummy reference load"
+          + (", and the bitcell diffusion card (layout: ad=as=0.1974 pd=ps=1.78)" if v["card"] == "layout" else "")
+          + ".")
     a("*")
     a("* PROPOSED/UNRATIFIED SCOPE: the corners/temperatures this deck is run over come from")
     a("* spec/operating-range-decision-PROPOSED.md (27 C and 125 C only). Inputs follow")
@@ -140,14 +315,14 @@ def build_netlist(c_sn_f: float) -> str:
     a("* reference level, latch/footer/header sizes, ideal precharge switch, ideal drivers, ideal")
     a("* matched dummy load on the reference side, all four SN at one level, global corners only.")
     a("")
-    a(f".param VDD     = {_fmt(VDD_V)}")
-    a(f".param VRBL    = {_fmt(VRBL_V)}   $ ASSUMPTION (contract)")
-    a(f".param TEDGE   = {_fmt(T_EDGE_S)}")
-    a(f".param T_READ  = {_fmt(T_READ_S)}   $ select edge")
-    a(f".param T_PGAP  = {_fmt(T_PRE_GAP_S)}   $ precharge released this long before T_READ")
-    a(f".param T_EN    = {_fmt(T_EN_S)}   $ ASSUMPTION: latch enable = contract sense instant (T_READ+10n)")
-    a(f".param C_RBL   = {_fmt(C_RBL_F)}   $ ASSUMPTION (contract; not extracted)")
-    a(f".param C_SN    = {_fmt(c_sn_f)}   $ extracted-from-netlist (layout/gain_cell_2t.extract.parasitics.json)")
+    a(f".param VDD     = {fmt_g6(VDD_V)}")
+    a(f".param VRBL    = {fmt_g6(VRBL_V)}   $ ASSUMPTION (contract)")
+    a(f".param TEDGE   = {fmt_g6(T_EDGE_S)}")
+    a(f".param T_READ  = {fmt_g6(T_READ_S)}   $ select edge")
+    a(f".param T_PGAP  = {fmt_g6(T_PRE_GAP_S)}   $ precharge released this long before T_READ")
+    a(f".param T_EN    = {fmt_g6(T_EN_S)}   $ ASSUMPTION: latch enable = contract sense instant (T_READ+10n)")
+    a(f".param C_RBL   = {fmt_g6(c_rbl_f)}   $ {c_rbl_label}")
+    a(f".param C_SN    = {fmt_g6(c_sn_f)}   $ extracted-from-netlist (layout/gain_cell_2t.extract.parasitics.json)")
     a("")
     a("* ---- shared drivers (ideal) ----")
     a("vdd   vdd 0 dc {VDD}")
@@ -158,14 +333,14 @@ def build_netlist(c_sn_f: float) -> str:
     a("vrwld rwl_des 0 dc {VDD}")
     a("vpre  prea 0 dc {VRBL}")
     for dref in sorted({p["dref"] for p in pts}):
-        a(f"vref_{round(dref * 1000):03d} pref_{round(dref * 1000):03d} 0 dc {_fmt(VRBL_V - dref)}   $ reference = VRBL - {_fmt(dref)} (ASSUMPTION)")
+        a(f"vref_{round(dref * 1000):03d} pref_{round(dref * 1000):03d} 0 dc {fmt_g6(VRBL_V - dref)}   $ reference = VRBL - {fmt_g6(dref)} (ASSUMPTION)")
     a(".model swpre sw(vt=0.9 vh=0.1 ron=100 roff=1e12)")
     a("")
     ics: list[str] = []
     for p in pts:
         i = p["idx"]
         n = p["name"]
-        rb, rf, vn, vp = f"rbl_{n}", f"ref_{n}", f"vn_{n}", f"vp_{n}"
+        rb, rf = f"rbl_{n}", f"ref_{n}"
         a(f"* ---- instance {i}: {n} ----")
         refbus = f"pref_{round(p['dref'] * 1000):03d}"
         if p["kind"] == "stage":
@@ -175,68 +350,46 @@ def build_netlist(c_sn_f: float) -> str:
             ics.append(f"v({rb})={va:.6f}")
         else:
             a(f"spa_{n} prea {rb} ctl 0 swpre")
-            ics.append(f"v({rb})={_fmt(VRBL_V)}")
-            for r in range(N_ROWS):
-                sn = f"sn_{n}_{r}"
-                rwl = "rwl_sel" if r == 0 else "rwl_des"
-                a(f"XMWR_{n}_{r} {sn} 0 0 0 {wr_m} {wr_p}")
-                a(f"XMRD_{n}_{r} {rb} {sn} {rwl} 0 {rd_m} {rd_p}")
-                a(f"csn_{n}_{r} {sn} 0 {{C_SN}}")
-                ics.append(f"v({sn})={_fmt(p['sn'])}")
+            ics.append(f"v({rb})={fmt_g6(VRBL_V)}")
+            emit_column_cells(a, ics, n, rb, "0", (wr_m, wr_p), (rd_m, rd_p),
+                              rwl=("rwl_sel", "rwl_des"), sn_ic=lambda _r: p["sn"])
         a(f"crbl_{n} {rb} 0 {{C_RBL}}")
         a(f"spr_{n} {refbus} {rf} ctl 0 swpre")
         a(f"cref_{n} {rf} 0 {{C_RBL}}   $ ASSUMPTION: ideal matched dummy load")
         ics.append(f"v({rf})={VRBL_V - p['dref']:.6f}")
-        ln, lp, fo, he = LATCH_N, LATCH_P, FOOTER, HEADER
-        a(f"XMN1_{n} {rb} {rf} {vn} 0 {ln[0]} {dev_params(ln[1], ln[2])}")
-        a(f"XMN2_{n} {rf} {rb} {vn} 0 {ln[0]} {dev_params(ln[1], ln[2])}")
-        a(f"XMP1_{n} {rb} {rf} {vp} vdd {lp[0]} {dev_params(lp[1], lp[2])}")
-        a(f"XMP2_{n} {rf} {rb} {vp} vdd {lp[0]} {dev_params(lp[1], lp[2])}")
-        a(f"XMNF_{n} {vn} en 0 0 {fo[0]} {dev_params(fo[1], fo[2])}")
-        a(f"XMPH_{n} {vp} enb vdd vdd {he[0]} {dev_params(he[1], he[2])}")
-        # settle values of the floating tail nodes (ASSUMPTION: ~ source-follower levels, then settle in idle time)
-        ics.append(f"v({vn})=0.45")
-        ics.append(f"v({vp})=1.35")
-        a(f"bd_{n} d_{n} 0 v=v({rb})-v({rf})")
-        a(f"bdabs_{n} dabs_{n} 0 v=abs(v({rb})-v({rf}))")
+        emit_sense_latch(a, ics, n, rb, rf, latch)
         a("")
     a("* initial conditions (tran uic): precharged rails, stored levels, tail nodes")
-    for k in range(0, len(ics), 6):
-        a(".ic " + " ".join(ics[k:k + 6]))
+    L += ic_lines(ics)
     a("")
     return "\n".join(L)
 
 
-def build_request() -> dict:
-    meas = []
-    t_en_ns = _fmt(T_EN_S * 1e9)
-    t_stop_ns = _fmt(T_STOP_S * 1e9)
-    for p in instances():
-        n = p["name"]
-        meas += [
-            {"name": f"din_{n}", "unit": "V",
-             "spice": f".meas tran din_{n} FIND v(d_{n}) AT={t_en_ns}n"},
-            {"name": f"dend_{n}", "unit": "V",
-             "spice": f".meas tran dend_{n} FIND v(d_{n}) AT={t_stop_ns}n"},
-            {"name": f"tdec_{n}", "unit": "s",
-             "spice": f".meas tran tdec_{n} TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_{n}) VAL=0.9 RISE=1"},
-        ]
-    return klt_request("sense_stage.spice", {"process": PROCESS_CORNERS, "temperature_c": TEMPS_C},
-                       f"10p {t_stop_ns}n 0 50p uic", meas, 900)
+def build_request(variant: str | None = None) -> dict:
+    return klt_request(variant_paths(variant)[0].name,
+                       {"process": PROCESS_CORNERS, "temperature_c": TEMPS_C},
+                       f"10p {fmt_g6(T_STOP_S * 1e9)}n 0 50p uic",
+                       sense_stage_meas([p["name"] for p in instances()]), 900)
 
 
-def render() -> tuple[str, str]:
+def render(variant: str | None = None) -> tuple[str, str]:
     c_sn_ff, _prov = load_extracted_c_sn(EXTRACT_JSON, "sn")
-    net = build_netlist(c_sn_ff * 1e-15)
-    req = json.dumps(build_request(), indent=1) + "\n"
+    net = build_netlist(c_sn_ff * 1e-15, variant)
+    req = json.dumps(build_request(variant), indent=1) + "\n"
     return net, req
 
 
-def main() -> int:
-    net, req = render()
-    NETLIST_PATH.write_text(net)
-    REQUEST_PATH.write_text(req)
-    print(f"wrote {NETLIST_PATH.name} ({len(instances())} instances) and {REQUEST_PATH.name}")
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--variant", choices=sorted(current_variants()), default=None,
+                    help="issue #88 variant (default: the unchanged issue #60 deck)")
+    a = ap.parse_args(argv)
+    net, req = render(a.variant)
+    net_path, req_path = variant_paths(a.variant)
+    net_path.write_text(net)
+    req_path.write_text(req)
+    print(f"wrote {net_path.name} ({len(instances())} instances) and {req_path.name}")
     return 0
 
 

@@ -15,8 +15,8 @@ for sc in "anchored 2 10 20 2" "fast 1 5 5 1"; do
       "$src" "$here/tb_phase_seq.v"
     out="$(vvp "$build/t.vvp")"
     echo "[$1 gap=$gap]"
-    echo "$out" | grep -E 'INFO: cycles|CONFLICT|VIOLATION|TB_RESULT' | head -${TB_LINES:-6}
-    echo "$out" | grep -q 'TB_RESULT: PASS' || fail=1
+    grep -E 'INFO: cycles|CONFLICT|VIOLATION|TB_RESULT' <<<"$out" | head -${TB_LINES:-6}
+    grep -q 'TB_RESULT: PASS' <<<"$out" || fail=1
   done
 done
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAIL"

@@ -128,12 +128,13 @@ with no evidence yet).
 
 ## 7. Not established here
 
-Physical CDC safety. Synthesis, timing, and the maximum `sclk` rate. The real
+Physical CDC safety, timing, and the maximum `sclk` rate. The real
 `N_ROWS`/`T_ROW`/`T_ACC`. The memory datapath (read/write data), and with it
 any finer-grained recovery of data validity than "reset clears DATA_LOST".
 Multi-bank refresh. Any production or ratified specification. Re-check this
 contract whenever an item in [`../spi-control/SPEC.md`](../spi-control/SPEC.md)
-Sec. 5 changes.
+Sec. 5 changes. The [synthesis report](synth/gc_ctrl_top.synth.report.json)
+covers `gc_ctrl_top` at the ratified interval.
 
 Analog phase strobes (precharge, RWL, sense, WWL) are proposed separately in
 [`../phase-control/CONTRACT.md`](../phase-control/CONTRACT.md); they are not

@@ -35,8 +35,12 @@ replicated N_ROWS x N_COLS times):
     `GND`, the same single-port-labels-the-whole-ring pattern
     `layout/generate.sh` already uses for the single cell's dedicated tap.
 
-Requires no third-party packages (stdlib only) -- run directly by
-`generate_array.sh` via `python3 array_topology.py ...`.
+Requires no third-party packages (stdlib only) and imports no sibling
+module: `generate_array.sh` and `extract_array_parasitics.sh` copy this
+file ALONE into a scratch directory and run it there (`python3
+array_topology.py ...`). sense_latch_topology.py and
+layout/compact/gen_compact.py import it for the shared emitters
+COMPOSE_ROUTING, lvs_request_dict and render_array_subckt (issue #490).
 """
 
 from __future__ import annotations
@@ -51,6 +55,19 @@ L_UM = 0.15
 ROUTING_LAYER_ROLE = "metal"
 ROUTING_WIDTH_UM = 0.17
 CROSS_BLOCK_LAYER_ROLE = "metal2"
+
+#: The ``routing`` block of every ``klt gen-compose`` request for this cell
+#: family -- the bitcell array's, the sense latch's and the compact
+#: variants' requests all route on the same layer roles at the same width.
+#: Consumers (sense_latch_topology.py, layout/compact/gen_compact.py) hand
+#: `klt` a *copy*, ``dict(COMPOSE_ROUTING)``, never this dict itself, so a
+#: caller mutating its own request can never move the shared default (the
+#: sim/klt_request.py MODELS precedent).
+COMPOSE_ROUTING = {
+    "layer_role": ROUTING_LAYER_ROLE,
+    "width_um": ROUTING_WIDTH_UM,
+    "cross_block_layer_role": CROSS_BLOCK_LAYER_ROLE,
+}
 
 
 def mos_idx(n_cols: int, r: int, c: int, is_rd: bool) -> int:
@@ -214,11 +231,7 @@ def build_compose_request(n_rows: int, n_cols: int, mos_report_path: str) -> dic
             "origins_um": {"mos": {"x": 0.0, "y": 0.0}},
         },
         "connectivity": connectivity,
-        "routing": {
-            "layer_role": ROUTING_LAYER_ROLE,
-            "width_um": ROUTING_WIDTH_UM,
-            "cross_block_layer_role": CROSS_BLOCK_LAYER_ROLE,
-        },
+        "routing": dict(COMPOSE_ROUTING),
         "pins": [{"net": "GND", "block": "mos", "port": "TAP_W"}],
         "options": {
             "cell_name": f"gain_cell_2t_array_{n_rows}x{n_cols}_layout_0",
@@ -227,16 +240,36 @@ def build_compose_request(n_rows: int, n_cols: int, mos_report_path: str) -> dic
     }
 
 
-def build_lvs_reference(n_rows: int, n_cols: int, source_spice_path: str, source_hash: str) -> str:
+def render_array_subckt(n_rows: int, n_cols: int, top: str, header_lines: list[str]) -> str:
+    """Plain-element (M-card) ``.SUBCKT`` netlist of the ``n_rows`` x
+    ``n_cols`` 2T array under subcircuit name ``top``, preceded by
+    ``header_lines`` (the caller's own ``*`` provenance comment block;
+    copied, never appended to). Device order and the ``wl``/``rwl``/``bl``/
+    ``rbl`` pin order follow build_topology, so every consumer renders the
+    identical device set for the same (n_rows, n_cols) -- the one renderer
+    behind ``build_lvs_reference`` below and the compaction variants'
+    references in layout/compact/gen_compact.py."""
     topo = build_topology(n_rows, n_cols)
-    top = f"gain_cell_2t_array_{n_rows}x{n_cols}"
     pins = (
         [f"wl_{r}" for r in range(n_rows)]
         + [f"rwl_{r}" for r in range(n_rows)]
         + [f"bl_{c}" for c in range(n_cols)]
         + [f"rbl_{c}" for c in range(n_cols)]
     )
-    lines = [
+    lines = list(header_lines) + [f".SUBCKT {top} " + " ".join(pins)]
+    for dev in topo["devices"]:
+        lines.append(
+            f"{dev['wr_name']} {dev['sn']} {dev['wl']} {dev['bl']} GND nfet L=0.15U W=0.42U"
+        )
+        lines.append(
+            f"{dev['rd_name']} {dev['rbl']} {dev['sn']} {dev['rwl']} GND nfet L=0.15U W=0.42U"
+        )
+    lines.append(f".ENDS {top}")
+    return "\n".join(lines) + "\n"
+
+
+def build_lvs_reference(n_rows: int, n_cols: int, source_spice_path: str, source_hash: str) -> str:
+    header_lines = [
         "* gain_cell_2t_array.lvs_reference.spice -- GENERATED array-level plain-",
         "* element (schematic-equivalent) LVS reference netlist for issue #34's",
         f"* {n_rows}-row x {n_cols}-column shared-tap bitcell array, mechanically",
@@ -259,27 +292,25 @@ def build_lvs_reference(n_rows: int, n_cols: int, source_spice_path: str, source
         "* top-level .SUBCKT pin here either -- matching design/gain_cell_2t.sch's",
         "* and the single-cell layout's own convention (see array_topology.py's",
         "* module docstring \"Per-cell internal node\").",
-        f".SUBCKT {top} " + " ".join(pins),
     ]
-    for dev in topo["devices"]:
-        lines.append(
-            f"{dev['wr_name']} {dev['sn']} {dev['wl']} {dev['bl']} GND nfet L=0.15U W=0.42U"
-        )
-        lines.append(
-            f"{dev['rd_name']} {dev['rbl']} {dev['sn']} {dev['rwl']} GND nfet L=0.15U W=0.42U"
-        )
-    lines.append(f".ENDS {top}")
-    return "\n".join(lines) + "\n"
+    return render_array_subckt(n_rows, n_cols, f"gain_cell_2t_array_{n_rows}x{n_cols}", header_lines)
+
+
+def lvs_request_dict(gds_file: str, layout_top: str, reference_path: str, reference_top: str) -> dict:
+    """The ``klt lvs`` request comparing layout cell ``layout_top`` in
+    ``gds_file`` against ``.SUBCKT`` ``reference_top`` of ``reference_path``
+    -- a fresh dict per call (never a shared or aliased one), with keys in
+    the order every committed request file in this repo carries them."""
+    return {
+        "layout": {"file": gds_file, "deck": "sky130", "top": layout_top},
+        "reference": {"netlist": reference_path, "top": reference_top},
+    }
 
 
 def build_lvs_request(n_rows: int, n_cols: int, gds_path: str, top_cell: str, reference_path: str) -> dict:
-    return {
-        "layout": {"file": gds_path, "deck": "sky130", "top": top_cell},
-        "reference": {
-            "netlist": reference_path,
-            "top": f"gain_cell_2t_array_{n_rows}x{n_cols}",
-        },
-    }
+    return lvs_request_dict(
+        gds_path, top_cell, reference_path, f"gain_cell_2t_array_{n_rows}x{n_cols}"
+    )
 
 
 def main() -> int:

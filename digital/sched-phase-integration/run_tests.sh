@@ -42,8 +42,8 @@ for tm in $timings; do
       || { echo "[$tm scen=$sc] COMPILE FAILED"; fail=1; continue; }
     out="$(vvp -n "$build/t.vvp")"
     echo "[$tm scen=$sc]"
-    echo "$out" | grep -E '^(KIND|CONFLICT|VIOLATION|OPTIME|TB_RESULT)'
-    echo "$out" | grep -q '^TB_RESULT: PASS' || fail=1
+    grep -E '^(KIND|CONFLICT|VIOLATION|OPTIME|TB_RESULT)' <<<"$out"
+    grep -q '^TB_RESULT: PASS' <<<"$out" || fail=1
   done
 done
 [ "$fail" = 0 ] && echo "ALL PASS" || echo "SOME FAIL"

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Stdlib-only checks for sim/retention/compare_array_c_sn.py (issue #89).
-No ngspice, PDK or klt.
+No ngspice, PDK or klt. Also covers the shared helpers the three retention
+comparison scripts reuse (issue #471): single-cell/baseline loading, the
+append-only --check / --write CLI, and parse-once behaviour.
 
 Run: python3 -I sim/retention/test_compare_array_c_sn.py
 """
@@ -14,10 +16,13 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import compare_array_c_sn as C  # noqa: E402
+import compare_compact_c_sn as CC  # noqa: E402
+import compact_parasitics as CP  # noqa: E402
 import derive_retention as DR  # noqa: E402
 
 RESULTS = HERE / "results"
@@ -146,6 +151,15 @@ class Reduction(Tmp):
         _, nodes = C.reduce_array(p)
         self.assertEqual(C.distribution(nodes)["nodes_tied_at_minimum"], ["sn_0_1", "sn_1_0"])
 
+    def test_report_parsed_once_for_all_nodes(self):
+        # issue #471: the default reader is handed the parsed report, so the
+        # file is not re-read and re-parsed once per storage node
+        p = self.grid({(r, c): 0.5 for r in range(4) for c in range(4)})
+        with mock.patch.object(json, "loads", wraps=json.loads) as loads:
+            _, nodes = C.reduce_array(p)
+        self.assertEqual(len(nodes), 16)
+        self.assertEqual(loads.call_count, 1)
+
     def test_no_storage_nets(self):
         with self.assertRaises(C.ComparisonError):
             C.reduce_array(self.write("a.json", synth_report([net("bl_0", 1.0)])))
@@ -219,6 +233,30 @@ class Baselines(Tmp):
         with self.assertRaises(C.ComparisonError):
             C.baseline_rows(self.dir / "absent.csv", 0.6, "x")
 
+    def test_shared_loader_parses_the_single_report_once(self):
+        # issue #471: the loader both comparison scripts share
+        csv_path = self.write("r.csv", "\n".join([
+            self.HEADER,
+            self.row("2.0", "1.1", "9.9e-06"),
+            self.row("", "0.6", "5.4e-06", "hash sha256:synth"),
+        ]) + "\n")
+        single = self.write("single.json", synth_report([net("sn", 0.5, [("bl", 0.1)])]))
+        with mock.patch.object(json, "loads", wraps=json.loads) as loads:
+            sb = C.load_single_and_baselines(csv_path, {"extract_json": single, "net": "sn"})
+        self.assertEqual(loads.call_count, 1)
+        self.assertEqual(sb["single_path"], single)
+        self.assertEqual(sb["single_net"], "sn")
+        self.assertEqual(sb["single_data"]["top"], "synth")
+        self.assertAlmostEqual(sb["single"]["total_ff"], 0.6)
+        self.assertEqual(sb["single_prov"]["input_content_hash"], "sha256:synth")
+        self.assertEqual((sb["base"]["ratified"][0], sb["base"]["isolated"][0]), (2, 3))
+        self.assertEqual(sb["base"]["ratified"][2]["c_gate_read_transistor_ff"], "0.55")
+        self.assertEqual([sb["ratified"]["source"], sb["isolated"]["source"]],
+                         [f"{C.rel(csv_path)}:2", f"{C.rel(csv_path)}:3"])
+        self.assertAlmostEqual(sb["isolated"]["retention_time_s"], 5.4e-06)
+        with self.assertRaises(C.ComparisonError):
+            C.load_single_and_baselines(csv_path, {"extract_json": single, "net": "sn_9_9"})
+
 
 class CommittedInputs(unittest.TestCase):
     """Recompute from the committed reports: a snapshot of those inputs."""
@@ -235,10 +273,11 @@ class CommittedInputs(unittest.TestCase):
 
     def test_recorded_range_and_limiting_node(self):
         a = self.doc["array"]
-        self.assertAlmostEqual(a["total_ff"]["min"], 0.47362, places=6)
-        self.assertAlmostEqual(a["total_ff"]["max"], 0.502, places=6)
-        self.assertEqual(a["limiting_node"], "sn_3_3")
-        self.assertEqual(a["nodes_tied_at_minimum"], ["sn_3_3"])
+        # klt 0.8.0 regeneration (issue #244); the 20261011 file records the pre-#244 layout
+        self.assertAlmostEqual(a["total_ff"]["min"], 0.538402, places=6)
+        self.assertAlmostEqual(a["total_ff"]["max"], 0.568080, places=6)
+        self.assertEqual(a["limiting_node"], "sn_3_0")
+        self.assertEqual(a["nodes_tied_at_minimum"], ["sn_3_0"])
 
     def test_matches_issue80_summary(self):
         summary = json.loads((C.REPO_ROOT / "layout" / "gain_cell_2t_array.parasitics.summary.json").read_text())
@@ -254,7 +293,7 @@ class CommittedInputs(unittest.TestCase):
     def test_baselines_kept_distinct(self):
         r = self.doc["retention"]
         self.assertAlmostEqual(r["ratified_prelayout"]["retention_time_s"], 1.005989e-05)
-        self.assertAlmostEqual(r["isolated_cell_extracted"]["retention_time_s"], 5.503841e-06)
+        self.assertAlmostEqual(r["isolated_cell_extracted"]["retention_time_s"], 6.116519e-06)
         s = r["array_capacitance_only_sensitivity"]
         self.assertIn("CAPACITANCE-ONLY SENSITIVITY", s["label"])
         self.assertIn("not an array guarantee", s["label"])
@@ -272,13 +311,14 @@ class CommittedInputs(unittest.TestCase):
         self.assertFalse(g["geometry_matched_leakage_evidence_committed"])
 
     def test_committed_comparison_reproduces(self):
+        # Only the newest file reproduces from the current inputs; earlier files are
+        # append-only history of superseded layouts (issue #244 regenerated the GDS).
         files = committed_comparisons()
         self.assertTrue(files, "no committed array_c_sn_comparison_*.json")
-        for f in files:
-            with self.subTest(f=f.name):
-                committed = json.loads(f.read_text())
-                doc = C.build(retention_as_of=committed["generated_utc"])
-                self.assertEqual(C.strip_volatile(committed), json.loads(json.dumps(C.strip_volatile(doc))))
+        f = files[-1]
+        committed = json.loads(f.read_text())
+        doc = C.build(retention_as_of=committed["generated_utc"])
+        self.assertEqual(C.strip_volatile(committed), json.loads(json.dumps(C.strip_volatile(doc))))
 
     def test_check_cli(self):
         files = committed_comparisons()
@@ -293,13 +333,86 @@ class CommittedInputs(unittest.TestCase):
                 self.assertEqual(C.main(["--check", str(p)]), 1)
 
 
+class AppendOnlyCli(Tmp):
+    """The shared --check / --write helpers (issue #471) behind the three comparison CLIs."""
+
+    def doc(self):
+        return {"generated_utc": "2026-11-01T00:00:00+00:00", "repo_git_sha": "abc", "value": 1}
+
+    def test_check_ignores_volatile_keys(self):
+        recomputed = {**self.doc(), "generated_utc": "2026-12-31T23:59:59+00:00", "repo_git_sha": "def"}
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(C.check_doc("f.json", self.doc(), recomputed), 0)
+        self.assertIn("OK: f.json reproduces from the committed inputs", out.getvalue())
+
+    def test_check_reports_drift(self):
+        with redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(C.check_doc("f.json", self.doc(), {**self.doc(), "value": 2}), 1)
+        self.assertIn("DRIFT: f.json does not match a recomputation from the committed inputs", err.getvalue())
+
+    def test_check_with_no_volatile_keys_compares_everything(self):
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(C.check_doc("f.json", self.doc(), {**self.doc(), "repo_git_sha": "def"}, volatile_keys=()), 1)
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(C.check_doc("f.json", self.doc(), self.doc(), volatile_keys=()), 0)
+
+    def test_strip_volatile_keeps_its_default_keys(self):
+        self.assertEqual(C.strip_volatile(self.doc()), {"value": 1})
+        self.assertEqual(C.strip_volatile(self.doc(), ("value",)), {"generated_utc": "2026-11-01T00:00:00+00:00",
+                                                                     "repo_git_sha": "abc"})
+
+    def test_write_new_timestamped_file(self):
+        doc = {"generated_utc": "2026-11-01T00:00:00+00:00", "value": 1}
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(C.write_timestamped(self.dir, "cmp_", doc), 0)
+        out_path = self.dir / "cmp_20261101T000000Z.json"
+        self.assertEqual(out_path.read_text(), json.dumps(doc, indent=1) + "\n")
+        self.assertIn("wrote ", out.getvalue())
+
+    def test_write_refuses_to_overwrite(self):
+        doc = {"generated_utc": "2026-11-01T00:00:00+00:00", "value": 1}
+        out_path = self.dir / "cmp_20261101T000000Z.json"
+        out_path.write_text("ORIGINAL")
+        with redirect_stderr(io.StringIO()) as err:
+            self.assertEqual(C.write_timestamped(self.dir, "cmp_", doc), 1)
+        self.assertEqual(out_path.read_text(), "ORIGINAL")
+        self.assertIn(f"ERROR: {out_path} exists; results are append-only", err.getvalue())
+
+
+class CompactBuildParsesOnce(unittest.TestCase):
+    """issue #471: compare_compact_c_sn.build() loads each JSON once and hands the parsed
+    dict to node_table / the default reader (CA.load_report's validation included). Kept
+    here because test_compare_compact_c_sn.py is reserved by #467."""
+
+    def test_build_parses_each_json_once(self):
+        latest = sorted(RESULTS.glob(f"{CC.OUTPUT_PREFIX}*.json"))[-1]
+        committed = json.loads(latest.read_text())
+        leak = CC.REPO_ROOT / committed["inputs"]["leakage_summary"]["path"]
+        with mock.patch.object(json, "loads", wraps=json.loads) as loads, \
+                mock.patch.object(CP, "sn_entries", wraps=CP.sn_entries) as sn_entries:
+            doc = CC.build(leak, retention_as_of=committed["generated_utc"])
+        self.assertEqual(loads.call_count, 5)  # leakage summary, single cell, three layouts
+        self.assertEqual(sn_entries.call_count, 3)
+        self.assertEqual(list(doc["layouts"]), ["uniform_grid", "compact_v2", "compact_v1"])
+        with redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(C.check_doc(latest, committed, doc), 0)
+        self.assertIn("reproduces from the committed inputs", out.getvalue())
+
+    def test_node_table_validates_the_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            bad = Path(d) / "np.json"
+            bad.write_text(json.dumps({"provenance": {}}))
+            with self.assertRaises(C.ComparisonError):
+                CC.node_table(bad)
+
+
 class DefaultPathUntouched(unittest.TestCase):
     def test_default_source_is_isolated_cell(self):
         src = DR.EXTRACTED_C_SN_SOURCES["2T-min"]
         self.assertEqual(src["extract_json"].name, "gain_cell_2t.extract.parasitics.json")
         self.assertEqual(src["net"], "sn")
         total, _ = DR.load_extracted_c_sn(src["extract_json"], src["net"])
-        self.assertAlmostEqual(total, 0.605354, places=6)
+        self.assertAlmostEqual(total, 0.672741, places=6)
 
 
 if __name__ == "__main__":

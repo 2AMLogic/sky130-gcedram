@@ -1,0 +1,30 @@
+{
+  "engine": "klayout",
+  "portable_paths": true,
+  "layout": {
+    "file": "run/gc_ctrl_top.gds",
+    "top": "gc_ctrl_top",
+    "deck": "sky130",
+    "abstract_cells": "sky130_fd_sc_hd__*",
+    "abstract_cell_lef": "$PDK_ROOT/sky130A/libs.ref/sky130_fd_sc_hd/lef/sky130_fd_sc_hd.lef",
+    "def_pins": "run/gc_ctrl_top.def",
+    "rename_declared_pins": true
+  },
+  "reference": {
+    "netlist": "run/gc_ctrl_top.v",
+    "top": "gc_ctrl_top",
+    "form": "gate-level-verilog",
+    "pdk": "sky130A",
+    "library": "sky130_fd_sc_hd"
+  },
+  "options": {
+    "power_connectivity": {
+      "expected_nets": {
+        "VPWR": "VDD",
+        "VPB": "VDD",
+        "VGND": "VSS",
+        "VNB": "VSS"
+      }
+    }
+  }
+}

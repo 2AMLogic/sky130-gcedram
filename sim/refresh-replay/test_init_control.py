@@ -5,9 +5,13 @@ Run: python3 -I sim/refresh-replay/test_init_control.py
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
+import io
 import json
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -17,6 +21,7 @@ import analyze_init_control as A  # noqa: E402
 import gen_init_control as C  # noqa: E402
 import gen_refresh_replay as GR  # noqa: E402
 import replay_lib as L  # noqa: E402
+from _evidence_common import fmt_g6  # noqa: E402
 from test_refresh_replay import golden  # noqa: E402
 
 
@@ -61,7 +66,7 @@ class Generator(unittest.TestCase):
         for i in self.insts:
             if i["regime"] == "legacy" and i["kind"] != "ref":
                 self.assertEqual(C.ic_tokens(self.deck, i["name"]).get("rwls_@"), None, i["name"])     # legacy: NO pin IC
-                self.assertEqual(C.ic_tokens(self.deck, i["name"])["sn_@_0"], GR.S._fmt(i["sn"]))
+                self.assertEqual(C.ic_tokens(self.deck, i["name"])["sn_@_0"], fmt_g6(i["sn"]))
 
     def test_every_instance_changes_only_its_regime_declared_items(self):
         for n, c in self.check.items():
@@ -96,7 +101,7 @@ class Generator(unittest.TestCase):
         # init negative control: a prep write sneaking back in
         self._flagged(nw, "\n".join(ln.replace("pwl(0.0000e+00 0 ", "pwl(0.0000e+00 0 1.0000e-09 0 1.1000e-09 {VDD} 2.1000e-08 {VDD} 2.1100e-08 0 ")
                                     if ln.startswith(f"vww_{nw} ") else ln for ln in lines))
-        # physical: ONLY the latch-header enable (venb_) edge moved -- ven_ and every NODE_OF source untouched
+        # physical: ONLY the latch-header enable (venb_) edge moved -- ven_ and every SRC_NODE_MAP source untouched
         venb = next(ln for ln in lines if ln.startswith(f"venb_{pw} "))
         pts = venb.split(None, 3)[3]
         self._flagged(pw, "\n".join(venb.replace(pts, pts.replace("3.5000e-08", "3.6500e-08", 1)) if ln == venb else ln for ln in lines))
@@ -151,6 +156,19 @@ class Generator(unittest.TestCase):
         self.assertEqual([n for n in names if n != n.lower()], [])       # klayout-tools#2914: lower case only
         t_stop = float(req["analysis"]["args"].split()[1].rstrip("n"))
         self.assertGreater(t_stop, max(i["t_settle_ns"] for i in self.insts))
+
+    def test_explicit_pin_ic_cards_carry_four_per_card(self):
+        lines = self.deck.splitlines()
+        k = lines.index("* explicit idle-high RWL pin initial conditions (pin_ic and physical regimes ONLY; legacy has none)")
+        cards = [ln for ln in lines[k + 1:] if ln]
+        n_ic = sum(1 for i in self.insts if i["pin_ic"])                              # S.ic_lines(..., per_line=4), the shared chunker (#456)
+        self.assertEqual([len(c.split()) - 1 for c in cards], [4] * (n_ic // 4) + ([n_ic % 4] if n_ic % 4 else []))
+        self.assertTrue(all(c.startswith(".ic v(rwls_") for c in cards))
+
+    def test_verifier_uses_the_shared_source_map_and_split(self):
+        """#459: SRC / NODE_OF / _split live in replay_lib (SRC_PREFIXES / SRC_NODE_MAP / split_inst_lines)."""
+        for name in ("SRC", "NODE_OF", "_split", "hashlib"):
+            self.assertTrue(name not in vars(C), f"gen_init_control defines its own {name} -- use replay_lib")
 
 
 def synth(man, pre=None, dec=None, snend=None, status="pass", sn_ref=1.3):
@@ -210,6 +228,14 @@ class Analysis(unittest.TestCase):
         self.assertEqual(v["failure_reason"], "sense_incorrect")
         self.assertNotIn("op1_0.9", v["restore_among_sense_correct_patterns"])
         self.assertEqual(A.ratio_hides_sense(list(rows.values())), [n + "@tt/27"])
+
+    def test_outcome_vocabulary_comes_from_the_shared_classifier(self):
+        """``outcome``/``failure_reason`` must classify through replay_lib, not a local copy that could drift from the
+        driver-sweep bench (#287). The branch table itself is exercised in test_refresh_replay.py; the assertions in
+        test_incorrect_sense_is_never_hidden_by_a_restore_ratio / ..._simulator_error_never_passes are the wiring check."""
+        self.assertIs(A.L.failure_reason, L.failure_reason)
+        local = sorted(n for n in ("outcome", "reason", "failure_reason") if n in vars(A))
+        self.assertEqual(local, [], f"analyze_init_control defines its own {local} -- classify through replay_lib instead")
 
     def test_unresolved_decision_is_not_correct_and_simulator_error_never_passes(self):
         n = self.n[("rtl_hold", "op0", 0.0)]
@@ -288,6 +314,73 @@ class Analysis(unittest.TestCase):
         self.assertTrue(d["pin_ic_minus_legacy_pre_read"]["within_documented"])
         rows[0]["sense_correct"] = False                      # an extra failure at tt/27 -> no longer the documented set
         self.assertFalse(A.documented_claims(rows, results)["pin_ic_stored1_0p9_sense_failures"]["reproduced"])
+
+    def test_reproduction_reproduces_the_committed_blocks(self):
+        """#459: both prior-run checks go through replay_lib.compare_prior_results; on the committed results they must give the
+        committed blocks byte for byte (evidence the pre-refactor analyzer produced)."""
+        s = json.loads((HERE / "init_control_results" / "20261010T163500Z" / "summary.json").read_text())
+        self.assertEqual(A.reproduction(s["results"]), s["reproduction"])
+
+    def test_analyzer_uses_the_shared_pattern_key_prior_paths_and_hash_helper(self):
+        for name in ("pat", "PRIOR_131", "PRIOR_134", "hashlib"):
+            self.assertTrue(name not in vars(A), f"analyze_init_control defines its own {name} -- use replay_lib")
+        self.assertIs(A.L.pattern_key, L.pattern_key)
+
+
+class AnalyzerCli(unittest.TestCase):
+    def test_out_dir_reanalysis_writes_once_then_refuses(self):
+        src = HERE / "init_control_results" / "20261010T163500Z"
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            rd = tmp / "recorded"
+            rd.mkdir()
+            for f in ("manifest.json", "consistency_check.json", "klt_report.json.gz"):
+                shutil.copy2(src / f, rd / f)
+            out = tmp / "re"
+            with contextlib.redirect_stdout(io.StringIO()) as o:
+                self.assertEqual(A.main([str(rd), "--out-dir", str(out)]), 0)
+            self.assertEqual(o.getvalue(), f"wrote {out / 'points.csv'} and {out / 'summary.json'}\n")
+            self.assertEqual(sorted(p.name for p in rd.iterdir()), ["consistency_check.json", "klt_report.json.gz", "manifest.json"])   # run dir untouched
+            self.assertEqual(sorted(p.name for p in out.iterdir()), ["points.csv", "summary.json"])
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(A.main([str(rd), "--out-dir", str(out)]), 2)
+            self.assertEqual(err.getvalue(), f"refusing to overwrite existing evidence file {out / 'points.csv'}\n")
+
+
+class ManifestCsnProvenanceJson(unittest.TestCase):
+    """Issue #323: c_sn_provenance must be emitted as a JSON object whose
+    extract_json_path is repo-root-relative (machine-independent), not a
+    str(prov) repr embedding this worktree's absolute path. Asserted on a
+    freshly generated manifest only -- the committed runs carry the old
+    repr-string form and sim/ evidence is append-only."""
+
+    def test_fresh_manifest_records_c_sn_provenance_as_repo_relative_object(self):
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            trace = tmp / "trace.json"
+            trace.write_text(json.dumps(golden()))
+            rc = C.main([str(trace), "--results-dir", str(tmp / "out"), "--run-id", "probe"])
+            self.assertEqual(rc, 0)
+            man = json.loads((tmp / "out" / "probe" / "manifest.json").read_text())
+            prov = man["assumptions"]["c_sn_provenance"]
+            self.assertIsInstance(prov, dict)
+            self.assertEqual(prov["extract_json_path"], "layout/gain_cell_2t.extract.parasitics.json")
+            for k in ("klt_version", "input_content_hash", "ground_c_ff", "coupling_c_ff", "coupled_nets"):
+                self.assertIn(k, prov)
+            self.assertNotIn(str(HERE.parent.parent), json.dumps(man["assumptions"]))
+
+    def test_fresh_manifest_pins_the_written_deck_and_request_files(self):
+        """``deck_sha256`` / ``request_sha256`` are the hashes of the files the generator wrote (#459: taken from the written files
+        through the shared ``sha256_hex``), so a re-read of the run directory verifies them."""
+        with tempfile.TemporaryDirectory() as td:
+            tmp = Path(td)
+            trace = tmp / "trace.json"
+            trace.write_text(json.dumps(golden()))
+            self.assertEqual(C.main([str(trace), "--results-dir", str(tmp / "out"), "--run-id", "probe"]), 0)
+            run = tmp / "out" / "probe"
+            man = json.loads((run / "manifest.json").read_text())
+            self.assertEqual(man["deck_sha256"], hashlib.sha256((run / "init_control.spice").read_bytes()).hexdigest())
+            self.assertEqual(man["request_sha256"], hashlib.sha256((run / "request.json").read_bytes()).hexdigest())
 
 
 class Committed(unittest.TestCase):

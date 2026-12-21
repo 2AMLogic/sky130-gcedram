@@ -5,13 +5,17 @@ Run: python3 -I sim/leakage/test_geometry_leakage.py
 """
 from __future__ import annotations
 
+import contextlib
 import copy
 import csv
+import gzip
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -127,7 +131,7 @@ class Analysis(unittest.TestCase):
     def test_ok(self):
         pts = A.extract_points(synth_report())
         self.assertEqual(len(pts), 15)
-        rows = A.build_rows(pts, legacy_rows(), P)
+        rows = A.build_rows(pts, legacy_rows())
         self.assertEqual(len(rows), 15)
         self.assertAlmostEqual(float(rows[0]["ratio_vs_historical"]), 2.0)
         self.assertAlmostEqual(float(rows[0]["ratio_vs_control"]), 2.0)
@@ -182,18 +186,18 @@ class Analysis(unittest.TestCase):
         extra = [dict(legacy_rows()[0], timestamp_utc="T1", ileak_a="3.0e-11")]
         pts = A.extract_points(synth_report())
         with self.assertRaisesRegex(A.AnalysisError, "ambiguous"):
-            A.build_rows(pts, legacy_rows(extra), P)
-        b = A.select_baseline(legacy_rows(extra), "tt", -40, P, timestamp="T1")
+            A.build_rows(pts, legacy_rows(extra))
+        b = A.select_baseline(legacy_rows(extra), "tt", -40, timestamp="T1")
         self.assertEqual(b["ileak_a"], "3.0e-11")
 
     def test_missing_baseline_and_bad_denominator(self):
         pts = A.extract_points(synth_report())
         with self.assertRaisesRegex(A.AnalysisError, "no historical row"):
-            A.build_rows(pts, legacy_rows()[1:], P)
+            A.build_rows(pts, legacy_rows()[1:])
         rows = legacy_rows()
         rows[0]["ileak_a"] = "0"
         with self.assertRaisesRegex(A.AnalysisError, "positive"):
-            A.build_rows(pts, rows, P)
+            A.build_rows(pts, rows)
 
     def test_worst_case_is_computed(self):
         def hot(r):
@@ -201,7 +205,7 @@ class Analysis(unittest.TestCase):
                 if (c["process"], c["temperature_c"]) == ("ss", 27):
                     c["measurements"][0]["value"] = 5e-10
         rep = synth_report(hot)
-        rows = A.build_rows(A.extract_points(rep), legacy_rows(), P)
+        rows = A.build_rows(A.extract_points(rep), legacy_rows())
         s = A.summarize(rows, rep, G.load_geometry(), {})
         self.assertEqual((s["worst_case_extracted"]["corner"], s["worst_case_extracted"]["temp_c"]), ("ss", 27))
 
@@ -217,7 +221,7 @@ class Analysis(unittest.TestCase):
                 committed = list(csv.DictReader(f))
             baseline_ts = {r["historical_timestamp_utc"] for r in committed}
             self.assertEqual(len(baseline_ts), 1)
-            rows = A.build_rows(A.extract_points(rep), A.load_legacy(), P, baseline_ts.pop())
+            rows = A.build_rows(A.extract_points(rep), A.load_legacy(), baseline_ts.pop())
             self.assertEqual([{k: str(v) for k, v in r.items()} for r in rows], committed)
             summ = json.loads((RES / f"geom_leakage_summary_{run}.json").read_text())
             self.assertEqual(summ["n_points"], 15)
@@ -232,6 +236,34 @@ class Analysis(unittest.TestCase):
             (Path(d) / "geom_leakage_points_X.csv").write_text("keep")
             self.assertEqual(A.main([str(rp)]), 2)
             self.assertEqual((Path(d) / "geom_leakage_points_X.csv").read_text(), "keep")
+
+
+class GzipReport(unittest.TestCase):
+    """Issue #500: a ``.json.gz`` report reduces like the plain ``.json`` one. The ``.stem`` run-id parse used to
+    leave ``.json`` inside every output name and the plain-text read could not decompress the report."""
+
+    def test_new_outputs_name_the_run_without_the_json_suffix(self):
+        with tempfile.TemporaryDirectory() as d:
+            outs = A.new_outputs(Path(d) / "klt_report_X.json.gz", "geom_leakage")
+            self.assertEqual([p.name for p in outs], ["geom_leakage_points_X.csv", "geom_leakage_summary_X.json"])
+
+    def test_main_reduces_a_gzipped_report_to_the_committed_points(self):
+        report = sorted(p for p in RES.glob("klt_report_*.json")
+                        if (lambda r: r.get("status") == "pass" and current_pin_report(r))(json.loads(p.read_text())))[-1]
+        run = report.stem.split("klt_report_", 1)[1]
+        points = RES / f"geom_leakage_points_{run}.csv"
+        timestamps = {r["historical_timestamp_utc"] for r in csv.DictReader(points.open(newline=""))}
+        self.assertEqual(len(timestamps), 1)
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(A, "rel_path", str):   # outside the repo
+            gz = Path(d) / f"klt_report_{run}.json.gz"
+            gz.write_bytes(gzip.compress(report.read_bytes()))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(A.main([str(gz), "--baseline-timestamp", timestamps.pop()]), 0)
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()),
+                             sorted([gz.name, points.name, f"geom_leakage_summary_{run}.json"]))
+            self.assertEqual((Path(d) / points.name).read_bytes(), points.read_bytes())
+            summary = json.loads((Path(d) / f"geom_leakage_summary_{run}.json").read_text())
+            self.assertEqual(summary["files"]["report"], str(gz))
 
 
 if __name__ == "__main__":

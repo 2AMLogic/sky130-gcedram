@@ -1,0 +1,2147 @@
+{
+ "run_id": "20261202T045915Z",
+ "status": "PROPOSED_OPERATING_RANGE_NOT_RATIFIED",
+ "scope": "27 C and 125 C, tt/ss/ff/sf/fs global corners, VDD=1.8 V, per spec/operating-range-decision-PROPOSED.md",
+ "klt_status": "pass",
+ "corner_count": 10,
+ "batch_job_id": "klt-sim-a790fc653325",
+ "batch_instance_type": "c7i.4xlarge",
+ "netlist_sha256": "2062d935db907b8ca8f72419b59b1a74d8b540a80d602e6a49b40fa623ea48ad",
+ "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+ "engine_version": "47",
+ "startup": {
+  "tran_args": "10p 40n 0 50p",
+  "basis": "operating point: the .ic levels are held during it, then released (no uic); the labelled .ic level is the PRE-READ level",
+  "stored_level_axis": "pre-read (the labelled .ic level; vsn_t0 and vsn_preread record it per instance)",
+  "vsn_node": "selected row (row 0, on rwl_sel)",
+  "vsn_instants_s": {
+   "t0": 0.0,
+   "preread": 9.5e-09,
+   "sense": 2e-08,
+   "end": 4e-08
+  },
+  "disturb_definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant"
+ },
+ "deck": {
+  "id": "default",
+  "kind": "stage",
+  "opstart_deck": "sim/sense-opstart/sense_stage_opstart.spice",
+  "opstart_deck_sha256": "2062d935db907b8ca8f72419b59b1a74d8b540a80d602e6a49b40fa623ea48ad",
+  "opstart_request": "sim/sense-opstart/request_opstart.json",
+  "uic_deck": "sim/sense-stage/sense_stage.spice",
+  "uic_deck_sha256": "0b206f40dfa293671653564b3198ade76799fcd2ad2ae7f099563e097425dfe2",
+  "uic_request": "sim/sense-stage/request.json",
+  "uic_run_id": "20261115T115315Z",
+  "uic_summary": "sim/sense-stage/results/sense_summary_20261115T115315Z.json",
+  "circuit_body_identical_modulo_comments": true
+ },
+ "assumptions": {
+  "t_window_s": 5e-09,
+  "resolve_v": 0.9,
+  "c_rbl_f": 1e-14,
+  "vrbl_v": 0.9,
+  "dvref_v": [
+   0.02,
+   0.05,
+   0.1,
+   0.2
+  ],
+  "t_en_after_select_s": 1e-08,
+  "t_stop_s": 4e-08,
+  "n_rows": 4,
+  "all_four_rows_at_one_level": true
+ },
+ "claims": {
+  "mismatch_or_offset_yield_validated": false,
+  "supply_tolerance_studied": false,
+  "extracted_c_rbl": false,
+  "spec_changed": false,
+  "stored_level_axis_is_preread": true,
+  "uic_evidence_untouched": true
+ },
+ "corners": [
+  {
+   "corner": "tt",
+   "temp_c": 27,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.0851,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.4058,
+   "stage_min_resolved_abs_din_mv_plus": 1.0848,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.4057,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.7,
+     "sn1_highest_failing_level_below_v": 0.65,
+     "din_at_min_resolvable_v": -0.00700208,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.027,
+     "tdec_at_min_resolvable_ns": 0.3206,
+     "sense_time_ns_at_1p0V": 0.0594,
+     "phase3_stored1_after_write_min_v": 1.027961,
+     "usable_dv_sn_lower_bound_v": 0.328,
+     "usable_dv_sn_upper_bound_v": 0.378,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7,
+      "sense_v": 0.5514,
+      "end_v": 0.4861,
+      "disturb_v": 0.1486
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.55,
+      "usable_dv_sn_v": [
+       0.478,
+       0.528
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": 0.0014
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.75,
+     "sn1_highest_failing_level_below_v": 0.7,
+     "din_at_min_resolvable_v": -0.0256715,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0757,
+     "tdec_at_min_resolvable_ns": 0.2469,
+     "sense_time_ns_at_1p0V": 0.0632,
+     "phase3_stored1_after_write_min_v": 1.027961,
+     "usable_dv_sn_lower_bound_v": 0.278,
+     "usable_dv_sn_upper_bound_v": 0.328,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7501,
+      "sense_v": 0.5944,
+      "end_v": 0.5331,
+      "disturb_v": 0.1557
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.6,
+      "usable_dv_sn_v": [
+       0.428,
+       0.478
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0056
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.8,
+     "sn1_highest_failing_level_below_v": 0.75,
+     "din_at_min_resolvable_v": -0.0811676,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.1812,
+     "tdec_at_min_resolvable_ns": 0.1928,
+     "sense_time_ns_at_1p0V": 0.0698,
+     "phase3_stored1_after_write_min_v": 1.027961,
+     "usable_dv_sn_lower_bound_v": 0.228,
+     "usable_dv_sn_upper_bound_v": 0.278,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8001,
+      "sense_v": 0.6325,
+      "end_v": 0.5796,
+      "disturb_v": 0.1676
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.65,
+      "usable_dv_sn_v": [
+       0.378,
+       0.428
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0175
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.85,
+     "sn1_highest_failing_level_below_v": 0.8,
+     "din_at_min_resolvable_v": -0.155755,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.3558,
+     "tdec_at_min_resolvable_ns": 0.1608,
+     "sense_time_ns_at_1p0V": 0.0843,
+     "phase3_stored1_after_write_min_v": 1.027961,
+     "usable_dv_sn_lower_bound_v": 0.178,
+     "usable_dv_sn_upper_bound_v": 0.228,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8502,
+      "sense_v": 0.6651,
+      "end_v": 0.6257,
+      "disturb_v": 0.185
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.7,
+      "usable_dv_sn_v": [
+       0.328,
+       0.378
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0349
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.328,
+     0.378
+    ],
+    "ratio_to_vdd_half": [
+     0.364,
+     0.42
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1334,
+    "cell1_max_v": 0.2461,
+    "at_sn_1p0v_v": [
+     0.2225,
+     0.2226
+    ],
+    "at_sn_0p9v_v": [
+     0.2064,
+     0.2065
+    ],
+    "at_written_level": {
+     "written_min_v": 1.027961,
+     "swept_label_v": 1.05,
+     "disturb_v": [
+      0.2282,
+      0.2283
+     ]
+    },
+    "cell0_v": [
+     0.1239,
+     0.1272
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0002,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0164,
+     0.0165
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.478,
+     0.528
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.5867,
+    "opstart": 0.42
+   }
+  },
+  {
+   "corner": "tt",
+   "temp_c": 125,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.1575,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.3527,
+   "stage_min_resolved_abs_din_mv_plus": 1.1579,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.3526,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.6,
+     "sn1_highest_failing_level_below_v": 0.55,
+     "din_at_min_resolvable_v": -0.00680304,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0268,
+     "tdec_at_min_resolvable_ns": 0.2729,
+     "sense_time_ns_at_1p0V": 0.0561,
+     "phase3_stored1_after_write_min_v": 1.123083,
+     "usable_dv_sn_lower_bound_v": 0.5231,
+     "usable_dv_sn_upper_bound_v": 0.5731,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.6,
+      "sense_v": 0.4513,
+      "end_v": 0.3858,
+      "disturb_v": 0.1487
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.45,
+      "usable_dv_sn_v": [
+       0.6731,
+       0.7231
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": 0.0013
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.65,
+     "sn1_highest_failing_level_below_v": 0.6,
+     "din_at_min_resolvable_v": -0.0102368,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0602,
+     "tdec_at_min_resolvable_ns": 0.2522,
+     "sense_time_ns_at_1p0V": 0.0593,
+     "phase3_stored1_after_write_min_v": 1.123083,
+     "usable_dv_sn_lower_bound_v": 0.4731,
+     "usable_dv_sn_upper_bound_v": 0.5231,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.6501,
+      "sense_v": 0.4954,
+      "end_v": 0.4325,
+      "disturb_v": 0.1547
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.5,
+      "usable_dv_sn_v": [
+       0.6231,
+       0.6731
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0046
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.7,
+     "sn1_highest_failing_level_below_v": 0.65,
+     "din_at_min_resolvable_v": -0.0293182,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.1293,
+     "tdec_at_min_resolvable_ns": 0.2102,
+     "sense_time_ns_at_1p0V": 0.065,
+     "phase3_stored1_after_write_min_v": 1.123083,
+     "usable_dv_sn_lower_bound_v": 0.4231,
+     "usable_dv_sn_upper_bound_v": 0.4731,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7001,
+      "sense_v": 0.5364,
+      "end_v": 0.4789,
+      "disturb_v": 0.1637
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.55,
+      "usable_dv_sn_v": [
+       0.5731,
+       0.6231
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0136
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.75,
+     "sn1_highest_failing_level_below_v": 0.7,
+     "din_at_min_resolvable_v": -0.0476487,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.2476,
+     "tdec_at_min_resolvable_ns": 0.1936,
+     "sense_time_ns_at_1p0V": 0.0777,
+     "phase3_stored1_after_write_min_v": 1.123083,
+     "usable_dv_sn_lower_bound_v": 0.3731,
+     "usable_dv_sn_upper_bound_v": 0.4231,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7502,
+      "sense_v": 0.5732,
+      "end_v": 0.525,
+      "disturb_v": 0.177
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.6,
+      "usable_dv_sn_v": [
+       0.5231,
+       0.5731
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0268
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.5231,
+     0.5731
+    ],
+    "ratio_to_vdd_half": [
+     0.581,
+     0.637
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1338,
+    "cell1_max_v": 0.2535,
+    "at_sn_1p0v_v": [
+     0.231,
+     0.2311
+    ],
+    "at_sn_0p9v_v": [
+     0.2202,
+     0.2203
+    ],
+    "at_written_level": {
+     "written_min_v": 1.123083,
+     "swept_label_v": 1.1,
+     "disturb_v": [
+      0.2422,
+      0.2424
+     ]
+    },
+    "cell0_v": [
+     0.1115,
+     0.1247
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0007,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0177,
+     0.0177
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.6731,
+     0.7231
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.8034,
+    "opstart": 0.6368
+   }
+  },
+  {
+   "corner": "ss",
+   "temp_c": 27,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.0642,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.54,
+   "stage_min_resolved_abs_din_mv_plus": 1.0638,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.5399,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.8,
+     "sn1_highest_failing_level_below_v": 0.75,
+     "din_at_min_resolvable_v": -0.0373611,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0574,
+     "tdec_at_min_resolvable_ns": 0.2916,
+     "sense_time_ns_at_1p0V": 0.0685,
+     "phase3_stored1_after_write_min_v": 0.9605081,
+     "usable_dv_sn_lower_bound_v": 0.1605,
+     "usable_dv_sn_upper_bound_v": 0.2105,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8,
+      "sense_v": 0.6543,
+      "end_v": 0.5947,
+      "disturb_v": 0.1458
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.65,
+      "usable_dv_sn_v": [
+       0.3105,
+       0.3605
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": 0.0043
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.8,
+     "sn1_highest_failing_level_below_v": 0.75,
+     "din_at_min_resolvable_v": -0.00641627,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0564,
+     "tdec_at_min_resolvable_ns": 0.4131,
+     "sense_time_ns_at_1p0V": 0.0721,
+     "phase3_stored1_after_write_min_v": 0.9605081,
+     "usable_dv_sn_lower_bound_v": 0.1605,
+     "usable_dv_sn_upper_bound_v": 0.2105,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8,
+      "sense_v": 0.6543,
+      "end_v": 0.5947,
+      "disturb_v": 0.1457
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.7,
+      "usable_dv_sn_v": [
+       0.2605,
+       0.3105
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.1,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0457
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.85,
+     "sn1_highest_failing_level_below_v": 0.8,
+     "din_at_min_resolvable_v": -0.0419733,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.142,
+     "tdec_at_min_resolvable_ns": 0.2869,
+     "sense_time_ns_at_1p0V": 0.0788,
+     "phase3_stored1_after_write_min_v": 0.9605081,
+     "usable_dv_sn_lower_bound_v": 0.1105,
+     "usable_dv_sn_upper_bound_v": 0.1605,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.85,
+      "sense_v": 0.6942,
+      "end_v": 0.6413,
+      "disturb_v": 0.1558
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.7,
+      "usable_dv_sn_v": [
+       0.2605,
+       0.3105
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0058
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.9,
+     "sn1_highest_failing_level_below_v": 0.85,
+     "din_at_min_resolvable_v": -0.0888388,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.2888,
+     "tdec_at_min_resolvable_ns": 0.2371,
+     "sense_time_ns_at_1p0V": 0.0948,
+     "phase3_stored1_after_write_min_v": 0.9605081,
+     "usable_dv_sn_lower_bound_v": 0.0605,
+     "usable_dv_sn_upper_bound_v": 0.1105,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.9001,
+      "sense_v": 0.7293,
+      "end_v": 0.6872,
+      "disturb_v": 0.1708
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.75,
+      "usable_dv_sn_v": [
+       0.2105,
+       0.2605
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0207
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "50mV",
+    "usable_dv_sn_v": [
+     0.1605,
+     0.2105
+    ],
+    "ratio_to_vdd_half": [
+     0.178,
+     0.234
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1256,
+    "cell1_max_v": 0.2307,
+    "at_sn_1p0v_v": [
+     0.2062,
+     0.2069
+    ],
+    "at_sn_0p9v_v": [
+     0.1708,
+     0.1711
+    ],
+    "at_written_level": {
+     "written_min_v": 0.9605081,
+     "swept_label_v": 0.95,
+     "disturb_v": [
+      0.1903,
+      0.1905
+     ]
+    },
+    "cell0_v": [
+     0.1166,
+     0.1196
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0001,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0157,
+     0.0163
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.3105,
+     0.3605
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.4006,
+    "opstart": 0.2339
+   }
+  },
+  {
+   "corner": "ss",
+   "temp_c": 125,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.1323,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.4272,
+   "stage_min_resolved_abs_din_mv_plus": 1.1324,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.4271,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.7,
+     "sn1_highest_failing_level_below_v": 0.65,
+     "din_at_min_resolvable_v": -0.0247678,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0448,
+     "tdec_at_min_resolvable_ns": 0.2608,
+     "sense_time_ns_at_1p0V": 0.0618,
+     "phase3_stored1_after_write_min_v": 1.048223,
+     "usable_dv_sn_lower_bound_v": 0.3482,
+     "usable_dv_sn_upper_bound_v": 0.3982,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7,
+      "sense_v": 0.5558,
+      "end_v": 0.4949,
+      "disturb_v": 0.1442
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.55,
+      "usable_dv_sn_v": [
+       0.4982,
+       0.5482
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": 0.0058
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.75,
+     "sn1_highest_failing_level_below_v": 0.7,
+     "din_at_min_resolvable_v": -0.0528109,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.1028,
+     "tdec_at_min_resolvable_ns": 0.2201,
+     "sense_time_ns_at_1p0V": 0.0657,
+     "phase3_stored1_after_write_min_v": 1.048223,
+     "usable_dv_sn_lower_bound_v": 0.2982,
+     "usable_dv_sn_upper_bound_v": 0.3482,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7501,
+      "sense_v": 0.5981,
+      "end_v": 0.5415,
+      "disturb_v": 0.152
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.6,
+      "usable_dv_sn_v": [
+       0.4482,
+       0.4982
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0019
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.75,
+     "sn1_highest_failing_level_below_v": 0.7,
+     "din_at_min_resolvable_v": 0.00361151,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0964,
+     "tdec_at_min_resolvable_ns": 0.3997,
+     "sense_time_ns_at_1p0V": 0.0723,
+     "phase3_stored1_after_write_min_v": 1.048223,
+     "usable_dv_sn_lower_bound_v": 0.2982,
+     "usable_dv_sn_upper_bound_v": 0.3482,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7501,
+      "sense_v": 0.5983,
+      "end_v": 0.5415,
+      "disturb_v": 0.1518
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.65,
+      "usable_dv_sn_v": [
+       0.3982,
+       0.4482
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.1,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0517
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.8,
+     "sn1_highest_failing_level_below_v": 0.75,
+     "din_at_min_resolvable_v": 0.000183805,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.1998,
+     "tdec_at_min_resolvable_ns": 0.3145,
+     "sense_time_ns_at_1p0V": 0.0869,
+     "phase3_stored1_after_write_min_v": 1.048223,
+     "usable_dv_sn_lower_bound_v": 0.2482,
+     "usable_dv_sn_upper_bound_v": 0.2982,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8002,
+      "sense_v": 0.6366,
+      "end_v": 0.5877,
+      "disturb_v": 0.1636
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.65,
+      "usable_dv_sn_v": [
+       0.3982,
+       0.4482
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0134
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.3482,
+     0.3982
+    ],
+    "ratio_to_vdd_half": [
+     0.387,
+     0.442
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1254,
+    "cell1_max_v": 0.2377,
+    "at_sn_1p0v_v": [
+     0.2147,
+     0.2148
+    ],
+    "at_sn_0p9v_v": [
+     0.1986,
+     0.1991
+    ],
+    "at_written_level": {
+     "written_min_v": 1.048223,
+     "swept_label_v": 1.05,
+     "disturb_v": [
+      0.2203,
+      0.2204
+     ]
+    },
+    "cell0_v": [
+     0.1091,
+     0.1177
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0006,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0165,
+     0.0166
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.4982,
+     0.5482
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.6091,
+    "opstart": 0.4424
+   }
+  },
+  {
+   "corner": "ff",
+   "temp_c": 27,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.0916,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.3193,
+   "stage_min_resolved_abs_din_mv_plus": 1.0916,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.3192,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.65,
+     "sn1_highest_failing_level_below_v": 0.6,
+     "din_at_min_resolvable_v": -0.0113515,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0314,
+     "tdec_at_min_resolvable_ns": 0.2331,
+     "sense_time_ns_at_1p0V": 0.0545,
+     "phase3_stored1_after_write_min_v": 1.08821,
+     "usable_dv_sn_lower_bound_v": 0.4382,
+     "usable_dv_sn_upper_bound_v": 0.4882,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.6501,
+      "sense_v": 0.494,
+      "end_v": 0.4255,
+      "disturb_v": 0.156
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.5,
+      "usable_dv_sn_v": [
+       0.5882,
+       0.6382
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.006
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.7,
+     "sn1_highest_failing_level_below_v": 0.65,
+     "din_at_min_resolvable_v": -0.0354089,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0854,
+     "tdec_at_min_resolvable_ns": 0.1872,
+     "sense_time_ns_at_1p0V": 0.0578,
+     "phase3_stored1_after_write_min_v": 1.08821,
+     "usable_dv_sn_lower_bound_v": 0.3882,
+     "usable_dv_sn_upper_bound_v": 0.4382,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7001,
+      "sense_v": 0.5365,
+      "end_v": 0.4727,
+      "disturb_v": 0.1636
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.55,
+      "usable_dv_sn_v": [
+       0.5382,
+       0.5882
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0135
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.75,
+     "sn1_highest_failing_level_below_v": 0.7,
+     "din_at_min_resolvable_v": -0.100581,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.2006,
+     "tdec_at_min_resolvable_ns": 0.1497,
+     "sense_time_ns_at_1p0V": 0.0637,
+     "phase3_stored1_after_write_min_v": 1.08821,
+     "usable_dv_sn_lower_bound_v": 0.3382,
+     "usable_dv_sn_upper_bound_v": 0.3882,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7501,
+      "sense_v": 0.5737,
+      "end_v": 0.5196,
+      "disturb_v": 0.1765
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.6,
+      "usable_dv_sn_v": [
+       0.4882,
+       0.5382
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0263
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.75,
+     "sn1_highest_failing_level_below_v": 0.7,
+     "din_at_min_resolvable_v": 0.00758318,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.1924,
+     "tdec_at_min_resolvable_ns": 0.3206,
+     "sense_time_ns_at_1p0V": 0.0773,
+     "phase3_stored1_after_write_min_v": 1.08821,
+     "usable_dv_sn_lower_bound_v": 0.3382,
+     "usable_dv_sn_upper_bound_v": 0.3882,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7502,
+      "sense_v": 0.5738,
+      "end_v": 0.5196,
+      "disturb_v": 0.1763
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.6,
+      "usable_dv_sn_v": [
+       0.4882,
+       0.5382
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0262
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.4382,
+     0.4882
+    ],
+    "ratio_to_vdd_half": [
+     0.487,
+     0.542
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1416,
+    "cell1_max_v": 0.2574,
+    "at_sn_1p0v_v": [
+     0.235,
+     0.2351
+    ],
+    "at_sn_0p9v_v": [
+     0.2246,
+     0.2248
+    ],
+    "at_written_level": {
+     "written_min_v": 1.08821,
+     "swept_label_v": 1.1,
+     "disturb_v": [
+      0.2461,
+      0.2462
+     ]
+    },
+    "cell0_v": [
+     0.1311,
+     0.1353
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0002,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.017,
+     0.017
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.5882,
+     0.6382
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.7091,
+    "opstart": 0.5424
+   }
+  },
+  {
+   "corner": "ff",
+   "temp_c": 125,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.3099,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.2932,
+   "stage_min_resolved_abs_din_mv_plus": 1.3101,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.2931,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.55,
+     "sn1_highest_failing_level_below_v": 0.5,
+     "din_at_min_resolvable_v": -0.0155396,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0355,
+     "tdec_at_min_resolvable_ns": 0.2036,
+     "sense_time_ns_at_1p0V": 0.0483,
+     "phase3_stored1_after_write_min_v": 1.187364,
+     "usable_dv_sn_lower_bound_v": 0.6374,
+     "usable_dv_sn_upper_bound_v": 0.6874,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.5501,
+      "sense_v": 0.394,
+      "end_v": 0.3245,
+      "disturb_v": 0.1561
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.4,
+      "usable_dv_sn_v": [
+       0.7874,
+       0.8374
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.006
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.6,
+     "sn1_highest_failing_level_below_v": 0.55,
+     "din_at_min_resolvable_v": -0.0248278,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0748,
+     "tdec_at_min_resolvable_ns": 0.1864,
+     "sense_time_ns_at_1p0V": 0.0515,
+     "phase3_stored1_after_write_min_v": 1.187364,
+     "usable_dv_sn_lower_bound_v": 0.5874,
+     "usable_dv_sn_upper_bound_v": 0.6374,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.6001,
+      "sense_v": 0.4376,
+      "end_v": 0.3714,
+      "disturb_v": 0.1625
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.45,
+      "usable_dv_sn_v": [
+       0.7374,
+       0.7874
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0124
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.65,
+     "sn1_highest_failing_level_below_v": 0.6,
+     "din_at_min_resolvable_v": -0.0528571,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.1529,
+     "tdec_at_min_resolvable_ns": 0.16,
+     "sense_time_ns_at_1p0V": 0.0561,
+     "phase3_stored1_after_write_min_v": 1.187364,
+     "usable_dv_sn_lower_bound_v": 0.5374,
+     "usable_dv_sn_upper_bound_v": 0.5874,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.6502,
+      "sense_v": 0.4778,
+      "end_v": 0.418,
+      "disturb_v": 0.1724
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.5,
+      "usable_dv_sn_v": [
+       0.6874,
+       0.7374
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0222
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.7,
+     "sn1_highest_failing_level_below_v": 0.65,
+     "din_at_min_resolvable_v": -0.0783523,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.2784,
+     "tdec_at_min_resolvable_ns": 0.1505,
+     "sense_time_ns_at_1p0V": 0.0665,
+     "phase3_stored1_after_write_min_v": 1.187364,
+     "usable_dv_sn_lower_bound_v": 0.4874,
+     "usable_dv_sn_upper_bound_v": 0.5374,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7003,
+      "sense_v": 0.5138,
+      "end_v": 0.4644,
+      "disturb_v": 0.1865
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.55,
+      "usable_dv_sn_v": [
+       0.6374,
+       0.6874
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0362
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.6374,
+     0.6874
+    ],
+    "ratio_to_vdd_half": [
+     0.708,
+     0.764
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.141,
+    "cell1_max_v": 0.2649,
+    "at_sn_1p0v_v": [
+     0.2436,
+     0.2438
+    ],
+    "at_sn_0p9v_v": [
+     0.233,
+     0.2332
+    ],
+    "at_written_level": {
+     "written_min_v": 1.187364,
+     "swept_label_v": 1.2,
+     "disturb_v": [
+      0.2646,
+      0.2649
+     ]
+    },
+    "cell0_v": [
+     0.106,
+     0.1307
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0014,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0188,
+     0.0188
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.7874,
+     0.8374
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.9304,
+    "opstart": 0.7638
+   }
+  },
+  {
+   "corner": "sf",
+   "temp_c": 27,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.0601,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.4114,
+   "stage_min_resolved_abs_din_mv_plus": 1.0598,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.4113,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.6,
+     "sn1_highest_failing_level_below_v": 0.55,
+     "din_at_min_resolvable_v": -0.0128172,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0328,
+     "tdec_at_min_resolvable_ns": 0.2953,
+     "sense_time_ns_at_1p0V": 0.0672,
+     "phase3_stored1_after_write_min_v": 1.123369,
+     "usable_dv_sn_lower_bound_v": 0.5234,
+     "usable_dv_sn_upper_bound_v": 0.5734,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.6,
+      "sense_v": 0.4451,
+      "end_v": 0.3783,
+      "disturb_v": 0.1549
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.45,
+      "usable_dv_sn_v": [
+       0.6734,
+       0.7234
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0049
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.65,
+     "sn1_highest_failing_level_below_v": 0.6,
+     "din_at_min_resolvable_v": -0.040141,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0901,
+     "tdec_at_min_resolvable_ns": 0.2254,
+     "sense_time_ns_at_1p0V": 0.0715,
+     "phase3_stored1_after_write_min_v": 1.123369,
+     "usable_dv_sn_lower_bound_v": 0.4734,
+     "usable_dv_sn_upper_bound_v": 0.5234,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.65,
+      "sense_v": 0.487,
+      "end_v": 0.4252,
+      "disturb_v": 0.163
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.5,
+      "usable_dv_sn_v": [
+       0.6234,
+       0.6734
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.013
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.7,
+     "sn1_highest_failing_level_below_v": 0.65,
+     "din_at_min_resolvable_v": -0.10854,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.2085,
+     "tdec_at_min_resolvable_ns": 0.1793,
+     "sense_time_ns_at_1p0V": 0.0788,
+     "phase3_stored1_after_write_min_v": 1.123369,
+     "usable_dv_sn_lower_bound_v": 0.4234,
+     "usable_dv_sn_upper_bound_v": 0.4734,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7,
+      "sense_v": 0.5238,
+      "end_v": 0.4716,
+      "disturb_v": 0.1762
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.55,
+      "usable_dv_sn_v": [
+       0.5734,
+       0.6234
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0262
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.7,
+     "sn1_highest_failing_level_below_v": 0.65,
+     "din_at_min_resolvable_v": -0.00178842,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.2018,
+     "tdec_at_min_resolvable_ns": 0.3337,
+     "sense_time_ns_at_1p0V": 0.0955,
+     "phase3_stored1_after_write_min_v": 1.123369,
+     "usable_dv_sn_lower_bound_v": 0.4234,
+     "usable_dv_sn_upper_bound_v": 0.4734,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7001,
+      "sense_v": 0.5241,
+      "end_v": 0.4716,
+      "disturb_v": 0.176
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.55,
+      "usable_dv_sn_v": [
+       0.5734,
+       0.6234
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0259
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.5234,
+     0.5734
+    ],
+    "ratio_to_vdd_half": [
+     0.582,
+     0.637
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1406,
+    "cell1_max_v": 0.2663,
+    "at_sn_1p0v_v": [
+     0.2421,
+     0.2422
+    ],
+    "at_sn_0p9v_v": [
+     0.2303,
+     0.2304
+    ],
+    "at_written_level": {
+     "written_min_v": 1.123369,
+     "swept_label_v": 1.1,
+     "disturb_v": [
+      0.2542,
+      0.2543
+     ]
+    },
+    "cell0_v": [
+     0.1278,
+     0.1343
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0001,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0174,
+     0.0174
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.6734,
+     0.7234
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.8038,
+    "opstart": 0.6371
+   }
+  },
+  {
+   "corner": "sf",
+   "temp_c": 125,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.1669,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.3502,
+   "stage_min_resolved_abs_din_mv_plus": 1.1673,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.3501,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.5,
+     "sn1_highest_failing_level_below_v": 0.45,
+     "din_at_min_resolvable_v": -0.0115841,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0316,
+     "tdec_at_min_resolvable_ns": 0.2582,
+     "sense_time_ns_at_1p0V": 0.0626,
+     "phase3_stored1_after_write_min_v": 1.216843,
+     "usable_dv_sn_lower_bound_v": 0.7168,
+     "usable_dv_sn_upper_bound_v": 0.7668,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.4998,
+      "sense_v": 0.3447,
+      "end_v": 0.2771,
+      "disturb_v": 0.1552
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.35,
+      "usable_dv_sn_v": [
+       0.8668,
+       0.9168
+      ],
+      "usable_dv_vs_vdd_half": "indeterminate_on_this_grid",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0053
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.55,
+     "sn1_highest_failing_level_below_v": 0.5,
+     "din_at_min_resolvable_v": -0.0204558,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0705,
+     "tdec_at_min_resolvable_ns": 0.2278,
+     "sense_time_ns_at_1p0V": 0.0662,
+     "phase3_stored1_after_write_min_v": 1.216843,
+     "usable_dv_sn_lower_bound_v": 0.6668,
+     "usable_dv_sn_upper_bound_v": 0.7168,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.5499,
+      "sense_v": 0.3881,
+      "end_v": 0.3237,
+      "disturb_v": 0.1618
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.4,
+      "usable_dv_sn_v": [
+       0.8168,
+       0.8668
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0119
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.6,
+     "sn1_highest_failing_level_below_v": 0.55,
+     "din_at_min_resolvable_v": -0.0481072,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.1481,
+     "tdec_at_min_resolvable_ns": 0.192,
+     "sense_time_ns_at_1p0V": 0.0726,
+     "phase3_stored1_after_write_min_v": 1.216843,
+     "usable_dv_sn_lower_bound_v": 0.6168,
+     "usable_dv_sn_upper_bound_v": 0.6668,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.5999,
+      "sense_v": 0.4281,
+      "end_v": 0.3699,
+      "disturb_v": 0.1718
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.45,
+      "usable_dv_sn_v": [
+       0.7668,
+       0.8168
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0219
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.65,
+     "sn1_highest_failing_level_below_v": 0.6,
+     "din_at_min_resolvable_v": -0.0769256,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.2769,
+     "tdec_at_min_resolvable_ns": 0.1768,
+     "sense_time_ns_at_1p0V": 0.0876,
+     "phase3_stored1_after_write_min_v": 1.216843,
+     "usable_dv_sn_lower_bound_v": 0.5668,
+     "usable_dv_sn_upper_bound_v": 0.6168,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.6499,
+      "sense_v": 0.4637,
+      "end_v": 0.4159,
+      "disturb_v": 0.1863
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.5,
+      "usable_dv_sn_v": [
+       0.7168,
+       0.7668
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0363
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.7168,
+     0.7668
+    ],
+    "ratio_to_vdd_half": [
+     0.796,
+     0.852
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1424,
+    "cell1_max_v": 0.2731,
+    "at_sn_1p0v_v": [
+     0.2508,
+     0.2509
+    ],
+    "at_sn_0p9v_v": [
+     0.2393,
+     0.2394
+    ],
+    "at_written_level": {
+     "written_min_v": 1.216843,
+     "swept_label_v": 1.2,
+     "disturb_v": [
+      0.2729,
+      0.2731
+     ]
+    },
+    "cell0_v": [
+     0.0914,
+     0.1282
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.002,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0192,
+     0.0192
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.8668,
+     0.9168
+    ],
+    "verdict": "indeterminate_on_this_grid"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "indeterminate_on_this_grid",
+    "opstart": "violated",
+    "changed": true
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 1.0187,
+    "opstart": 0.852
+   }
+  },
+  {
+   "corner": "fs",
+   "temp_c": 27,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.094,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.4038,
+   "stage_min_resolved_abs_din_mv_plus": 1.0939,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.4037,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.8,
+     "sn1_highest_failing_level_below_v": 0.75,
+     "din_at_min_resolvable_v": -0.00119773,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0212,
+     "tdec_at_min_resolvable_ns": 0.3526,
+     "sense_time_ns_at_1p0V": 0.0707,
+     "phase3_stored1_after_write_min_v": 0.9323276,
+     "usable_dv_sn_lower_bound_v": 0.1323,
+     "usable_dv_sn_upper_bound_v": 0.1823,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8001,
+      "sense_v": 0.6567,
+      "end_v": 0.5926,
+      "disturb_v": 0.1433
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.7,
+      "usable_dv_sn_v": [
+       0.2323,
+       0.2823
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.1,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0433
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.85,
+     "sn1_highest_failing_level_below_v": 0.8,
+     "din_at_min_resolvable_v": -0.0105971,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0606,
+     "tdec_at_min_resolvable_ns": 0.2794,
+     "sense_time_ns_at_1p0V": 0.075,
+     "phase3_stored1_after_write_min_v": 0.9323276,
+     "usable_dv_sn_lower_bound_v": 0.0823,
+     "usable_dv_sn_upper_bound_v": 0.1323,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8501,
+      "sense_v": 0.7006,
+      "end_v": 0.6397,
+      "disturb_v": 0.1495
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.7,
+      "usable_dv_sn_v": [
+       0.2323,
+       0.2823
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": 0.0006
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.9,
+     "sn1_highest_failing_level_below_v": 0.85,
+     "din_at_min_resolvable_v": -0.0509667,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.151,
+     "tdec_at_min_resolvable_ns": 0.2117,
+     "sense_time_ns_at_1p0V": 0.083,
+     "phase3_stored1_after_write_min_v": 0.9323276,
+     "usable_dv_sn_lower_bound_v": 0.0323,
+     "usable_dv_sn_upper_bound_v": 0.0823,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.9001,
+      "sense_v": 0.7401,
+      "end_v": 0.6863,
+      "disturb_v": 0.16
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.75,
+      "usable_dv_sn_v": [
+       0.1823,
+       0.2323
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0099
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.95,
+     "sn1_highest_failing_level_below_v": 0.9,
+     "din_at_min_resolvable_v": -0.108558,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.3086,
+     "tdec_at_min_resolvable_ns": 0.1767,
+     "sense_time_ns_at_1p0V": 0.1022,
+     "phase3_stored1_after_write_min_v": 0.9323276,
+     "usable_dv_sn_lower_bound_v": -0.0177,
+     "usable_dv_sn_upper_bound_v": 0.0323,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": false,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.9502,
+      "sense_v": 0.7742,
+      "end_v": 0.7325,
+      "disturb_v": 0.176
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.8,
+      "usable_dv_sn_v": [
+       0.1323,
+       0.1823
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0258
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.1323,
+     0.1823
+    ],
+    "ratio_to_vdd_half": [
+     0.147,
+     0.203
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1274,
+    "cell1_max_v": 0.2273,
+    "at_sn_1p0v_v": [
+     0.1964,
+     0.1965
+    ],
+    "at_sn_0p9v_v": [
+     0.1599,
+     0.1602
+    ],
+    "at_written_level": {
+     "written_min_v": 0.9323276,
+     "swept_label_v": 0.95,
+     "disturb_v": [
+      0.176,
+      0.1762
+     ]
+    },
+    "cell0_v": [
+     0.1179,
+     0.1209
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0002,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0253,
+     0.0255
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "50mV",
+    "usable_dv_sn_v": [
+     0.2323,
+     0.2823
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.3137,
+    "opstart": 0.2026
+   }
+  },
+  {
+   "corner": "fs",
+   "temp_c": 125,
+   "klt_corner_status": "pass",
+   "stage_min_resolved_abs_din_mv_minus": 1.2119,
+   "stage_all_minus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_minus": 0.3536,
+   "stage_min_resolved_abs_din_mv_plus": 1.2119,
+   "stage_all_plus_points_resolve": true,
+   "stage_tdec_at_1mv_ns_plus": 0.3535,
+   "end_to_end": {
+    "20mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.7,
+     "sn1_highest_failing_level_below_v": 0.65,
+     "din_at_min_resolvable_v": -0.00225501,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0223,
+     "tdec_at_min_resolvable_ns": 0.2861,
+     "sense_time_ns_at_1p0V": 0.051,
+     "phase3_stored1_after_write_min_v": 1.027288,
+     "usable_dv_sn_lower_bound_v": 0.3273,
+     "usable_dv_sn_upper_bound_v": 0.3773,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7001,
+      "sense_v": 0.557,
+      "end_v": 0.4924,
+      "disturb_v": 0.1431
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.55,
+      "usable_dv_sn_v": [
+       0.4773,
+       0.5273
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": 0.007
+     }
+    },
+    "50mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.75,
+     "sn1_highest_failing_level_below_v": 0.7,
+     "din_at_min_resolvable_v": 0.000784972,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.0492,
+     "tdec_at_min_resolvable_ns": 0.2951,
+     "sense_time_ns_at_1p0V": 0.0537,
+     "phase3_stored1_after_write_min_v": 1.027288,
+     "usable_dv_sn_lower_bound_v": 0.2773,
+     "usable_dv_sn_upper_bound_v": 0.3273,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.7502,
+      "sense_v": 0.6018,
+      "end_v": 0.5393,
+      "disturb_v": 0.1484
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.6,
+      "usable_dv_sn_v": [
+       0.4273,
+       0.4773
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": 0.0018
+     }
+    },
+    "100mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.8,
+     "sn1_highest_failing_level_below_v": 0.75,
+     "din_at_min_resolvable_v": -0.00737641,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.1074,
+     "tdec_at_min_resolvable_ns": 0.2464,
+     "sense_time_ns_at_1p0V": 0.0584,
+     "phase3_stored1_after_write_min_v": 1.027288,
+     "usable_dv_sn_lower_bound_v": 0.2273,
+     "usable_dv_sn_upper_bound_v": 0.2773,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8002,
+      "sense_v": 0.6438,
+      "end_v": 0.5858,
+      "disturb_v": 0.1564
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.65,
+      "usable_dv_sn_v": [
+       0.3773,
+       0.4273
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.0062
+     }
+    },
+    "200mV": {
+     "stored0_all_resolve": true,
+     "sn1_min_resolvable_upper_bound_v": 0.85,
+     "sn1_highest_failing_level_below_v": 0.8,
+     "din_at_min_resolvable_v": -0.0103869,
+     "rbl_droop_below_precharge_at_min_resolvable_v": 0.2104,
+     "tdec_at_min_resolvable_ns": 0.2312,
+     "sense_time_ns_at_1p0V": 0.0696,
+     "phase3_stored1_after_write_min_v": 1.027288,
+     "usable_dv_sn_lower_bound_v": 0.1773,
+     "usable_dv_sn_upper_bound_v": 0.2273,
+     "usable_dv_vs_vdd_half": "violated",
+     "stored1_at_vdd_half_resolves": true,
+     "vsn_at_min_resolvable": {
+      "preread_v": 0.8503,
+      "sense_v": 0.682,
+      "end_v": 0.632,
+      "disturb_v": 0.1683
+     },
+     "uic_run": {
+      "run_id": "20261115T115315Z",
+      "sn1_min_resolvable_v": 0.7,
+      "usable_dv_sn_v": [
+       0.3273,
+       0.3773
+      ],
+      "usable_dv_vs_vdd_half": "violated",
+      "stored1_at_vdd_half_resolves": true,
+      "axis_shift_v": 0.15,
+      "level_during_read_at_new_limit_minus_uic_limit_v": -0.018
+     }
+    }
+   },
+   "best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.3273,
+     0.3773
+    ],
+    "ratio_to_vdd_half": [
+     0.364,
+     0.419
+    ],
+    "verdict": "violated",
+    "stored1_at_vdd_half_resolves": true
+   },
+   "disturb": {
+    "definition": "vsn_preread - vsn_sense of the selected row: its level just before the select edge minus its level at the latch enable instant",
+    "cell1_min_v": 0.1265,
+    "cell1_max_v": 0.2354,
+    "at_sn_1p0v_v": [
+     0.2133,
+     0.2138
+    ],
+    "at_sn_0p9v_v": [
+     0.1851,
+     0.1856
+    ],
+    "at_written_level": {
+     "written_min_v": 1.027288,
+     "swept_label_v": 1.05,
+     "disturb_v": [
+      0.2187,
+      0.219
+     ]
+    },
+    "cell0_v": [
+     0.1097,
+     0.1187
+    ],
+    "vsn_t0_minus_label_max_abs_v": 0.0,
+    "vsn_preread_minus_label_max_abs_v": 0.0007,
+    "ongoing_decay_enable_to_end_at_sn_1p0v_v": [
+     0.0175,
+     0.0179
+    ]
+   },
+   "uic_best_swept_reference": {
+    "reference_offset": "20mV",
+    "usable_dv_sn_v": [
+     0.4773,
+     0.5273
+    ],
+    "verdict": "violated"
+   },
+   "vdd_half_droop_reading": {
+    "uic": "violated",
+    "opstart": "violated",
+    "changed": false
+   },
+   "vdd_half_droop_fraction_upper": {
+    "uic": 0.5859,
+    "opstart": 0.4192
+   }
+  }
+ ],
+ "restatement": {
+  "best_swept_reference_droop_fraction_of_vdd_half_upper": {
+   "uic": {
+    "tt/27": 0.5867,
+    "tt/125": 0.8034,
+    "ss/27": 0.4006,
+    "ss/125": 0.6091,
+    "ff/27": 0.7091,
+    "ff/125": 0.9304,
+    "sf/27": 0.8038,
+    "sf/125": 1.0187,
+    "fs/27": 0.3137,
+    "fs/125": 0.5859
+   },
+   "opstart": {
+    "tt/27": 0.42,
+    "tt/125": 0.6368,
+    "ss/27": 0.2339,
+    "ss/125": 0.4424,
+    "ff/27": 0.5424,
+    "ff/125": 0.7638,
+    "sf/27": 0.6371,
+    "sf/125": 0.852,
+    "fs/27": 0.2026,
+    "fs/125": 0.4192
+   }
+  },
+  "corners_not_violated_at_best_reference": {
+   "uic": [
+    "sf/125"
+   ],
+   "opstart": []
+  },
+  "best_reference_verdict_changes": [
+   {
+    "corner": "sf",
+    "temp_c": 125,
+    "uic": "indeterminate_on_this_grid",
+    "opstart": "violated",
+    "changed": true,
+    "reference_offset": "20mV"
+   }
+  ],
+  "stored1_at_vdd_half_resolves": {
+   "uic": true,
+   "opstart": false
+  },
+  "axis_shift_v": {
+   "min": 0.1,
+   "max": 0.15,
+   "over": "every corner x reference of this deck",
+   "meaning": "minimum resolvable level on the pre-read axis minus the uic run's minimum resolvable level (its axis: the level during the read)"
+  },
+  "level_during_read_at_new_limit_minus_uic_limit_v": {
+   "min": -0.0517,
+   "max": 0.007,
+   "meaning": "vsn_sense at the new minimum resolvable pre-read level minus the uic run's minimum resolvable level; near zero means the uic axis was the level during the read"
+  },
+  "disturb_at_enable_instant_v": {
+   "min": 0.1254,
+   "max": 0.2731
+  }
+ }
+}

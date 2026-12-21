@@ -209,9 +209,13 @@ P_total = N_rows * E_row_incremental / refresh_interval  +  N_rows * (P_idle_16 
 `N_rows` = 4 .. 1024 (powers of two, the refresh-overhead grid), fixed
 four-column width. Intervals are read from
 [`sim/retention/results/retention_results.csv`](../retention/results/retention_results.csv)
-via `refresh_overhead.load_worst_case_retention()`, not retyped: **5.03 us**
-(ratified basis, ASSUMED `C_SN`) and **2.75 us** (extracted `C_SN`, newer,
-unratified). Linear scaling in rows is an ASSUMPTION: height-dependent
+via `refresh_overhead.qualified_retention_rows()` (the checked historical/qualified
+pair shared with the measured-overhead path, issue #443), not retyped: **5.03 us**
+(ratified basis, ASSUMED `C_SN`; label `historical_assumed_2t`, kept as the
+separate historical comparison) and **3.058 us** (label
+`qualified_extracted_2t`, EXTRACTED `C_SN`: the qualified extracted basis,
+unratified; row identity and provenance in the 2026-11-20 re-qualification
+section below). Linear scaling in rows is an ASSUMPTION: height-dependent
 bitline loading (a taller column has a longer, heavier RBL/WBL) is ignored.
 Duty factor = `N_rows x t_row_refresh_op / interval`; a configuration with
 duty >= 1 is **flagged infeasible** (refresh operations would overlap), not
@@ -421,3 +425,90 @@ aged-state restore); refresh of rows other than row 0; timing optimisation
 (sense and write-back fixed at 10 ns); taller or wider extracted arrays.
 Nothing here is a full-macro power figure, a statistical-yield claim, or an
 SRAM comparison, and no spec file was changed.
+
+## Re-run on the klt-0.8.0 layout (issue #244)
+
+The extracted array behind this study changed when the layout was regenerated
+(DRC clean under klt 0.8.0), so `refresh_energy.spice`, `request.json` and
+`request_fine.json` were regenerated (`gen_refresh_energy.py`) and the study
+was re-run as **new evidence**; the 20261010 files above are history of the
+pre-#244 layout and are untouched. The `C_SN` used for the endpoint
+stored-energy term is now the layout-extracted 0.672741 fF, and the
+"extracted `C_SN`" refresh interval is read from the new retention row
+(6.1165 us / 2 = 3.06 us, was 2.75 us); the 5.03 us ratified interval is
+unchanged.
+
+* Run `20261028T071730Z`: both requests submitted together with
+  `klt sim --batch-set request.json request_fine.json` (klt 0.8.0 client,
+  runner 0.8.0) to the batch fleet: main job `klt-sim-a7f658ac4c3f`, fine job
+  `klt-sim-3dc8a7bcc729`, 10/10 corners pass each, ngspice-46. Nothing was run
+  locally; no capacity refusals this time.
+* Files: `results/klt_report_20261028T071730Z.json.gz`,
+  `results/klt_report_fine_20261028T071730Z.json.gz`,
+  `results/refresh_energy_{sources,points,scaling}_20261028T071730Z.csv`,
+  `results/refresh_energy_summary_20261028T071730Z.json`.
+* Max `E_row_incremental` = **2.54 pJ** at sf / 125 C all-one (was 2.46 pJ);
+  max idle hold power 0.70 nW (was 0.72 nW). The new run has 0 failed points
+  (the 20261010 run had 2). The 1 % convergence target is again not met on the
+  near-zero all-zero pattern (max relative difference 0.298, `tt/27C/zero`,
+  E ~ 1e-16 J), as before; restore classification agrees between the two step
+  sizes.
+* PDK identity caveat: the report's `models_lib_sha256` is the client-side
+  model library and equals the previous run's (`48de7c67...`), but the worker
+  stamps its own `open_pdks c6d73a35...`; the report marks the comparison to
+  the client `not_comparable` (`client_stamp_unavailable`), so equality of the
+  worker PDK to the pin in `docs/pdk-pin.md` (`f6eeac7d...`) is not shown by
+  this report.
+* `test_refresh_energy.py` reproduces only the newest run (the analyzer reads
+  the current retention intervals and layout `C_SN`).
+
+## Re-qualification under open_pdks `f6eeac7` (issue #171, 2026-11-20)
+
+Both committed requests were re-run unchanged so this bench's G4 record rests
+on runs whose worker PDK is **proven** at the repo pin. Tool: one `klt sim
+--backend batch --format json --wait-for-capacity 600` per request (submitted
+concurrently), `PDK_ROOT` at the pinned ciel install so the client stamp is
+available. Main: batch job **`klt-sim-a830319cbebb`** (c7i.4xlarge, spot, run
+`20261120T024140Z`, 10/10 pass). Fine: batch job **`klt-sim-54a1d15c5269`**
+(run `fine_20261120T024341Z`, 10/10 pass). Both reports record worker stamp
+`open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` with
+`pdk_stamp_comparison.status == "match"` and fleet worker ngspice-47 —
+closing the caveat of the 2026-10-28 section above (that run was ngspice-46
+on a `c6d73a3` worker, comparison `not_comparable`). Files:
+`results/klt_report_20261120T024140Z.json.gz`,
+`results/klt_report_fine_20261120T024341Z.json.gz`,
+`results/refresh_energy_{sources,points,scaling}_20261120T024140Z.csv`,
+`results/refresh_energy_summary_20261120T024140Z.json`.
+
+Like-for-like against `20261028T071730Z` (same deck; crosses the PDK revision
+*and* the ngspice 46 -> 47 fleet worker):
+
+| Quantity | 2026-10-28 (`c6d73a3`, ngspice-46) | 2026-11-20 (`f6eeac7`, ngspice-47) |
+|---|---|---|
+| max `E_row_incremental` (sf / 125 C, all-one) | 2.54069059514e-12 J | 2.54069059514e-12 J |
+| max active net energy | 2.54071098e-12 J | 2.54071098e-12 J |
+| max idle hold power (sf / 125 C) | 7.029262068965518e-10 W | 7.029262068965518e-10 W |
+| failed points | 0 | 0 |
+| convergence, all-one pattern | met | met (identical) |
+| convergence, all-zero pattern | not met (max rel 0.298, E ~ 1e-16 J) | not met (same 10 points, same max rel 0.298) |
+
+**No verdict change** — every recorded maximum is identical to all printed
+digits, consistent with the leakage study's finding that the two open_pdks
+revisions' device models are numerically indistinguishable on these benches.
+
+**Scaling-basis change (documented, deliberate).** The scaling interval set
+is now selected by **row identity**, not position: label
+`historical_assumed_2t` (retention row `2026-08-20T22:38:54+00:00`, ASSUMED
+`C_SN` 1.106463 fF, interval 5.030 us — the ratified spec basis, kept as the
+separately labelled historical comparison) and label `qualified_extracted_2t`
+(retention row `2026-11-20T00:35:05+00:00`, EXTRACTED `C_SN` 0.672741 fF,
+interval 3.058 us — the qualified basis, whose leakage input is the
+stamp-matched job `klt-sim-65de062d8f5c`; `retention_leakage_job` is recorded
+in the summary's evidence chain). The previous `extracted_csn_unratified`
+label (the 2026-08-25 extraction, interval 2.752 us) is superseded history:
+its rows stay byte-identical in the committed 20261028 CSVs, and the
+reference-16-cell refresh power moves 3.693 uW -> 3.323 uW purely from the
+interval change (5.504 us -> 6.116 us retention). The analyzer now also
+refuses any report whose worker stamp comparison is not `match` (fail closed),
+so the 2026-10-28 reports cannot be re-reduced as qualified evidence;
+`test_refresh_energy.py` still reproduces only the newest run.

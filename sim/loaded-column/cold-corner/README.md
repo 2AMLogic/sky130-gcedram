@@ -354,3 +354,139 @@ issue ratifies nothing, and no spec file is edited.
   simulated, so their area, power and settling costs are qualitative here.
 * `M_WR` gate overdrive (option A) cannot be judged from SPICE models.
 * No klayout-tools friction arose: this increment is simulation-only.
+
+## PDK pin status at the Phase 2 re-qualification (issue #169, 2026-11-14)
+
+The archived cold-corner variant campaign used open_pdks
+`c6d73a35f524070e85faff4a6a9eef49553ebc2b` and ngspice-46, as stamped on every
+row of `results/variant_results.csv`. The repo pin has since moved to
+`f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` ([`docs/pdk-pin.md`](../../../docs/pdk-pin.md)),
+and issue #169 re-qualified the **Phase 2** half of this group under it (run
+`20261114T091445Z`, see [`../README.md`](../README.md) section
+"Re-qualification under open_pdks `f6eeac7`"). This campaign was **not**
+re-run: its 10176 points at ~29 `.meas` declarations each do not fit a
+committed `klt sim` request/report evidence set, because `klt sim` has no
+per-case axis for a transient grid and cannot return named transient node
+vectors (2AMLogic/klayout-tools#5731). Issue #301 records the subsequent full-per-case ruling and the forward-pin preflight below.
+
+Two findings from the Phase 2 re-run bear on reading the numbers below, and
+neither has been re-measured here:
+
+* At `sf / 125 C` the two open_pdks revisions give **bit-identical** results
+  for this circuit, so the model revision is unlikely to move these numbers.
+* The simulator upgrade from ngspice-46 to ngspice-47 did move Phase 2 numbers
+  (read currents up to ~8%, `v_rbl_sense_v` up to 8.76e-02 V, latency up to
+  -26%), always in the favourable direction. Since this study's pass criteria
+  are separation-, latency- and disturb-based, the same shift would relax them
+  rather than tighten them -- but that is an expectation, not a measurement.
+  Tracked in **#300**.
+
+Nothing above this section is edited, and no verdict here is restated or
+revised on the strength of an un-run grid.
+
+
+## Forward-pin preflight (issue #301, 2026-12-20)
+
+The G2b campaign of record is still the 10,176-row generation on
+`c6d73a35f524070e85faff4a6a9eef49553ebc2b`. Three local single-corner
+runs exercised the forward-pin deck, case templates and waveform reduction
+with klayout-tools 0.10.0 and ngspice-47. The worker preflight and the 189
+forward group verdicts are pending. The submit client allocated
+`klt-sim-8fee28aa124d` and failed at the first upload because the
+`batch-runner-submit` profile was unavailable. No worker ran that job.
+[Batch access dependency](https://github.com/2AMLogic/2am/issues/9353)
+
+Each deck contains 16 independent patterns for one selected row. One
+templated sense-voltage declaration checks the mapping between case tags
+and saved signals. The reducer passes time, four storage-node voltages,
+the bitline voltage and four currents to the original `measure()`, then
+interpolates the selected storage node at sense. The per-copy ammeter
+faces the wordline, so the adapter negates its current to match the original
+wordline-source convention. The unchanged transient uses a 10 ps output
+step, a 0.5 ns maximum integration step and the original stop time.
+
+| Local probe, 16 patterns each | Timepoints | Raw waveform bytes | Waveform JSON bytes |
+|---|---:|---:|---:|
+| Baseline, ss / −40 °C, refresh bound, row 0 | 10,331 | 34,913,349 | 32,217,308 |
+| Forced 0.9 V, fs / −40 °C, fresh, row 1 | 450 | 1,520,033 | 1,446,694 |
+| LVT write device, ss / −40 °C, fresh, row 0 | 450 | 1,526,414 | 1,415,133 |
+
+All three returned 145 named vectors through the stop time. In the aged
+baseline, re-evaluating the absolute Phase 2 latency threshold on the waveform
+reproduced 15/16 complete archival rows exactly and all 16 within the original
+`2e-6` tolerance. Using the measured pre-read voltage for latency, as G2b
+requires, gave a worst difference of 43 fs from the archival scalar.
+The independent single-column controls also quantify the numerical effect
+of reshaping the deck. The relative differences can be large for small
+read-disturb voltages. The per-field results and input/output hashes are
+in the local preflight receipt in the [evidence index](EVIDENCE_INDEX.md).
+
+The model-closure checker read all 136 generated decks over all five process
+sections. It found 16,128 nominal NFET references and 1,280 LVT NFET
+references. In each section, the retired and forward trees had 119 and 141
+closure files respectively. Every classified delta was outside the instantiated
+models and their consumed parameters. The retired binary release omits
+`SOURCES`. Its `sky130A/.config/nodeinfo.json` identifies the full retired
+commit under `commit.open_pdks`, and the model library entry agrees with the
+historical SHA-256. This static result covers these model inputs. The size
+and cause of any group movement still require matched measurement definitions
+and fleet observations. [Closure report](results/closure_20261220.json.gz) ·
+[Retired binary release](https://github.com/efabless/volare/releases/tag/sky130-c6d73a35f524070e85faff4a6a9eef49553ebc2b)
+
+### Replaying the inputs
+
+Run these commands from the repository root. The local preflight creates a
+new directory and records the independent ngspice controls and native reports.
+Limiting OpenMP threads avoids oversubscription on a shared host.
+
+```bash
+cold=sim/loaded-column/cold-corner
+export PDK_ROOT="$HOME/.ciel"
+OMP_THREAD_LIMIT=1 python3 -I "$cold/preflight_variant_requests.py" --outdir "$PWD/.loom-local/g2b-local"
+```
+
+On a batch-capable host, submit the three worker probes first. The batch-set
+envelope lists the per-request reports under `requests[].report`. Retain
+the native reports and the returned per-corner artifact directories together.
+The reducer verifies worker stamps, versions, generated deck hashes, case
+tags, sample intervals, vector coverage and the independent sense scalar.
+
+```bash
+work="$PWD/.loom-local/g2b-fleet"
+mkdir -p "$work/grid"
+uvx --from klayout-tools==0.10.0 klt sim --batch-set "$cold"/klt/probes/request*.json \
+    --max-in-flight 1 --wait-for-capacity 600 --capacity-retries 2 \
+    -o "$work/probes" --format json > "$work/probes.json"
+mapfile -t reports < <(jq -er '.requests[].report // error("missing probe report")' "$work/probes.json")
+python3 -I "$cold/reduce_variant_results.py" --probes --run-id worker-probe \
+    --out "$work/probe-rows.csv" "${reports[@]}"
+```
+
+Review returned byte counts and verify worker results against the local
+preflight before dispatch. The [grid archive](klt/grid.tar.gz) contains
+220 requests over 636 corner units. Each request contains at most four
+units. At the observed aged size this is about 269 MB of raw and JSON
+waveforms per request. The archive can also be regenerated with
+`gen_variant_requests.py --outdir DIR`.
+
+```bash
+tar -xzf "$cold/klt/grid.tar.gz" -C "$work/grid"
+uvx --from klayout-tools==0.10.0 klt sim --batch-set "$work"/grid/request*.json \
+    --max-in-flight 4 --wait-for-capacity 600 --capacity-retries 2 \
+    -o "$work/results" --format json > "$work/campaign.json"
+mapfile -t reports < <(jq -er '.requests[].report // error("missing campaign report")' "$work/campaign.json")
+run_id=$(date -u +%Y%m%dT%H%M%SZ)
+python3 -I "$cold/reduce_variant_results.py" --run-id "$run_id" \
+    --out "$work/variant-rows.csv" "${reports[@]}"
+mapfile -t baseline < <(jq -er '.requests[].report | select(contains("request_baseline_"))' "$work/campaign.json")
+python3 -I "$cold/reduce_variant_results.py" --phase2-comparison --run-id "$run_id" \
+    --out "$work/phase2-rows.csv" "${baseline[@]}"
+python3 -I "$cold/analyze_variants.py" --generation forward --variant-run-id "$run_id" \
+    --variant-csv "$work/variant-rows.csv" --repro-csv "$work/phase2-rows.csv" --summary-dir "$work"
+```
+
+The comparison CSV contains 256 baseline waveform rows evaluated at the
+absolute Phase 2 threshold. The main variant CSV keeps the pre-read-relative
+latency. Analysis pairs both with the independent `20261114T091445Z`
+Phase 2 run. Default analysis selects the two recorded legacy variant runs,
+the legacy Phase 2 reference and its original 256-point harness check.

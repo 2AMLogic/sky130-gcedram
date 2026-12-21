@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -41,7 +42,8 @@ THRESHOLDS = (1.00, 0.25, 0.10)
 # t_row_refresh_op scenarios: ordered (phase, ns, basis). Every phase is an
 # ASSUMPTION for refresh; "anchored" means the number is borrowed from a
 # committed testbench deck setting, which is itself a declared choice, not a
-# ratified spec value. No refresh controller / sense amp exists yet.
+# ratified spec value. No refresh controller exists; the schematic sense
+# latch (`design/sense_latch.sch`, #109) contributes no validated timing.
 SCENARIOS = {
     "fast": [
         ("precharge", 1.0, "ASSUMPTION: half the 2 ns precharge lead in sim/loaded-column"),
@@ -51,7 +53,7 @@ SCENARIOS = {
     ],
     "anchored": [
         ("precharge", 2.0, "anchored: 2 ns precharge lead, sim/loaded-column/README.md (declared deck choice)"),
-        ("sense", 10.0, "anchored: t_sense = 10 ns, sim/loaded-column/README.md (ASSUMED there, no sense amp exists)"),
+        ("sense", 10.0, "anchored: t_sense = 10 ns, sim/loaded-column/README.md (ASSUMED there, not derived from the sense latch)"),
         ("writeback_wl_pulse", 20.0, "anchored: 20 ns write pulse, sim/bitcell-transient/README.md (deck choice, not a ratified access time)"),
         ("bl_release_guard", 2.0, "anchored: bl returns to 0 V 2 ns after wl low, sim/loaded-column/README.md"),
     ],
@@ -125,6 +127,57 @@ def load_worst_case_retention(path: Path = RETENTION_CSV) -> list[dict]:
     return rows
 
 
+# Identity of the two worst-case 2T rows a G4 record scales against (issue
+# #171). Selected by row identity, NEVER by position or by value: the
+# 2026-10-28 row prints exactly the same retention time as the qualified
+# row (both 6.116519e-06 s from the same extracted C_SN), so a numeric
+# comparison cannot tell them apart -- only the row timestamp plus the
+# leakage job cited in its notes can. The 3T-min row shares the qualified
+# row's timestamp but is excluded by topology ("2T") upstream.
+HISTORICAL_ASSUMED_2T_TS = "2026-08-20T22:38:54+00:00"  # ratified ASSUMED C_SN basis (spec value)
+QUALIFIED_EXTRACTED_2T_TS = "2026-11-20T00:35:05+00:00"  # #377 stamp-matched leakage re-run
+QUALIFIED_LEAKAGE_JOB_ID = "klt-sim-65de062d8f5c"        # its report's worker stamp comparison is "match"
+
+
+def select_retention_row(rows: list[dict], timestamp: str, *, geometry: str = "2T-min",
+                         leakage_job: str | None = None) -> dict:
+    """One retention row selected by identity; SystemExit on absence,
+    ambiguity or (when `leakage_job` is given) missing leakage
+    traceability. The qualified row must cite the stamp-matched leakage
+    job in its notes and carry an EXTRACTED C_SN basis; the historical
+    ASSUMED row must keep its ASSUMED basis. Both checks fail closed."""
+    matches = [r for r in rows if r["timestamp_utc"] == timestamp and r["geometry_name"] == geometry]
+    if not matches:
+        raise SystemExit(f"no retention row {timestamp} {geometry} in the worst-case 2T set; "
+                         "cannot select a G4 scaling basis by identity")
+    if len(matches) != 1:
+        raise SystemExit(f"retention row {timestamp} {geometry} is ambiguous "
+                         f"({len(matches)} rows); cannot select a G4 scaling basis by identity")
+    r = matches[0]
+    if leakage_job is not None:
+        if leakage_job not in r["notes"]:
+            raise SystemExit(f"retention row {timestamp} {geometry} does not cite the stamp-matched "
+                             f"leakage job {leakage_job} in its notes; refusing to qualify it")
+        if c_sn_basis(r) != "EXTRACTED (layout)":
+            raise SystemExit(f"retention row {timestamp} {geometry} qualified basis must be EXTRACTED, "
+                             f"found {c_sn_basis(r)!r}")
+    return r
+
+
+def qualified_retention_rows(path: Path = RETENTION_CSV) -> list[dict]:
+    """The two identity-selected worst-case 2T rows G4 records scale
+    against (issue #171): the ratified ASSUMED-C_SN row (the separately
+    labelled historical comparison) and the 2026-11-20 EXTRACTED row whose
+    leakage input is the stamp-matched re-run (the qualified basis)."""
+    rows = load_worst_case_retention(path)
+    historical = select_retention_row(rows, HISTORICAL_ASSUMED_2T_TS)
+    if c_sn_basis(historical) != "ASSUMED margin factor":
+        raise SystemExit(f"historical comparison row {HISTORICAL_ASSUMED_2T_TS} must keep its "
+                         f"ASSUMED C_SN basis, found {c_sn_basis(historical)!r}")
+    qualified = select_retention_row(rows, QUALIFIED_EXTRACTED_2T_TS, leakage_job=QUALIFIED_LEAKAGE_JOB_ID)
+    return [historical, qualified]
+
+
 def c_sn_basis(r: dict) -> str:
     return ("ASSUMED margin factor" if r["c_storage_node_margin_factor_ASSUMPTION"]
             else "EXTRACTED (layout)")
@@ -142,7 +195,7 @@ def header_banner() -> str:
         "Refresh-overhead envelope (issue #59) -- NOT a macro claim.",
         "MEASURED/derived input: t_retention, read from sim/retention results CSV.",
         f"ASSUMPTION: safety margin {SAFETY_MARGIN_ASSUMPTION}x (spec Section 7).",
-        "ASSUMPTION: every t_row_refresh_op phase (no refresh controller or sense amp exists).",
+        "ASSUMPTION: every t_row_refresh_op phase (no refresh controller exists; no phase is derived from the sense latch).",
         "ASSUMPTION: every N_rows value (array not designed).",
         "A ~5 us-interval gain cell is a very different proposition from SRAM.",
     ])
@@ -156,7 +209,6 @@ def main() -> int:
     args = ap.parse_args()
 
     print(header_banner())
-    from datetime import datetime, timezone
     ts = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     sha = common.repo_git_sha(HERE)
     keycols = ["retention_row_timestamp_utc", "retention_geometry",

@@ -1,0 +1,468 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 10,
+  "description": "Repo hygiene for both partitions: README, LICENSE, the spec index and PDK pin, the commands of evidence-checks.yml (every test_*.py suite scripts/run_evidence_checks.py discovers plus its standalone checks, kept complete by scripts/tests/test_item10_inventory.py) and of signoff.yml (klt DRC/LVS freshness), and the digital regression entry points (digital-regressions.yml, run_digital_regressions.sh, digital/ci/README.md) inventoried by content hash only; the ~17 min digital run is not a graded command.",
+  "hygiene": [
+    "README.md",
+    "LICENSE",
+    "spec/README.md",
+    "docs/pdk-pin.md",
+    ".github/workflows/evidence-checks.yml",
+    ".github/workflows/signoff.yml",
+    "sim/check_append_only.py",
+    "sim/check_item9_inventory.py",
+    ".github/workflows/digital-regressions.yml",
+    "digital/ci/run_digital_regressions.sh",
+    "digital/ci/README.md"
+  ],
+  "checks": [
+    {
+      "name": "Loaded-column analysis tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/test_analysis.py"
+      ]
+    },
+    {
+      "name": "Loaded-column klt request generator / reducer (issue #169) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/test_gen_column_requests.py"
+      ]
+    },
+    {
+      "name": "Cold-corner variant tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-corner/test_variants.py"
+      ]
+    },
+    {
+      "name": "Evidence index check",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-corner/check_evidence_index.py"
+      ]
+    },
+    {
+      "name": "Cold-read variant campaign tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-read/test_cold_read.py"
+      ]
+    },
+    {
+      "name": "Row 2c latch-decision grade at the cold-read vwl_2p0 levels tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-stage/cold-latch/test_cold_latch.py"
+      ]
+    },
+    {
+      "name": "Boosted write-wordline rail-cost probe and estimate tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-read/rail-cost/test_rail_cost.py"
+      ]
+    },
+    {
+      "name": "Sense-stage checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-stage/test_sense_stage.py"
+      ]
+    },
+    {
+      "name": "Row 2e design-variant campaign (issue #507) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
+      ]
+    },
+    {
+      "name": "Refresh-operation (sense + write-back) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/refresh-op/test_refresh_op.py"
+      ]
+    },
+    {
+      "name": "RTL-strobe replay (converter, consistency check, analysis) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/refresh-replay/test_refresh_replay.py"
+      ]
+    },
+    {
+      "name": "Refresh-replay matched initialization controls (issue #139) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/refresh-replay/test_init_control.py"
+      ]
+    },
+    {
+      "name": "Refresh energy / standby power checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/refresh-energy/test_refresh_energy.py"
+      ]
+    },
+    {
+      "name": "Sense-latch design-vs-deck drift check",
+      "argv": [
+        "python3",
+        "-I",
+        "design/test_sense_latch.py"
+      ]
+    },
+    {
+      "name": "Normalizer raw-to-normalized freshness check (issue #229)",
+      "argv": [
+        "python3",
+        "-I",
+        "design/test_normalize_netlist.py"
+      ]
+    },
+    {
+      "name": "Column-periphery slice design-vs-deck drift check",
+      "argv": [
+        "python3",
+        "-I",
+        "design/test_column_periphery.py"
+      ]
+    },
+    {
+      "name": "Column-periphery comparison checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/column-periphery/test_column_periphery.py"
+      ]
+    },
+    {
+      "name": "Sense-stage mismatch (Monte Carlo) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-mismatch/test_sense_mismatch.py"
+      ]
+    },
+    {
+      "name": "Operating-point-start sense re-run (issue #501) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-opstart/test_sense_opstart.py"
+      ]
+    },
+    {
+      "name": "Write-disturb checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/write-disturb/test_write_disturb.py"
+      ]
+    },
+    {
+      "name": "Append-only guard fixture tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/test_append_only.py"
+      ]
+    },
+    {
+      "name": "Item-9 inventory fixture tests (issue #371)",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/test_check_item9_inventory.py"
+      ]
+    },
+    {
+      "name": "Item-9 inventory completeness (every sim/ bench inventoried, issue #371)",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/check_item9_inventory.py"
+      ]
+    },
+    {
+      "name": "Array-context C_SN comparison (issue #89) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/retention/test_compare_array_c_sn.py"
+      ]
+    },
+    {
+      "name": "Array generation pin and baseline comparison (issue #91) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "layout/test_generation_reproducibility.py"
+      ]
+    },
+    {
+      "name": "Geometry-matched access leakage (issue #149) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/leakage/test_geometry_leakage.py"
+      ]
+    },
+    {
+      "name": "Refresh-overhead arithmetic tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/refresh-overhead/test_refresh_overhead.py"
+      ]
+    },
+    {
+      "name": "Bitcell compaction variants (issue #100) consistency checks",
+      "argv": [
+        "python3",
+        "-I",
+        "layout/compact/test_compact.py"
+      ]
+    },
+    {
+      "name": "Compact-layout parasitics, leakage and retention-budget (issue #161) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/retention/test_compare_compact_c_sn.py"
+      ]
+    },
+    {
+      "name": "Device-inclusive compact C_SN (issue #208) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/retention/test_compact_device_c_sn.py"
+      ]
+    },
+    {
+      "name": "Shared klt request skeleton tests (issue #196)",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/test_klt_request.py"
+      ]
+    },
+    {
+      "name": "PDK model-closure identity checker tests (issue #338)",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/pdk-closure-identity/test_check_closure_identity.py"
+      ]
+    },
+    {
+      "name": "Shared evidence helper tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/test_evidence_common.py"
+      ]
+    },
+    {
+      "name": "Leakage klt-report stamp-match guard (issue #377) tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/leakage/test_klt_report_rows.py"
+      ]
+    },
+    {
+      "name": "Retention worst-case leakage selection (issue #377) tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/retention/test_derive_retention.py"
+      ]
+    },
+    {
+      "name": "Artifact-store writer (issue #218) fail-closed checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/test_store_evidence.py"
+      ]
+    },
+    {
+      "name": "Artifact manifest checker (issue #218) fixture tests",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_check_artifact_manifests.py"
+      ]
+    },
+    {
+      "name": "Artifact manifests (schema, artifact: URIs, no committed bytes)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/check_artifact_manifests.py",
+        "check"
+      ]
+    },
+    {
+      "name": "Aged-read (issue #94) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/aged-read/test_aged_read.py"
+      ]
+    },
+    {
+      "name": "Bitcell-transient generator / reducer (issue #182) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/bitcell-transient/test_gen_bitcell_transient.py"
+      ]
+    },
+    {
+      "name": "Closed-loop-refresh (issue #147) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/closed-loop-refresh/test_closed_loop.py"
+      ]
+    },
+    {
+      "name": "Extracted-CRBL column (issue #88) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/extracted-crbl/test_column_klt.py"
+      ]
+    },
+    {
+      "name": "Loaded-column compare_pins equivalence (issue #400) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/test_compare_pins.py"
+      ]
+    },
+    {
+      "name": "Item-10 inventory completeness (every evidence-runner command graded, issue #414)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_item10_inventory.py"
+      ]
+    },
+    {
+      "name": "Evidence-runner scratch-git-repo fixture suite (issue #415)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_run_evidence_checks.py"
+      ]
+    },
+    {
+      "name": "PEX schematic-vs-extracted retention (issue #383) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/pex_bitcell_array/test_pex_bitcell_array.py"
+      ]
+    },
+    {
+      "name": "Item-8 retention evidence table reducer and fixture checks (issue #603)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_item8_retention_table.py"
+      ]
+    },
+    {
+      "name": "klt drc --check gain_cell_2t.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "gain_cell_2t.drc.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt lvs --check gain_cell_2t.lvs.result.json",
+      "argv": [
+        "klt",
+        "lvs",
+        "--check",
+        "gain_cell_2t.lvs.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt drc --check gain_cell_2t_array.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "gain_cell_2t_array.drc.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt lvs --check gain_cell_2t_array.lvs.result.json",
+      "argv": [
+        "klt",
+        "lvs",
+        "--check",
+        "gain_cell_2t_array.lvs.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt drc --check sense_latch.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "sense_latch.drc.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt lvs --check sense_latch.lvs.result.json",
+      "argv": [
+        "klt",
+        "lvs",
+        "--check",
+        "sense_latch.lvs.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt drc --check gc_ctrl_top.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "gc_ctrl_top.drc.result.json"
+      ],
+      "cwd": "digital/control-integration/pnr"
+    }
+  ]
+}

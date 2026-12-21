@@ -38,7 +38,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE.parent))
-from _evidence_common import sha256_prefixed as sha256_file  # noqa: E402
+from _evidence_common import sha256_prefixed as sha256_file, VDD_V  # noqa: E402
 from klt_request import build_request as klt_request  # noqa: E402
 OUT = HERE / "geometry-matched"
 DECK_PATH = OUT / "access_leakage_geom.spice"
@@ -46,18 +46,25 @@ REQUEST_PATH = OUT / "request.json"
 EXTRACTION_PATH = REPO / "layout" / "gain_cell_2t_array.extract.parasitics.json"
 
 DEVICE = "sky130_fd_pr__nfet_01v8"
-VDD_V = 1.8
 PROCESS_CORNERS = ["tt", "ss", "ff", "sf", "fs"]
 TEMPS_C = [-40, 27, 125]
 LEGACY_W_UM = 0.42   # legacy testbench card (sim/leakage/run_leakage_sweep.py)
 LEGACY_L_UM = 0.15
-MEAS_EXT = "ileak_ext_a"
-MEAS_LEG = "ileak_leg_a"
+LEGACY_CARD = {"l_um": LEGACY_L_UM, "w_um": LEGACY_W_UM}   # no diffusion parameters -> wrapper default 0
 
 WL_RE = re.compile(r"^wl(_\d+)?$")
 BL_RE = re.compile(r"^bl(_\d+)?$")
 SN_RE = re.compile(r"^sn(_\d+)*$")
 PARAM_KEYS = ("l_um", "w_um", "ad_um2", "as_um2", "pd_um", "ps_um")
+TAGS = ("ext", "leg")   # DUT and measurement order: extracted geometry, then the legacy control
+
+
+def meas_name(tag: str) -> str:
+    return f"ileak_{tag}_a"
+
+
+MEAS_EXT = meas_name("ext")
+MEAS_LEG = meas_name("leg")
 
 
 class GeometryError(ValueError):
@@ -86,30 +93,42 @@ def select_access_devices(extraction: dict) -> list[dict]:
     return out
 
 
+def device_params(d: dict, *, keys: tuple = PARAM_KEYS, error: type[GeometryError] = GeometryError) -> tuple:
+    """Validated values of one device's ``keys`` (um / um^2): finite non-negative numbers only
+    (``bool`` and numeric strings rejected), ``l_um``/``w_um`` > 0; raises ``error``."""
+    name = d.get("name")
+    p = d.get("params")
+    if not isinstance(p, dict):
+        raise error(f"device {name!r}: missing 'params'")
+    vals = []
+    for k in keys:
+        if k not in p:
+            raise error(f"device {name!r}: missing parameter {k!r}")
+        v = p[k]
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")) or v < 0:
+            raise error(f"device {name!r}: invalid {k}={v!r} (need finite non-negative number)")
+        vals.append(float(v))
+    if vals[0] <= 0 or vals[1] <= 0:
+        raise error(f"device {name!r}: l_um/w_um must be > 0")
+    return tuple(vals)
+
+
+def single_geometry(seen: dict, keys: tuple, error: type[GeometryError] = GeometryError) -> dict:
+    """The one distinct validated parameter set in ``seen`` (``{values: first device name}``)."""
+    if len(seen) != 1:
+        raise error(
+            f"heterogeneous access-device geometry ({len(seen)} distinct parameter sets); "
+            "need exactly one: " + "; ".join(f"{dict(zip(keys, k))} first on {n}" for k, n in seen.items()))
+    (vals,) = seen
+    return dict(zip(keys, vals))
+
+
 def geometry_from_devices(devices: list[dict]) -> dict:
     """Validate and return the single shared parameter set (um / um^2)."""
     seen: dict[tuple, str] = {}
     for d in devices:
-        p = d.get("params")
-        if not isinstance(p, dict):
-            raise GeometryError(f"device {d.get('name')!r}: missing 'params'")
-        vals = []
-        for k in PARAM_KEYS:
-            if k not in p:
-                raise GeometryError(f"device {d.get('name')!r}: missing parameter {k!r}")
-            v = p[k]
-            if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v in (float("inf"), float("-inf")) or v < 0:
-                raise GeometryError(f"device {d.get('name')!r}: invalid {k}={v!r} (need finite non-negative number)")
-            vals.append(float(v))
-        if vals[0] <= 0 or vals[1] <= 0:
-            raise GeometryError(f"device {d.get('name')!r}: l_um/w_um must be > 0")
-        seen.setdefault(tuple(vals), d.get("name"))
-    if len(seen) != 1:
-        raise GeometryError(
-            f"heterogeneous access-device geometry ({len(seen)} distinct parameter sets); "
-            "the single-DUT study needs exactly one: " + "; ".join(f"{dict(zip(PARAM_KEYS, k))} first on {n}" for k, n in seen.items()))
-    (vals,) = seen.keys()
-    return dict(zip(PARAM_KEYS, vals))
+        seen.setdefault(device_params(d), d.get("name"))
+    return single_geometry(seen, PARAM_KEYS)
 
 
 def load_geometry(path: Path = EXTRACTION_PATH) -> dict:
@@ -129,7 +148,23 @@ def fmt(x: float) -> str:
     return repr(float(x))
 
 
+def dut_lines(tag: str, g: dict) -> list[str]:
+    """``vsn_<tag>`` at VDD and the ``x<tag>`` DUT (drain = storage node); ad/as/pd/ps only when
+    ``g`` carries them -- the legacy card (``LEGACY_CARD``) has none (wrapper default 0)."""
+    card = f"{DEVICE} l={fmt(g['l_um'])} w={fmt(g['w_um'])}"
+    if "ad_um2" in g:
+        card += f" ad={fmt(g['ad_um2'])} as={fmt(g['as_um2'])} pd={fmt(g['pd_um'])} ps={fmt(g['ps_um'])}"
+    return [f"vsn_{tag} sn_{tag} 0 dc {{VDD}}", f"x{tag} sn_{tag} 0 0 0 {card}"]
+
+
+def biabs_line(tag: str) -> str:
+    """|I(vsn_<tag>)| as a node voltage (1 V per A) so a .meas card can read it."""
+    return f"biabs_{tag} iabs_{tag} 0 v=abs(i(vsn_{tag}))"
+
+
 def render_deck(g: dict) -> str:
+    duts = "\n".join(dut_lines("ext", g) + dut_lines("leg", LEGACY_CARD))
+    probes = "\n".join(biabs_line(t) for t in TAGS)
     return f"""* access_leakage_geom.spice -- geometry-matched access-device off-state leakage (issue #149).
 * GENERATED by gen_geometry_leakage.py from layout/gain_cell_2t_array.extract.parasitics.json; do not edit.
 *
@@ -139,27 +174,34 @@ def render_deck(g: dict) -> str:
 *   xext : extracted drawn diffusion (ad/as/pd/ps from the extraction, um / um^2 via .option scale=1u)
 *   xleg : same-batch CONTROL with the legacy testbench card (no ad/as/pd/ps -> wrapper default 0)
 .param VDD = {VDD_V}
-vsn_ext sn_ext 0 dc {{VDD}}
-xext sn_ext 0 0 0 {DEVICE} l={fmt(g['l_um'])} w={fmt(g['w_um'])} ad={fmt(g['ad_um2'])} as={fmt(g['as_um2'])} pd={fmt(g['pd_um'])} ps={fmt(g['ps_um'])}
-vsn_leg sn_leg 0 dc {{VDD}}
-xleg sn_leg 0 0 0 {DEVICE} l={fmt(LEGACY_L_UM)} w={fmt(LEGACY_W_UM)}
+{duts}
 * |I(vsn_*)| as a node voltage (1 V per A) so a .meas card can read it; the dc sweep only
 * steps vsn_ext (1.8 -> 1.9 V); both observations are taken AT=1.8 V, the specified bias.
-biabs_ext iabs_ext 0 v=abs(i(vsn_ext))
-biabs_leg iabs_leg 0 v=abs(i(vsn_leg))
+{probes}
 """
 
 
-def build_request() -> dict:
-    # A one-point DC sweep at the storage-node bias (VDD) is used instead of ``op`` +
-    # ``measurements[].expr``: the fleet runner image (klt 0.5.0) and the older clients
-    # compatible with it only accept ``.meas`` cards (see README, first batch attempt).
+def ileak_meas(tag: str) -> dict:
+    """``.meas`` card reading |I(vsn_<tag>)| (node ``iabs_<tag>``) AT=1.8 V, the VDD bias point of the sweep."""
+    n = meas_name(tag)
+    return {"name": n, "unit": "A", "spice": f".meas dc {n} FIND v(iabs_{tag}) AT=1.8"}
+
+
+def dc_sweep_request(netlist: str, sweep_tag: str, tags: tuple) -> dict:
+    """One `klt sim` corner request: DC sweep on ``vsn_<sweep_tag>`` over PROCESS_CORNERS x TEMPS_C,
+    one ``ileak_<tag>_a`` measurement per tag in ``tags``. A one-point DC sweep at the storage-node
+    bias (VDD) is used instead of ``op`` + ``measurements[].expr``: the fleet runner image
+    (klt 0.5.0) and the older clients compatible with it only accept ``.meas`` cards
+    (see README, first batch attempt).
+    """
     return klt_request(
-        DECK_PATH.name, {"process": list(PROCESS_CORNERS), "temperature_c": list(TEMPS_C)},
-        "vsn_ext 1.8 1.9 0.1",
-        [{"name": MEAS_EXT, "unit": "A", "spice": f".meas dc {MEAS_EXT} FIND v(iabs_ext) AT=1.8"},
-         {"name": MEAS_LEG, "unit": "A", "spice": f".meas dc {MEAS_LEG} FIND v(iabs_leg) AT=1.8"}],
+        netlist, {"process": list(PROCESS_CORNERS), "temperature_c": list(TEMPS_C)},
+        f"vsn_{sweep_tag} 1.8 1.9 0.1", [ileak_meas(t) for t in tags],
         600, kind="dc", extra_options={"ngspice_init": ["set measureprec=12", "set numdgt=12"]})
+
+
+def build_request() -> dict:
+    return dc_sweep_request(DECK_PATH.name, "ext", TAGS)
 
 
 def render_request() -> str:

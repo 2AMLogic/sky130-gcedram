@@ -1,0 +1,306 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 9,
+  "summary": "T1 item 9 (Testbenches shipped): 38/38 attestation checks passed (klt signoff --attest)",
+  "source": "attest/item9.digital.json",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "inventory_schema_version": 1,
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 38,
+    "passed_count": 38,
+    "checks": [
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/ci/bootstrap_auditor.sh",
+        "passed": true,
+        "content_hash": "sha256:3161db1d7c40b6317478db8dc9bb27dae95bca1b1844ca2206dca5c8028fb7a6"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/ci/install_iverilog.sh",
+        "passed": true,
+        "content_hash": "sha256:88500af3635178322116d027f46a95692d39e0553808cfc8fe0518e802f35468"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/ci/mutation_lib.sh",
+        "passed": true,
+        "content_hash": "sha256:77a834f701f7c723b831b6335bb2f97268817b88329ddade3e1c90fc5d0be5da"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/ci/run_digital_regressions.sh",
+        "passed": true,
+        "content_hash": "sha256:1962e53836d18fd1ed7ca6fd3a542069a355f76c30346dd4aa48c79a3543f867"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/control-integration/params.py",
+        "passed": true,
+        "content_hash": "sha256:f8df5e7c719b7404a32c80edf073b5088dec15ffa75e17f2aa75541231a1838b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/control-integration/run_gate_level.sh",
+        "passed": true,
+        "content_hash": "sha256:9cbfa879394a4a2c6f306df8b79caee05a7e24af4ae43409ed42c0d193f84ae2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/control-integration/run_mutation.sh",
+        "passed": true,
+        "content_hash": "sha256:e68b8bc8f691ac03a2bb19727a03d4acfd1216dd2338490834c16f42598a9dc2"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/control-integration/run_tests.sh",
+        "passed": true,
+        "content_hash": "sha256:1f4d3477c79b2974b732911c44af93d42358764f19277919e28d856bc794940e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/control-integration/sim_one.sh",
+        "passed": true,
+        "content_hash": "sha256:52eea1ccc1e6015072b1cf5c4348ce4f28acaddf7d564ac5a1a4f595f0290dbc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/control-integration/tb_ctrl_integ.v",
+        "passed": true,
+        "content_hash": "sha256:4a6e94b5748becbb16edbd30a893279ac1a10107c6d08de8dff19ae3716378eb"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/control-integration/tb_equiv.v",
+        "passed": true,
+        "content_hash": "sha256:0db7c633bf15a820feb80dfaa40d4ced47d5bb9bc7b698261c4260f60a6a6751"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/phase-control/run_mutation.sh",
+        "passed": true,
+        "content_hash": "sha256:10df9ba8b29a746d37a37c0267979e810013f26b064a867988dc509ff1b77518"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/phase-control/run_tests.sh",
+        "passed": true,
+        "content_hash": "sha256:651c668bfd0a67b8462d42243de4f25d43261e4df2775668cec2d83ce13fa50b"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/phase-control/tb_phase_seq.v",
+        "passed": true,
+        "content_hash": "sha256:33ac910d141ddd87005fae2c96b51d6d514f5585fa9060ea2fa9f0d7310c5f8c"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/phase-control/tb_trace_export.v",
+        "passed": true,
+        "content_hash": "sha256:8f25a9f01b0c38c862c6012d247fe2f665eeccecd8662d88883336dc925c941a"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/refresh-scheduler/params.py",
+        "passed": true,
+        "content_hash": "sha256:a503bee46b4ed52134baa09c3e2fcdfe5ee9a747d307d7f285a5976e7a9a6153"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/refresh-scheduler/run_mutation.sh",
+        "passed": true,
+        "content_hash": "sha256:8fe7c15379b11deff17f18400eb8f18db394df394bca0dfa149579767882204e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/refresh-scheduler/run_tests.sh",
+        "passed": true,
+        "content_hash": "sha256:dd87cf21759047ebe10793488444a4b7a431e58e0fd53e3ecebba0d87bb09aec"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/refresh-scheduler/tb_refresh_sched.v",
+        "passed": true,
+        "content_hash": "sha256:c7ae2e17b4767313aea4296ec86353e0442507391b240456d06e9ff46c0716c8"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/sched-phase-integration/coupled_params.py",
+        "passed": true,
+        "content_hash": "sha256:8036f8c9d4fbbfbdcac14d10ed3437c1deb6940dbc8905ac2476070f10207e17"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/sched-phase-integration/run_coupled.sh",
+        "passed": true,
+        "content_hash": "sha256:2eb9eb997d70f74270ea44727476c6403c023daa8e98456f9857e524d3de8c43"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/sched-phase-integration/run_coupled_mutation.sh",
+        "passed": true,
+        "content_hash": "sha256:b7b069bc526f95ef0edacc9f810414f4e8b90e4554124e9e2b8a335cb927996e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/sched-phase-integration/run_mutation.sh",
+        "passed": true,
+        "content_hash": "sha256:e84c481229ac355b14d633d06ecafc68adeff10bec45ca4dee7c40d606c3606f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/sched-phase-integration/run_tests.sh",
+        "passed": true,
+        "content_hash": "sha256:4c296d793d29c70f7ebd7ac28dfe03ac7fc2b75d844d4770b9d6292149d90566"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/sched-phase-integration/tb_coupled.v",
+        "passed": true,
+        "content_hash": "sha256:848417b446359bbb8dde317548192fe5de7cf8d01d21e83ce9b515d5fb2c1f19"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/sched-phase-integration/tb_sched_phase.v",
+        "passed": true,
+        "content_hash": "sha256:cd755f2efdb699983ba90bc13c73730426a95e5b3196cf08c8a09b5d04dedf35"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-control/params.py",
+        "passed": true,
+        "content_hash": "sha256:bc2b2537f37acfb170e57bcca614d5254fee945b094ddb3b7b3551e488805ae7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-control/run_mutation.sh",
+        "passed": true,
+        "content_hash": "sha256:38270b8fe5937e40048673cdaabe7e2cc282198ee640feac68cc963363edcded"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-control/run_tests.sh",
+        "passed": true,
+        "content_hash": "sha256:1bdbf513038b17ad5c226862f728f3295a868929e178ed93f2b8d93fcafa66f4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-control/tb_spi_slave.v",
+        "passed": true,
+        "content_hash": "sha256:77abea8f6d498a275f3dc042cde11453277c567dae1640309d2cbfd3e3f0e7a7"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-crossing/run_tests.sh",
+        "passed": true,
+        "content_hash": "sha256:a2e66ce195f0f6f1e6337a3c2fcc2d7a7c45d72005bc459638855377b98addcc"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-crossing/tb_xing.v",
+        "passed": true,
+        "content_hash": "sha256:568e869289343ac0972fab014c1b783960c0f75b456acef190805ba44100e088"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-sched-phase-integration/run_mutation.sh",
+        "passed": true,
+        "content_hash": "sha256:884d79e906e8e58349899b239ab153e1e342fd29b2aa21b85aa88a05578bdb00"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-sched-phase-integration/run_tests.sh",
+        "passed": true,
+        "content_hash": "sha256:fe38fe8c9d975b60157ab1a760f0ba5cfc70d5c63e23b50ecce51fe232b5e394"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "digital/spi-sched-phase-integration/tb_spi_sched_phase.v",
+        "passed": true,
+        "content_hash": "sha256:8bc430d3249cd521cfc668234f4bbdda3160c161c7d910c621835a1a46db5b26"
+      },
+      {
+        "check": "command",
+        "role": "cold_start",
+        "argv": [
+          "digital/ci/run_digital_regressions.sh",
+          "/tmp/digital-regressions-logs"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true,
+        "local_only": true
+      },
+      {
+        "check": "pin",
+        "role": "pdk",
+        "passed": true,
+        "value": {
+          "name": "none",
+          "revision": "not applicable: the digital cold start is behavioral RTL under iverilog and consumes no PDK"
+        }
+      },
+      {
+        "check": "pin",
+        "role": "tools",
+        "passed": true,
+        "value": {
+          "iverilog": "v13_0 (dfeee909ed9f20b4870dd93423156c0170c0e1ff)",
+          "klt": "0.9.2",
+          "python3": "system python3 from the ubuntu runner image (not pinned by digital-regressions.yml)"
+        }
+      }
+    ]
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klayout_version": null,
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "attest/item9.digital.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:cfd672dfacb2a8abe4c257663b1c0804f20b6075ce3c76f39b585e26dc35e551"
+    }
+  }
+}

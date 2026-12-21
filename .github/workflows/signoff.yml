@@ -16,16 +16,18 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
 
 permissions:
   contents: read
 
 env:
-  # Pinned to the exact klayout-tools revision that graded the committed
-  # block-manifest.signoff.json (v0.6.0, per its source_doc_content_hash). Bump this
+  # Pinned to the exact klayout-tools release that graded the committed
+  # block-manifest.signoff.json (0.9.2, per its build.package_version). Bump this
   # pin deliberately, together with regenerating the record, so the pinned
-  # checklist and the committed evidence record move together.
-  KLT_REV: c622e8addb362491664d44ba4d717f354ca88bbd
+  # checklist and the committed evidence record move together. A PyPI pin: a
+  # git+...@<sha> build reports a dev version and would not satisfy ==0.9.2.
+  KLT_VERSION: "0.9.2"
 
 jobs:
   signoff:
@@ -36,7 +38,12 @@ jobs:
       - uses: astral-sh/setup-uv@v5
 
       - name: Install pinned klt
-        run: uv tool install "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@${KLT_REV}"
+        run: uv tool install "klayout-tools==${KLT_VERSION}"
+
+      - name: Verify the installed klt is the pinned release
+        run: |
+          klt --version
+          test "$(klt --version)" = "klt ${KLT_VERSION}"
 
       - name: Verify committed DRC/LVS reports are fresh against the current artifacts
         working-directory: layout
@@ -45,6 +52,81 @@ jobs:
           klt lvs --check gain_cell_2t.lvs.result.json
           klt drc --check gain_cell_2t_array.drc.result.json
           klt lvs --check gain_cell_2t_array.lvs.result.json
+          klt drc --check sense_latch.drc.result.json
+          klt lvs --check sense_latch.lvs.result.json
+
+      - name: Verify the routed controller DRC report against the committed GDS and deck
+        working-directory: digital/control-integration/pnr
+        run: klt drc --check gc_ctrl_top.drc.result.json
+
+      - name: Verify committed digital LVS report is fresh against the current artifacts
+        # Dedicated tool pin for the 4.digital LVS report (separate-digital-pin,
+        # issue #593): gc_ctrl_top.lvs.result.json was generated under klt 0.10.0
+        # + KLayout 0.30.13 (which moved the bundled sky130 LVS deck hash relative
+        # to the klt 0.9.2 signoff grading baseline above). Running this check in
+        # an isolated uvx environment preserves the klt 0.9.2 grading baseline
+        # while verifying both the layout GDS and reference Verilog hashes, the
+        # deck hash, and the recorded SKY130 pin-order SPICE source (Ciel 2.6.1 /
+        # open_pdks revision from docs/pdk-pin.md).
+        env:
+          DIGITAL_LVS_KLT_VERSION: "0.10.0"
+          DIGITAL_LVS_KLAYOUT_VERSION: "0.30.13"
+          CIEL_VERSION: "2.6.1"
+          SKY130_OPEN_PDKS_COMMIT: "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+          PDK_ROOT: "${{ runner.temp }}/ciel-pdk"
+        run: |
+          uvx --from "ciel==${CIEL_VERSION}" \
+            ciel enable --pdk-family sky130 --pdk-root "${PDK_ROOT}" \
+            -l sky130_fd_sc_hd "${SKY130_OPEN_PDKS_COMMIT}"
+          uvx --from "klayout-tools==${DIGITAL_LVS_KLT_VERSION}" \
+            --with "klayout==${DIGITAL_LVS_KLAYOUT_VERSION}" \
+            klt lvs --check digital/control-integration/pnr/gc_ctrl_top.lvs.result.json
+
+      - name: Verify committed ERC reports are fresh against the current artifacts
+        # Repo-root paths: both reports record root-relative input paths, so do
+        # not run this from layout/. The block-manifest re-grade below pins only
+        # the GDS hash; this step is what ties each report to its supply spec
+        # and deck (provenance.spec / provenance.deck).
+        run: |
+          klt erc --check layout/gain_cell_2t_array.erc.result.json
+          klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
+
+      - name: Re-attest the repo-hygiene and analog testbench inventories (T1 items 10 and 9, analog)
+        # --check re-runs each inventoried command and refuses a drifted
+        # envelope. Item 9's cold start needs ngspice + the pinned PDK, which
+        # this runner lacks: it is `local_only`, so --check skips it and carries
+        # the committed outcome (see spec/t1-analog-attestation-decision.md).
+        run: |
+          klt signoff --attest 10 --inventory attest/item10.json --check attest/item10.envelope.json
+          klt signoff --attest 9 --inventory attest/item9.json --check attest/item9.envelope.json
+
+      - name: Re-check the design-sources inventory (T1 item 1, analog)
+        # --check re-runs the raw -> normalized freshness commands
+        # (design/normalize_netlist.py --check, no xschem needed). The
+        # schematic -> raw leg (klt netlist --check) needs xschem >= 3.4.5 and
+        # the sky130 symbols, which this runner lacks: it is `local_only`, so
+        # --check skips it and carries the committed outcome. Run
+        # design/regen_netlist.sh --check on a host with xschem.
+        run: |
+          klt signoff --attest 1 --inventory attest/item1.json --check attest/item1.envelope.json
+
+      - name: Re-check the digital design-sources inventory (T1 item 1, digital)
+        # --check re-hashes the RTL, the synthesize request, the committed
+        # netlist and its synthesis report. The freshness command
+        # (klt synthesize --check) needs Yosys, sv2v and the sky130A PDK, which
+        # this runner lacks: it is `local_only`, so --check skips it and carries
+        # the committed outcome. Re-run it on a host with those tools.
+        run: |
+          klt signoff --attest 1 --inventory attest/item1.digital.json --check attest/item1.digital.envelope.json
+
+      - name: Re-check the digital testbench inventory (T1 item 9, digital)
+        # --check re-hashes every inventoried bench and refuses a drifted
+        # envelope. The cold start (digital/ci/run_digital_regressions.sh)
+        # needs the pinned iverilog, which this job does not build: it is
+        # `local_only`, so --check skips it and carries the committed outcome.
+        # digital-regressions.yml runs that cold start on every PR.
+        run: |
+          klt signoff --attest 9 --inventory attest/item9.digital.json --check attest/item9.digital.envelope.json
 
       - name: Re-grade the block manifest
         run: |

@@ -17,8 +17,10 @@ has no prior xschem usage to pattern-match against.
 | [`sense_latch.sch`](sense_latch.sch) / [`sense_latch.spice`](sense_latch.spice) | xschem schematic and derived netlist (same provenance-header convention) of the sense latch with footer/header (issue #109); see "Sense latch" below. |
 | [`column_periphery.sch`](column_periphery.sch) / [`column_periphery.spice`](column_periphery.spice) | xschem schematic and derived netlist (issue #114, revised by #117) of the column-periphery slice: RBL and reference-side precharge PMOS, WBL write driver, rbl/ref nfet isolation gates. Sizing rationale, the ideal-vs-real comparison and the #117 isolation/driver sweep: [`sim/column-periphery/README.md`](../sim/column-periphery/README.md). |
 | [`test_column_periphery.py`](test_column_periphery.py) | Stdlib drift test: the slice devices of the final variant (`f00_*`) of the #117 study deck must equal `column_periphery.spice`; the study baseline (`i00_*`) must equal the frozen #114 deck (which the revised schematic no longer equals); the latch devices of every instance must equal `sense_latch.sch`'s netlist; the netlist provenance hash must match the schematic. |
-| [`regen_netlist.sh`](regen_netlist.sh) | Regenerates every netlist (bitcell, sense latch, column periphery) from its schematic (`--check` verifies each committed netlist is not stale). This is the "reproducible on design change" mechanism. |
-| [`normalize_netlist.py`](normalize_netlist.py) | Evaluates xschem `expr()` geometry params and rewraps lines, so the netlist is identical across xschem versions (3.4.4 leaves them unevaluated). |
+| `<cell>.raw.spice` | Raw `klt netlist` output per cell (repo-relative `** sch_path:` only), the intermediate between schematic and normalized netlist (issue #229). `klt netlist --check` verifies it against the `.sch` on a worker with xschem >= 3.4.5. |
+| [`regen_netlist.sh`](regen_netlist.sh) | Regenerates every netlist (bitcell, sense latch, column periphery) from its schematic via `klt netlist` (never raw `xschem`). `--check` runs `klt netlist --check` on each raw netlist plus `normalize_netlist.py --check` on each normalized one. This is the "reproducible on design change" mechanism, and the two legs T1 item 1 attests (`attest/item1.json`). |
+| [`normalize_netlist.py`](normalize_netlist.py) | Evaluates xschem `expr()` geometry params and rewraps lines, so the netlist is identical across xschem versions (3.4.4 leaves them unevaluated). `--check RAW NORM` verifies a committed netlist is a pure function of its raw netlist and that the header's schematic sha256 is current; needs no xschem. |
+| [`test_normalize_netlist.py`](test_normalize_netlist.py) | Stdlib test of `normalize_netlist.py --check`, including negative controls (hand-edited body, edited raw, edited schematic). |
 | [`test_sense_latch.py`](test_sense_latch.py) | Stdlib drift test: the latch devices in `sense_latch.spice` must equal those in `sim/sense-stage/sense_stage.spice`. |
 | [`xschemrc`](xschemrc) | Project-local xschem config: resolves the sky130 PDK's symbol library without depending on `~/.xschem`. |
 | [`env.sh`](env.sh) | Exports `PDK_ROOT`/`PDK` for interactive `xschem` sessions and for `regen_netlist.sh`. |
@@ -60,11 +62,28 @@ require a new leakage re-derivation.
 
 `M_RD`'s sizing reuses the same minimum geometry as a first-pass
 placeholder. This is **not** yet driven by a read-current or sense-margin
-analysis -- no sense-amplifier design exists yet in this repo (the same
-pre-design caveat [`sim/retention/README.md`](../sim/retention/README.md)
-already carries for its `C_SN`/`delta_V` assumptions). Read-path sizing is
-out of scope for this issue and expected to be revisited once sense-amp
-work begins.
+analysis: the read-path sizing predates the sense stage and has not been
+revisited against it. A schematic-level sense latch does exist now
+([`sense_latch.sch`](sense_latch.sch), characterized by
+[`sim/sense-stage/`](../sim/sense-stage/),
+[`sim/sense-mismatch/`](../sim/sense-mismatch/) and
+[`sim/loaded-column/`](../sim/loaded-column/)), but its sizes are
+provisional first-pass choices, it has no layout, its offset/yield is not
+yet validated, and it sits under the **PROPOSED**, unratified operating
+range of
+[`spec/operating-range-decision-PROPOSED.md`](../spec/operating-range-decision-PROPOSED.md)
+-- so there is still no validated sense-margin budget to size `M_RD`
+against (the same explicit-ASSUMPTION framing
+[`sim/retention/README.md`](../sim/retention/README.md) carries for its
+`C_SN`/`delta_V` assumptions). Read-path sizing is out of scope for this
+issue and expected to be revisited once that budget exists (epic #24).
+
+The first sizing experiment has since been measured (issue #507,
+2026-12-05): widening `M_RD` to 0.84 um does not make the row 2e
+sense-margin grade pass, lowers the binding stored-'0' margin by 1.3 to
+2.4 mV at the committed reference and doubles the selected-node read
+disturb. The minimum size stays, and the design source was not changed
+([`sim/sense-mismatch/row2e-variant/README.md`](../sim/sense-mismatch/row2e-variant/README.md)).
 
 ## Node naming
 
@@ -172,13 +191,15 @@ frozen exactly as `sim/sense-stage/gen_sense_stage.py` instantiates them so
 provenance is fixed; this schematic makes no sizing claim, and a later
 sizing issue may change them. `python3 -I design/test_sense_latch.py`
 fails if the derived netlist and the sense-stage deck (names, model, W/L,
-nets) ever diverge. In the deck, per-instance nets carry an `_<instance>`
-suffix and ground is `0` (schematic `GND`); the test normalizes both.
+nets, and every geometry parameter: `nf`, `ad`/`as`, `pd`/`ps`, `nrd`/`nrs`,
+`sa`/`sb`/`sd`, `mult`, `m`) ever diverge. In the deck, per-instance nets
+carry an `_<instance>` suffix and ground is `0` (schematic `GND`); the test
+normalizes both.
 
 ## What's out of scope here
 
-Per this issue's non-goals: layout, DRC/LVS, PVT corner sweeps of the full
-cell, sense-amplifier design, and array/periphery integration are all
-follow-on increments (items 2-7 of the #13 gap tracker) once these design
-sources exist. This directory is schematic-capture + netlist-derivation
-only.
+Per issue #14's non-goals at that capture: layout, DRC/LVS, PVT corner
+sweeps of the full cell, sense-amplifier design, and array/periphery
+integration are all follow-on increments (items 2-7 of the #13 gap
+tracker) once these design sources exist. This directory is
+schematic-capture + netlist-derivation only.

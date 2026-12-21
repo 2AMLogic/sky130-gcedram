@@ -19,17 +19,24 @@ rules (poly.4, poly.7, licon.2, licon.5, licon.8, licon.11, licon.14):
 
 It does NOT check implant/npc/nsdm/psdm/well layers (not drawn, same
 simplification as the committed mos_array layout) and is not a foundry
-sign-off. Exit status 0 = no violations.
+sign-off. Exit status 0 = no violations, 1 = violations.
+
+`klayout.db` is imported lazily (require_klayout) when a run needs it, so the
+module itself imports under a stdlib-only `python3 -I`.
 
     python3 -I layout/compact/check_extra_rules.py GDS [--top CELL] [--json OUT]
 """
 from __future__ import annotations
 
 import argparse
-import json
 import sys
+from pathlib import Path
 
-import klayout.db as db
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))            # sibling helpers; -I puts no script dir on sys.path
+sys.path.insert(0, str(HERE.parent))     # layout/xor_layout_geometry.py (require_klayout)
+from klayout_mr_drc import emit_drc_report, merged_region  # noqa: E402
+from xor_layout_geometry import require_klayout  # noqa: E402
 
 U = 1000  # dbu per um
 
@@ -40,16 +47,13 @@ def main() -> int:
     ap.add_argument("--top")
     ap.add_argument("--json")
     a = ap.parse_args()
-    ly = db.Layout()
+    kdb = require_klayout()
+    ly = kdb.Layout()
     ly.read(a.gds)
     top = ly.cell(a.top) if a.top else ly.top_cell()
 
-    def reg(l, d):
-        i = ly.find_layer(l, d)
-        return db.Region(top.begin_shapes_rec(i)).merged() if i is not None else db.Region()
-
-    diff, poly, licon = reg(65, 20), reg(66, 20), reg(66, 44)
-    tap = reg(65, 44)
+    diff, poly, licon = [merged_region(kdb, ly, top, *ld) for ld in ((65, 20), (66, 20), (66, 44))]
+    tap = merged_region(kdb, ly, top, 65, 44)
     gate = poly & diff
     licon_tap = licon & tap          # substrate-tap licons: not subject to the gate rules
     licon_diff = (licon & diff) - licon_tap
@@ -73,12 +77,12 @@ def main() -> int:
     for g in gate.each():
         bb = g.bbox()
         if bb.width() > bb.height():     # gate runs along x; endcaps left/right
-            ends = (db.Box(bb.left - 130, bb.bottom, bb.left, bb.top),
-                    db.Box(bb.right, bb.bottom, bb.right + 130, bb.top))
+            ends = (kdb.Box(bb.left - 130, bb.bottom, bb.left, bb.top),
+                    kdb.Box(bb.right, bb.bottom, bb.right + 130, bb.top))
         else:
-            ends = (db.Box(bb.left, bb.bottom - 130, bb.right, bb.bottom),
-                    db.Box(bb.left, bb.top, bb.right, bb.top + 130))
-        nbad += sum(1 for e in ends if not (db.Region(e) - poly).is_empty())
+            ends = (kdb.Box(bb.left, bb.bottom - 130, bb.right, bb.bottom),
+                    kdb.Box(bb.left, bb.top, bb.right, bb.top + 130))
+        nbad += sum(1 for e in ends if not (kdb.Region(e) - poly).is_empty())
     out["poly.7 gate endcap < 0.13"] = nbad
     count("licon.2 licon spacing < 0.17", licon.space_check(170))
     count("licon.5 diff enclosure of licon < 0.04", licon_diff.sized(40) - diff)
@@ -86,7 +90,7 @@ def main() -> int:
     # licon.8: poly licon enclosed >= 0.08 on both left/right or both top/bottom
     bad8 = 0
     for p in licon_poly.each():
-        r = db.Region(p)
+        r = kdb.Region(p)
         if not (r.sized(80, 0, 2) - poly).is_empty() and not (r.sized(0, 80, 2) - poly).is_empty():
             bad8 += 1
     out["licon.8 poly enclosure of poly licon < 0.08 (opposite pair)"] = bad8
@@ -96,11 +100,7 @@ def main() -> int:
     for k, v in out.items():
         print(f"{'FAIL' if v else 'ok  '} {k}: {v}")
     print(f"{'FAIL' if total else 'PASS'}: {total} violation(s)")
-    if a.json:
-        with open(a.json, "w") as fh:
-            json.dump({"gds": a.gds, "violations": out, "total": total}, fh, indent=2)
-            fh.write("\n")
-    return 1 if total else 0
+    return emit_drc_report(a.json, {"gds": a.gds, "violations": out, "total": total})
 
 
 if __name__ == "__main__":

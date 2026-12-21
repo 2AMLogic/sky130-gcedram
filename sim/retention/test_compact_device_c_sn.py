@@ -1,19 +1,31 @@
 #!/usr/bin/env python3
 """Stdlib-only checks for sim/retention/compact_device_c_sn.py (issue #208). No ngspice, PDK or klt.
 
+Also covers issue #471: the shared CA.retention_s / CA.check_doc delegation and the
+single read of the v2 extraction (load_v2_spec).
+
 Run: python3 -I sim/retention/test_compact_device_c_sn.py
 """
 from __future__ import annotations
 
+import copy
+import gzip
+import hashlib
+import io
 import json
+import re
 import sys
+import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 import compact_device_c_sn as M  # noqa: E402
+import compact_parasitics as CP  # noqa: E402
 
 
 def synth_times(c_ff: float, i_a: float) -> list[float]:
@@ -40,6 +52,102 @@ class Reducer(unittest.TestCase):
     def test_retention_formula(self):
         self.assertAlmostEqual(M.retention_us(0.317, 1.0595e-10) * 1.0, 0.317e-15 * 0.9 / 1.0595e-10 * 1e6, places=9)
 
+    def test_retention_rejects_nonpositive_inputs(self):
+        # issue #471: delegates to CA.retention_s, so a non-positive C_SN or leakage
+        # fails closed instead of dividing by zero or returning a negative time
+        for c_ff, i_leak in ((0.317, 0.0), (0.317, -1e-10), (0.0, 1e-10), (-1.0, 1e-10)):
+            with self.subTest(c_ff=c_ff, i_leak=i_leak), self.assertRaises(M.CA.ComparisonError):
+                M.retention_us(c_ff, i_leak)
+
+
+class V2Spec(unittest.TestCase):
+    """load_v2_spec() (issue #471): the v2 extraction is read and reduced ONCE for the deck,
+    the request and the result, replacing three independent reads."""
+
+    def test_spec_matches_the_per_function_readers(self):
+        ext = json.loads(M.V2_EXTRACT.read_text())
+        spec = M.load_v2_spec()
+        self.assertEqual(spec["poly"], M.storage(ext))
+        self.assertEqual(spec["limiting"], M.limiting_node(ext))
+        self.assertEqual(spec["nodes"], sorted(spec["poly"], key=lambda n: int(re.sub(r"\D", "", n))))
+        self.assertEqual([i["node"] for i in spec["insts"] if i["variant"] == "a" and i["id"] != "rate"], spec["nodes"])
+        self.assertEqual(spec["insts"], M.instances(spec["nodes"], spec["limiting"]))
+        rate = next(i for i in spec["insts"] if i["id"] == "rate")
+        self.assertEqual((rate["variant"], rate["node"], rate["i_a"]), ("a", spec["limiting"], M.I_RATE_A))
+
+    def test_spec_reads_the_extraction_once(self):
+        with mock.patch.object(json, "loads", wraps=json.loads) as loads, \
+                mock.patch.object(CP, "sn_entries", wraps=CP.sn_entries) as sn_entries:
+            M.load_v2_spec()
+        self.assertEqual((loads.call_count, sn_entries.call_count), (1, 1))
+
+    def test_renderers_reuse_a_given_spec_without_reading_again(self):
+        spec = M.load_v2_spec()
+        with mock.patch.object(M, "load_v2_spec") as loader:
+            deck = M.render_deck(spec=spec)
+            request = M.render_request(spec=spec)
+        loader.assert_not_called()
+        self.assertEqual(deck, M.DECK_PATH.read_text())
+        self.assertEqual(request, M.REQUEST_PATH.read_text())
+
+    def test_check_generated_reads_the_extraction_once(self):
+        with redirect_stdout(io.StringIO()) as out, \
+                mock.patch.object(M, "load_v2_spec", wraps=M.load_v2_spec) as spec, \
+                mock.patch.object(CP, "sn_entries", wraps=CP.sn_entries) as sn_entries:
+            self.assertEqual(M.check_generated(), 0)
+        self.assertEqual((spec.call_count, sn_entries.call_count), (1, 1))
+        self.assertIn("OK: committed deck/request match the extraction", out.getvalue())
+
+    def test_build_result_reads_the_extraction_once(self):
+        latest = sorted((HERE / "results").glob(f"{M.RESULT_PREFIX}*.json"))[-1]
+        committed = json.loads(latest.read_text())
+        report = REPO / committed["inputs"]["report"]
+        with mock.patch.object(M, "load_v2_spec", wraps=M.load_v2_spec) as spec, \
+                mock.patch.object(CP, "sn_entries", wraps=CP.sn_entries) as sn_entries, \
+                mock.patch.object(json, "loads", wraps=json.loads) as loads:
+            doc = M.build_result(report, json.loads(report.read_text()))
+        self.assertEqual((spec.call_count, sn_entries.call_count), (1, 1))
+        self.assertLessEqual(loads.call_count, 3)  # the extraction, the wiring baseline, the roundtrip in check_doc
+        self.assertEqual(json.loads(json.dumps(doc)), committed)
+
+
+class CheckCli(unittest.TestCase):
+    """cmd_check delegates to CA.check_doc with no volatile keys (issue #471)."""
+
+    def test_drift_is_reported(self):
+        latest = sorted((HERE / "results").glob(f"{M.RESULT_PREFIX}*.json"))[-1]
+        bad = copy.deepcopy(json.loads(latest.read_text()))
+        bad["n_points"] += 1
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "bad.json"
+            p.write_text(json.dumps(bad))
+            with redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(M.cmd_check(p), 1)
+        self.assertIn(f"DRIFT: {p} does not match a recomputation from the committed inputs", err.getvalue())
+
+
+class ReduceCli(unittest.TestCase):
+    """issue #500: `reduce` reads a `.json.gz` report -- the `.stem` run-id parse left `.json` in the output name and
+    the plain-text read could not decompress it."""
+
+    def test_gzipped_report_reduces_to_the_committed_result(self):
+        committed = json.loads(sorted((HERE / "results").glob(f"{M.RESULT_PREFIX}*.json"))[-1].read_text())
+        report = REPO / committed["inputs"]["report"]
+        run = report.stem.split("klt_report_", 1)[1]
+        with tempfile.TemporaryDirectory() as d:
+            gz = Path(d) / f"klt_report_{run}.json.gz"
+            gz_bytes = gzip.compress(report.read_bytes())
+            gz.write_bytes(gz_bytes)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(M.cmd_reduce(gz), 0)
+            out = Path(d) / f"{M.RESULT_PREFIX}{run}.json"
+            self.assertEqual(sorted(p.name for p in Path(d).iterdir()), [out.name, gz.name])
+            doc = json.loads(out.read_text())
+            expected = copy.deepcopy(committed)
+            expected["inputs"]["report"] = M.CA.rel(gz)
+            expected["inputs"]["report_sha256"] = "sha256:" + hashlib.sha256(gz_bytes).hexdigest()
+            self.assertEqual(doc, expected)
+
 
 class Generated(unittest.TestCase):
     def test_committed_deck_and_request_not_stale(self):
@@ -62,6 +170,41 @@ class Generated(unittest.TestCase):
         tag = f"c_{M.short(node)[1:]}_p_{M.short(node)}"
         line = next(ln for ln in deck.splitlines() if ln.startswith(tag + " "))
         self.assertAlmostEqual(float(line.split()[-1]), full - poly[node] * 1e-15, delta=1e-20)
+
+
+class ParseV2(unittest.TestCase):
+    """parse_v2() delegates to WD.parse_array; malformed-input RuntimeError surfaces as DeviceCError."""
+
+    def _parse_text(self, text: str) -> dict:
+        """Run M.parse_v2() against `text` written to a temp extracted-netlist file."""
+        with tempfile.NamedTemporaryFile("w", suffix=".spice", delete=False) as f:
+            f.write(text)
+            path = Path(f.name)
+        saved = M.V2_NETLIST
+        M.V2_NETLIST = path
+        try:
+            return M.parse_v2()
+        finally:
+            M.V2_NETLIST = saved
+            path.unlink()
+
+    def test_unexpected_element_raises_device_c_error(self):
+        with self.assertRaises(M.DeviceCError):
+            self._parse_text(".subckt arr\nxagg a b c\n.ends\n")
+
+    def test_unexpected_model_raises_device_c_error(self):
+        with self.assertRaises(M.DeviceCError):
+            self._parse_text(".subckt arr\nm1 d g s b pfet w=1u l=1u\n.ends\n")
+
+    def test_wrong_device_count_raises_device_c_error(self):
+        with self.assertRaises(M.DeviceCError):
+            self._parse_text(".subckt arr\nm1 d g s b nfet w=1u l=1u\n.ends\n")
+
+    def test_valid_v2_deck_parses_with_expected_counts(self):
+        arr = M.parse_v2()
+        self.assertEqual(len(arr["mos"]), 32)
+        self.assertIn("res", arr)
+        self.assertIn("cap", arr)
 
 
 class Committed(unittest.TestCase):

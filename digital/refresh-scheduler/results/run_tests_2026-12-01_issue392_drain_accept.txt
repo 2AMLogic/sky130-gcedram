@@ -1,0 +1,17 @@
+[ratified] RESULT scenario=0 N=32 T_ROW=34 T_ACC=34 INTERVAL=5029 cycles=60348 refreshes=512 ext_ops=0 max_age=3938 slack=1091 max_stall=0 pending_wait=0 drain=0 refresh_busy_pct=28.84
+TB_RESULT: PASS
+[ratified] RESULT scenario=1 N=32 T_ROW=34 T_ACC=34 INTERVAL=5029 cycles=60348 refreshes=392 ext_ops=1332 max_age=5004 slack=25 max_stall=1153 pending_wait=0 drain=833 refresh_busy_pct=22.09
+TB_RESULT: PASS
+[ratified] RESULT scenario=2 N=32 T_ROW=34 T_ACC=34 INTERVAL=5029 cycles=60348 refreshes=416 ext_ops=1225 max_age=5026 slack=3 max_stall=1119 pending_wait=0 drain=0 refresh_busy_pct=23.43
+TB_RESULT: PASS
+[extracted] RESULT scenario=0 N=32 T_ROW=34 T_ACC=34 INTERVAL=3058 cycles=36696 refreshes=608 ext_ops=0 max_age=1967 slack=1091 max_stall=0 pending_wait=0 drain=0 refresh_busy_pct=56.33
+TB_RESULT: PASS
+[extracted] RESULT scenario=1 N=32 T_ROW=34 T_ACC=34 INTERVAL=3058 cycles=36696 refreshes=388 ext_ops=660 max_age=3044 slack=14 max_stall=1153 pending_wait=0 drain=965 refresh_busy_pct=35.99
+TB_RESULT: PASS
+[extracted] RESULT scenario=2 N=32 T_ROW=34 T_ACC=34 INTERVAL=3058 cycles=36696 refreshes=414 ext_ops=614 max_age=3055 slack=3 max_stall=1151 pending_wait=0 drain=33 refresh_busy_pct=38.35
+TB_RESULT: PASS
+[drain-boundary DC=833] RESULT scenario=1 N=32 T_ROW=34 T_ACC=34 INTERVAL=5029 cycles=60348 refreshes=392 ext_ops=1332 max_age=5004 slack=25 max_stall=1153 pending_wait=0 drain=833 refresh_busy_pct=22.09
+TB_RESULT: PASS
+[drain-boundary DC=832] INCOMPLETE: request pending after 832 drain cycles; wait >= 1152 cycles (lower bound)
+RESULT scenario=1 N=32 T_ROW=34 T_ACC=34 INTERVAL=5029 cycles=60348 refreshes=392 ext_ops=1332 max_age=5004 slack=25 max_stall=1153 pending_wait=1152 drain=832 refresh_busy_pct=22.09
+ALL PASS
