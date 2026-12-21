@@ -87,7 +87,6 @@ LABEL = ("DEVICE-INCLUSIVE C_SN of the compact v2 array measured on the extracte
 # ---- scope: the 15 PVT points of the committed leakage studies ----
 PROCESS_CORNERS = ["tt", "ss", "ff", "sf", "fs"]
 TEMPS_C = [-40, 27, 125]
-WORST_CASE = ("sf", 125)
 VRBL_V = 0.9                   # idle read bitline (as sim/write-disturb)
 V_START_V = 1.1                # initial node level: the ramp-in finishes above the first crossing
 LEVELS_V = [1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3, 0.2, 0.1]   # 1.0 V = assumed stored '1'; window = delta_V 0.9 V
@@ -320,17 +319,30 @@ def extract_times(report: dict, insts: list[dict]) -> dict:
     return out
 
 
-def load_leakage_v2() -> dict:
-    with LEAKAGE_POINTS.open() as f:
-        return {(r["corner"], int(r["temp_c"])): float(r["i_v2_a"]) for r in csv.DictReader(f)}
+def load_leakage_v2(path: Path = LEAKAGE_POINTS) -> dict:
+    points = {}
+    try:
+        with path.open() as f:
+            for row in csv.DictReader(f):
+                key = (row["corner"], int(row["temp_c"]))
+                current = float(row["i_v2_a"])
+                if key in points:
+                    raise DeviceCError(f"duplicate compact leakage at {key}")
+                if not math.isfinite(current) or current <= 0:
+                    raise DeviceCError(f"invalid compact leakage {current} at {key}")
+                points[key] = current
+    except (OSError, KeyError, TypeError, ValueError, csv.Error) as e:
+        raise DeviceCError(f"cannot read compact leakage from {path}: {e}") from e
+    return points
 
 
 def retention_us(c_ff: float, i_leak_a: float) -> float:
     return CA.retention_s(c_ff, DELTA_V_V, i_leak_a) * 1e6
 
 
-def reduce_points(times: dict, insts: list[dict], wiring: dict) -> list[dict]:
-    leak = load_leakage_v2()
+def reduce_points(times: dict, insts: list[dict], wiring: dict, leak: dict) -> list[dict]:
+    if times.keys() != leak.keys():
+        raise DeviceCError("compact capacitance and leakage must cover the same PVT points")
     by_id = {i["id"]: i for i in insts}
     rows = []
     for key in sorted(times, key=lambda k: (PROCESS_CORNERS.index(k[0]), k[1])):
@@ -368,13 +380,13 @@ def load_wiring_baseline() -> dict:
 def verdicts(rows: list[dict]) -> dict:
     ctl = max(abs(r["control_ideal_1fF_ff"] * 1e-15 / C_KNOWN_F - 1) for r in rows)
     rate = max(abs(r["rate_check_rel_dev"]) for r in rows)
-    wc = next(r for r in rows if (r["corner"], r["temp_c"]) == WORST_CASE)
+    wc = min(rows, key=lambda r: r["p_retention_us"])
     between = all(r["wiring_only_ff"] <= r[f"{v}_c_sn_ff"] for r in rows for v in ("p", "a")) and \
         all(r["p_c_sn_ff"] <= r["a_c_sn_ff"] for r in rows)
     return {"control_max_rel_error": round(ctl, 6), "control_ok": ctl <= CTL_TOL,
             "rate_check_max_abs_rel_dev": round(rate, 6), "rate_check_ok": rate <= RATE_TOL,
             "variant_ordering_p_le_a_and_wiring_le_p_holds_at_every_point": between,
-            "worst_case": {"corner": WORST_CASE[0], "temp_c": WORST_CASE[1],
+            "worst_case": {"corner": wc["corner"], "temp_c": wc["temp_c"],
                            "p_c_sn_ff": wc["p_c_sn_ff"], "a_c_sn_ff": wc["a_c_sn_ff"], "b_c_sn_ff": wc["b_c_sn_ff"],
                            "p_retention_us": wc["p_retention_us"], "a_retention_us": wc["a_retention_us"],
                            "b_retention_us": wc["b_retention_us"],
@@ -384,14 +396,14 @@ def verdicts(rows: list[dict]) -> dict:
                            "ratified_refresh_interval_us": 5.029945}}
 
 
-def build_result(report_path: Path, report: dict) -> dict:
+def build_result(report_path: Path, report: dict, leakage_points: Path = LEAKAGE_POINTS) -> dict:
     spec = load_v2_spec()
     insts = spec["insts"]
     if DECK_PATH.read_text() != render_deck(spec=spec) or REQUEST_PATH.read_text() != render_request(spec=spec):
         raise AN.AnalysisError("generated deck/request do not match the extraction (stale?)")
     times = extract_times(report, insts)
     wiring = load_wiring_baseline()
-    rows = reduce_points(times, insts, wiring)
+    rows = reduce_points(times, insts, wiring, load_leakage_v2(leakage_points))
     v = verdicts(rows)
     env = report.get("environment", {})
     return {
@@ -409,7 +421,7 @@ def build_result(report_path: Path, report: dict) -> dict:
                    "deck_sha256": sha256_prefixed(DECK_PATH), "request_sha256": sha256_prefixed(REQUEST_PATH),
                    "extraction": CA.rel(V2_EXTRACT), "extraction_sha256": sha256_prefixed(V2_EXTRACT),
                    "extracted_netlist": CA.rel(V2_NETLIST), "extracted_netlist_sha256": sha256_prefixed(V2_NETLIST),
-                   "leakage_points": CA.rel(LEAKAGE_POINTS), "leakage_points_sha256": sha256_prefixed(LEAKAGE_POINTS),
+                   "leakage_points": CA.rel(leakage_points), "leakage_points_sha256": sha256_prefixed(leakage_points),
                    "wiring_baseline": CA.rel(WIRING_BASELINE), "wiring_baseline_sha256": sha256_prefixed(WIRING_BASELINE)},
         "engine": {"engine": env.get("engine"), "engine_version": env.get("engine_version")},
         "batch": env.get("remote"), "models_lib_sha256": env.get("models_lib_sha256"),
@@ -417,13 +429,13 @@ def build_result(report_path: Path, report: dict) -> dict:
     }
 
 
-def cmd_reduce(report_path: Path) -> int:
+def cmd_reduce(report_path: Path, leakage_points: Path = LEAKAGE_POINTS) -> int:
     run_id = report_run_id(report_path)
     out = report_path.with_name(f"{RESULT_PREFIX}{run_id}.json")
     if not check_new_outputs(out):
         return 2
     try:
-        doc = build_result(report_path, load_json(report_path))
+        doc = build_result(report_path, load_json(report_path), leakage_points)
     except (AN.AnalysisError, DeviceCError, CP.CompactError, CA.ComparisonError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -446,7 +458,7 @@ def summary_lines(doc: dict) -> list[str]:
 def cmd_check(path: Path) -> int:
     committed = json.loads(path.read_text())
     report = REPO / committed["inputs"]["report"]
-    doc = build_result(report, load_json(report))
+    doc = build_result(report, load_json(report), REPO / committed["inputs"]["leakage_points"])
     return CA.check_doc(path, committed, doc, volatile_keys=())
 
 
@@ -456,6 +468,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("gen", help="write the deck and klt sim request")
     r = sub.add_parser("reduce", help="reduce a committed klt report into a NEW result file")
     r.add_argument("report", type=Path)
+    r.add_argument("--leakage-points", type=Path, default=LEAKAGE_POINTS,
+                   help="compact geometry leakage CSV for this sweep (default: the original October sweep)")
     ap.add_argument("--check-generated", action="store_true")
     ap.add_argument("--check", metavar="FILE", type=Path)
     a = ap.parse_args(argv)
@@ -472,7 +486,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"wrote {DECK_PATH} and {REQUEST_PATH}")
             return 0
         if a.cmd == "reduce":
-            return cmd_reduce(a.report)
+            return cmd_reduce(a.report, a.leakage_points)
     except (AN.AnalysisError, DeviceCError, CP.CompactError, CA.ComparisonError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

@@ -49,6 +49,15 @@ class Reducer(unittest.TestCase):
         t = [x / M.I_TEST_A for x in q]
         self.assertAlmostEqual(M.c_window_ff([x + 1e-9 for x in t], M.I_TEST_A), 0.5 * 5 / 9 + 1.0 * 4 / 9, places=6)
 
+    def test_limiting_corner_follows_the_shortest_lower_estimate(self):
+        report = sorted((HERE / "results").glob(f"{M.RESULT_PREFIX}*.json"))[-1]
+        rows = json.loads(report.read_text())["points"]
+        row = next(r for r in rows if (r["corner"], r["temp_c"]) == ("tt", 27))
+        row["p_retention_us"] = min(r["p_retention_us"] for r in rows) / 2
+        worst = M.verdicts(rows)["worst_case"]
+        self.assertEqual((worst["corner"], worst["temp_c"], worst["p_retention_us"]),
+                         ("tt", 27, row["p_retention_us"]))
+
     def test_retention_formula(self):
         self.assertAlmostEqual(M.retention_us(0.317, 1.0595e-10) * 1.0, 0.317e-15 * 0.9 / 1.0595e-10 * 1e6, places=9)
 
@@ -102,10 +111,11 @@ class V2Spec(unittest.TestCase):
         latest = sorted((HERE / "results").glob(f"{M.RESULT_PREFIX}*.json"))[-1]
         committed = json.loads(latest.read_text())
         report = REPO / committed["inputs"]["report"]
+        data = M.load_json(report)
         with mock.patch.object(M, "load_v2_spec", wraps=M.load_v2_spec) as spec, \
                 mock.patch.object(CP, "sn_entries", wraps=CP.sn_entries) as sn_entries, \
                 mock.patch.object(json, "loads", wraps=json.loads) as loads:
-            doc = M.build_result(report, json.loads(report.read_text()))
+            doc = M.build_result(report, data, REPO / committed["inputs"]["leakage_points"])
         self.assertEqual((spec.call_count, sn_entries.call_count), (1, 1))
         self.assertLessEqual(loads.call_count, 3)  # the extraction, the wiring baseline, the roundtrip in check_doc
         self.assertEqual(json.loads(json.dumps(doc)), committed)
@@ -133,13 +143,13 @@ class ReduceCli(unittest.TestCase):
     def test_gzipped_report_reduces_to_the_committed_result(self):
         committed = json.loads(sorted((HERE / "results").glob(f"{M.RESULT_PREFIX}*.json"))[-1].read_text())
         report = REPO / committed["inputs"]["report"]
-        run = report.stem.split("klt_report_", 1)[1]
+        run = M.report_run_id(report)
         with tempfile.TemporaryDirectory() as d:
             gz = Path(d) / f"klt_report_{run}.json.gz"
-            gz_bytes = gzip.compress(report.read_bytes())
+            gz_bytes = gzip.compress(json.dumps(M.load_json(report)).encode())
             gz.write_bytes(gz_bytes)
             with redirect_stdout(io.StringIO()):
-                self.assertEqual(M.cmd_reduce(gz), 0)
+                self.assertEqual(M.cmd_reduce(gz, REPO / committed["inputs"]["leakage_points"]), 0)
             out = Path(d) / f"{M.RESULT_PREFIX}{run}.json"
             self.assertEqual(sorted(p.name for p in Path(d).iterdir()), [out.name, gz.name])
             doc = json.loads(out.read_text())

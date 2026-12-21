@@ -1,4 +1,4 @@
-# PROPOSED decision record: shorter refresh interval on the device-inclusive retention bound (issue #208)
+# PROPOSED decision record: four-row refresh test interval from device-inclusive capacitance (issue #208)
 
 > **STATUS: PROPOSED. NOT RATIFIED.** This document ratifies nothing and
 > changes no ratified value. It writes the operator-selected option (a) of
@@ -6,9 +6,8 @@
 > `ratification/market-key/`) can review. Until the operator ratifies,
 > [`retention-refresh-budget.md`](retention-refresh-budget.md)
 > Sections 5 and 7 stand as written (retention ~10.06 us, refresh interval
-> upper bound ~5.03 us). `sim/retention/results/retention_results.csv` and
-> every other committed result are untouched. Before this PR can merge,
-> both keys must review the revised head and the owner must sign off.
+> upper bound ~5.03 us). Both keys must review the revised head and the
+> owner must sign off before merge.
 > The calculations below use committed evidence and published measurements.
 
 Issue #208. Evidence: PR #214, with #161 (wiring-only compact `C_SN`) and #89
@@ -38,49 +37,51 @@ missing evidence.
 
 ## 3. Evidence (read from committed files)
 
-Source: [`sim/retention/results/compact_device_c_sn_20261022T0533Z.json`](../sim/retention/results/compact_device_c_sn_20261022T0533Z.json)
-(15/15 PVT points through one `klt sim` batch request; reproduction recipe
-in [`sim/retention/README.md`](../sim/retention/README.md)). Worst case,
-`sf` / 125 C, limiting node `$32`, geometry-matched compact v2 `I_leak`
-1.0595e-10 A, `delta_V` = 0.9 V (ASSUMPTION):
+The compact-v2 extracted 4×4 array and its geometry-matched leakage deck
+were rerun on open_pdks `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`
+(sky130A) with ngspice 47. Each sweep covers tt, ss, ff, sf and fs at
+−40, 27 and 125 °C. The reduction pairs the two measurements at each point
+and selects the shortest retention estimate for idle variant `p` across the grid.
+[Capacitance report](../sim/retention/results/klt_report_20261221T1623Z.json.gz),
+[leakage report](../sim/leakage/compact-geometry/results/klt_report_20261221T1623Z.json),
+and [per-corner reduction](../sim/retention/results/compact_device_c_sn_20261221T1623Z.json).
 
-| Case | `C_SN` (fF) | Retention (us) |
-|---|---|---|
-| Wiring only (#161) | 0.317 | 2.69 |
-| `p`: devices, extracted poly term removed (lower) | 0.759 | **6.45** |
-| `a`: devices on top of extracted wiring (upper) | 0.937 | 7.96 |
-| `b`: as `a`, read terminals grounded (bounding bias, not the idle bias) | 1.109 | 9.42 |
-| Ratified (assumed `C_SN` 1.106 fF, legacy-geometry leakage) | 1.106 | 10.06 |
+The droop deck measures charge over the 1.0 to 0.1 V storage-node window
+using a 50 nA test current. The leakage deck separately measures the off
+access NFET with its drain at 1.8 V. Using that leakage throughout the
+assumed 0.9 V swing gives the **constant-current estimate**
+`t = C_eff × 0.9 V / I_leak`. A physical retention bound would require total storage-node discharge
+current over that window during an unforced hold.
 
-Controls: an ideal 1 fF capacitor reads exactly in the same batch; a 5x lower
-test current agrees within 0.31 %; `wiring only <= p <= a` at every point.
-The channel-poly double count is **bracketed, not decided**: whether the
-extractor's poly term overlaps the channel is still open.
+| Case at `sf`, 125 °C | Limiting node | `C_SN` (fF) | Estimated retention (us) |
+|---|---|---:|---:|
+| Wiring only (#161) | `$32` | 0.317 | 2.69 |
+| `p`, idle bias, extracted poly term removed | `$32` | 0.759 | **6.45** |
+| `a`, idle bias, extracted wiring retained | `$32` | 0.937 | 7.96 |
+| `b`, read terminals grounded | `$25` | 1.109 | 9.42 |
+| Ratified reference, assumed capacitance and legacy leakage | — | 1.106 | 10.06 |
 
-The compact-v2 studies requested open_pdks `f6eeac7`. The worker reported
-`c6d73a3` for both the capacitance batch (`not_comparable`) and the
-geometry-matched leakage batch (`mismatch`). A local `sf` / 125 C check
-reproduced the three capacitances to four decimal places. The later
-stamp-matched leakage run (#377) qualifies the baseline geometry. The 6.45 us
-estimate still uses the October compact-v2 leakage. Qualifying that estimate
-on the project pin requires matching evidence for the compact geometry.
-[Compact leakage report](../sim/leakage/compact-geometry/results/klt_report_20261020T1716Z.json)
-and [retention study and pin checks](../sim/retention/README.md).
+The compact leakage at this limiting corner is 105.95 pA. The ideal 1 fF
+control reads 1 fF at every point, and the fivefold slower discharge agrees
+within 0.31%. Wiring-only capacitance ≤ `p` ≤ `a` throughout the sweep.
+The idle cases bracket the possible overlap between extracted poly and
+modelled channel capacitance. Case `b` measures a separate bias sensitivity.
+
+The October compact runs requested `f6eeac7` and the workers reported
+`c6d73a3`. The December runs use the project pin on the simulation host
+for both measurements. The November pin-matched leakage rerun (#377)
+covered baseline geometry. [Historical study](../sim/retention/README.md).
 
 ## 4. Proposal: option (a)
 
-Use the **conservative bound `p` = 6.45 us** at `sf` / 125 C as the
-characterization budget for the compact 4×4 research array.
-At the ratified 2x margin ASSUMPTION:
+Select **~3.22 us between refreshes of the same row** for the compact
+four-row test. The lower idle capacitance gives a 6.45 us constant-current
+retention estimate. Applying the assumed 2x margin gives
+`6.4495 / 2 = 3.22475 us`. Applying the same margin to the upper idle
+case gives `7.96 / 2 ≈ 3.98 us`. Selecting the shorter interval
+accommodates either poly interpretation in the test schedule.
 
-```
-refresh_interval (2x margin) = 6.4495 us / 2 = ~3.22 us   (was ~5.03 us)
-```
-
-Choosing the low end gives the shorter interval under either interpretation
-of the poly term. The compact 2T cell geometry stays fixed.
-
-**Cost, stated plainly.** Every row must be refreshed ~1.56x as often as
+**Cost, stated plainly.** The test schedules each row for refresh ~1.56x as often as
 under the ratified 5.03 us bound (5.029945 / 3.22475). The bandwidth overhead
 formula of Section 7 of the ratified record scales by the same factor for a
 given row count and row time. Issue #208's option text says "3x refresh
@@ -92,11 +93,9 @@ ratified retention time (10.06 us) divided by the new refresh interval
 the ratio of the two retention times (10.06 / 6.45) is also 1.56x. The
 reviewers should rule on the 1.56x figure.
 
-**Scope of the ~3.22 us figure, and the 2x margin.** The ~3.22 us interval is
-a *necessary* upper bound at global corners with no local variation. The
-unchanged 2x margin does **not** cover access-device Vth mismatch, and its
-ratified rationale ("array-wide mismatch", Section 7 of the ratified record)
-is not carried forward onto this value. The pinned model text gives
+**Scope of the 2x margin.** The global-corner sweeps exclude local access-device Vth mismatch.
+The 2x factor is an experiment assumption. Extending it to array-wide
+mismatch would require a measured leakage distribution. The pinned model text gives
 sigma(Vth) of about 55 mV for a 0.42/0.15 um `nfet_01v8`
 (`sim/sense-mismatch/README.md`, "Mismatch model availability"). At `sf` /
 125 C, kT/q is about 34.3 mV, and with an assumed slope factor n = 1.3-1.5 a
@@ -109,10 +108,9 @@ example a leakage Monte Carlo of the access device at `sf_mm` / 125 C via the
 is expected to be materially shorter than 3.22 us. That evidence is not part
 of this PR.
 
-What the proposal does **not** claim: that 6.45 us is the true retention. It
-is the low end of a bracket that still has an open question, on a single
-4x4 array, at global corners, with `delta_V` = `VDD`/2 ASSUMED, no mismatch,
-quiet neighbours and no repeated refresh in the compact-v2 measurement.
+The compact-v2 capacitance sweep holds neighbours quiet. Establishing
+functional retention requires reading and restoring the compact array at
+the selected interval, including the effects of neighbour activity.
 The separate four-row closed-loop study passed ten cycles at 2.5 us across
 all ten tested corners. At 5.03 us, 6 of 32 row/pattern combinations failed
 on the first read at `sf` / 125 C. That study used a different column model
@@ -145,25 +143,32 @@ Both projections depend on how long a row takes in the target array.
 That cost is acceptable for characterizing a 16-bit layout: the experiment
 can reserve refresh time while testing the drawn cell's 1.399 um² pitch
 area (0.676× the quoted sky130 SRAM cell). Including the tap ring, the 4×4
-array already costs 1.373× that SRAM cell area per bit. Option (a) therefore
-applies only to the research array. A general-purpose macro or drop-in SRAM
-claim would require demonstrated retention yield and refresh bandwidth at the
-intended row count. [Density comparison, addendum A.2](density-vs-sram.md).
+array costs 1.373× that SRAM cell area per bit. Option (a) therefore applies
+only to the research array. [Density comparison, addendum A.2](density-vs-sram.md).
+
+Extending this result to a macro requires array retention at a stated yield
+and temperature, and demonstrated read/restore bandwidth at the intended row
+count. The market reviewer referred the relaxed targets to the operator
+because the public silicon comparisons do not establish competitiveness.
+[Market review on the preceding head](https://github.com/2AMLogic/sky130-gcedram/pull/223#issuecomment-7916246171).
 
 ## 5. Options not adopted (with their evidence)
 
 | Option | Why not, on the committed evidence |
 |---|---|
-| (b) one more study to decide the poly double count | The bracket is 6.45-7.96 us. Deciding it moves the 2x-margin deadline from ~3.2 us to at most ~4.0 us, for another measurement round, and would still sit below the ratified 5.03 us. It stays available as a later tightening; (a) does not preclude it. |
+| (b) one more study to decide the poly double count | The constant-current estimates span 6.45–7.96 us. Deciding the poly overlap moves the corresponding 2x-margin test interval from ~3.2 us to at most ~4.0 us, for another measurement round, and would still sit below the ratified 5.03 us. It stays available as a later tightening; (a) does not preclude it. |
 | (c) add explicit storage capacitance | Restoring 10.06 us needs a `C_SN` of 1.184 fF at `I_leak` = 1.0595e-10 A (per `sim/retention/README.md`), about 0.43 fF above the lower bound `p` (0.759 fF) and about 0.25 fF above `a`, i.e. 0.25-0.43 fF across the bracket. It changes the cell, spends the density the compaction in #100 bought and reopens layout and the README density requirement. |
-| Keep 10.06 us unchanged | Not supported: the device-inclusive measurement is below it at every idle-bias case, and only the bounding bias `b` (9.42 us) approaches it without reaching it. |
+| Keep 10.06 us unchanged | Both idle-bias estimates at the limiting corner fall below 10.06 us. Even grounding the read terminals gives an estimate of only 9.42 us. |
 
 ## 6. If ratified, the edits that follow (not made by this PR)
 
-* `retention-refresh-budget.md` Section 5: worst-case retention ~6.45 us,
-  with `C_SN` source changed from ASSUMPTION to the extracted
-  device-inclusive value for compact-v2 characterization; Section 7: refresh-interval upper bound ~3.22 us, scoped as a necessary global-corner bound that excludes mismatch, with the "array-wide mismatch" rationale for the 2x margin not carried forward (Section 4);
-  supersession notes on the superseded figures.
+* Section 5 of `retention-refresh-budget.md` would record the 6.45 us
+  constant-current estimate for compact-v2 characterization, with the
+  capacitance, leakage bias and assumed voltage window from Section 3.
+  Section 7 would record 3.22 us as the **selected four-row test interval**
+  under the assumed 2x margin. Array yield and read/restore at that
+  interval still require functional evidence. Mark the scope of the
+  superseded figures in both sections.
 * A new append-only row in `retention_results.csv`. Existing rows are not
   edited.
 * Re-statement of the Section 9 caveats that this evidence resolves
@@ -175,13 +180,12 @@ Neither key is signed by this document or by #208.
 
 | Key | Required decision |
 |---|---|
-| `ee-key` | accept or reject the evidence in Section 3 as sufficient for a 6.45 us conservative bound; rule on using the lower end of the bracket while the double count is open; rule on the 2x refresh margin staying unchanged, given that it does not absorb access-device Vth mismatch (Section 4); confirm the 1.56x cost reading in Section 4 |
+| `ee-key` | accept or reject the evidence in Section 3 for the 6.45 us constant-current estimate; rule on using the lower end of the bracket while the double count is open; rule on the 2x refresh margin staying unchanged, given that it does not absorb access-device Vth mismatch (Section 4); confirm the 1.56x cost reading in Section 4 |
 | `market-key` | Assess whether the four-row research use justifies the 34–155× refresh-period gap and 1.56× refresh cost. Weigh the drawn-cell and array areas separately. The commercial macro claim stays open. |
 | operator | Review both independent verdicts on the revised head, then decide whether to ratify the scoped proposal. Merge requires owner sign-off. |
 
 ## 8. Next increment
 
 On ratification, make the edits in Section 6. Before extending the claim to a
-macro, qualify the compact leakage and capacitance on the project pin, measure
-the mismatch tail at the target bit count, and demonstrate correct repeated
+macro, measure the mismatch tail at the target bit count, and demonstrate correct repeated
 reads and write-back at the proposed interval under neighbour activity.

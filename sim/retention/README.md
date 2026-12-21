@@ -552,12 +552,12 @@ still unchecked, so it is bracketed instead of decided: variant `a` keeps the ex
 (0.177818 fF) first (**lower** end, removes more than any overlap can). Variant `b` repeats `a` with the read-device
 terminals grounded (channel formed): a bias-sensitivity bound, not the idle bias.
 
-| `sf` / 125 C, limiting node `\$32` | `C_SN` (fF) | retention at `I_leak` = 1.0595e-10 A (us) |
+| October sweep, `sf` / 125 C | `C_SN` (fF) | retention at `I_leak` = 1.0595e-10 A (us) |
 |---|---|---|
 | wiring only (#161) | 0.316892 | 2.69 |
 | **p: devices, extracted poly term removed (lower)** | **0.759248** | **6.45** |
 | **a: devices on top of extracted wiring (upper)** | **0.936930** | **7.96** |
-| b: as a, read terminals grounded (bounding bias) | 1.108658 | 9.42 |
+| b: as a, read terminals grounded (limiting node `$25`) | 1.108658 | 9.42 |
 | #161 bounding scenario (wiring + full `C_gate`) | 0.870123 | 7.39 |
 | ratified (assumed `C_SN` 1.106463 fF) | -- | 10.06 |
 
@@ -565,7 +565,7 @@ So the device-inclusive retention at the worst-case corner is **6.45-7.96 us** u
 10.06 us (refresh interval at the 2x margin 3.2-4.0 us against 5.03 us) and, even in the bounding bias `b`, not back to
 10.06 us (it needs 1.184 fF). Variant `a` lies above the #161 bounding scenario because that scenario adds only the
 read-gate term and omits the write-device drain-junction and overlap capacitance. Across all 15 points `C_SN` spans
-0.755-0.874 fF (p) and 0.933-1.052 fF (a); `fs` is largest, `sf` smallest, and the limiting node is `\$32` at every point
+0.755-0.874 fF (p) and 0.933-1.052 fF (a); `fs` is largest, `sf` smallest, and the idle variants have limiting node `$32` at every point
 (the corner/temperature dependence of `C_SN` is a few percent; retention is dominated by `I_leak`). The per-0.1 V
 `C(V)` of the limiting node rises from 0.898 to 0.979 fF as the node falls (`a_limiting_c_vs_v_ff` in the JSON).
 
@@ -585,6 +585,35 @@ Reproduce: `python3 -I sim/retention/compact_device_c_sn.py gen`, `klt sim sim/r
 --report-out sim/retention/results/klt_report_<RUN>.json`, `... reduce <report>`, `... --check results/compact_device_c_sn_<RUN>.json`;
 `python3 -I sim/retention/test_compact_device_c_sn.py` covers the reducer (known capacitor, charge-averaged nonlinear
 window), staleness of the committed deck and reproduction of the committed result.
+
+### December compact-v2 repeat for the four-row test proposal (#223)
+
+Both 15-point requests ran with `klt sim --backend local-parallel` on ngspice 47
+and the sky130A open_pdks revision in [the project pin](../../docs/pdk-pin.md).
+The [leakage report](../leakage/compact-geometry/results/klt_report_20261221T1623Z.json)
+and [charge-droop report](results/klt_report_20261221T1623Z.json.gz) each record the
+simulator and PDK used on the execution host. The
+[paired reduction](results/compact_device_c_sn_20261221T1623Z.json) records the hash
+of the compact leakage CSV used for the retention calculation. The shortest
+idle-case estimate is 6.4495 µs at `sf`, 125 °C (`p`, node `$32`), with
+0.759248 fF and 105.95 pA. The upper idle case gives 7.9588 µs at the same
+node. The grounded read-terminal case has its minimum at `$25` at that
+corner. These times use the 1.8 V leakage as a constant over the measured
+1.0–0.1 V charge-droop window.
+
+To repeat from the repository root with `PDK_ROOT` set to the pinned installation,
+use a new run identifier for both outputs:
+
+```sh
+run=$(date -u +%Y%m%dT%H%M%SZ)
+leak=sim/leakage/compact-geometry/results
+cap=sim/retention/results
+klt sim --backend local-parallel sim/leakage/compact-geometry/request.json --report-out "$leak/klt_report_$run.json"
+python3 -I sim/leakage/compact_geometry_leakage.py reduce "$leak/klt_report_$run.json"
+klt sim --backend local-parallel sim/retention/compact-device-c-sn/request.json --report-out "$cap/klt_report_$run.json"
+python3 -I sim/retention/compact_device_c_sn.py reduce "$cap/klt_report_$run.json" --leakage-points "$leak/compact_leakage_points_$run.csv"
+python3 -I sim/retention/compact_device_c_sn.py --check "$cap/compact_device_c_sn_$run.json"
+```
 
 ## Follow-up (out of scope here)
 
