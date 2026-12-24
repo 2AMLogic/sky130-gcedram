@@ -7,6 +7,8 @@ run when results/variant_results.csv exists."""
 import copy
 import contextlib
 import csv
+import datetime
+import gzip
 import hashlib
 import io
 import json
@@ -26,6 +28,7 @@ import gen_variant_requests as Q
 import reduce_variant_results as D
 import extract_vth as EV  # noqa: E402
 import run_variants as RV  # noqa: E402
+import record_fleet_campaign  # noqa: E402
 import variants as V  # noqa: E402
 
 VID = "attr_crbl_5f"  # any declared cold_fresh variant works for synthetic data
@@ -111,6 +114,12 @@ class Synthetic(unittest.TestCase):
     def test_impossible_threshold_fails(self):
         synth(self.csv)
         self.assertEqual(run(self.base + ["--min-separation-v", "50"]), 2)
+
+    def test_gate_variant_typo_is_a_gate_failure(self):
+        synth(self.csv)
+        ok = self.base + ["--min-separation-v", "0.25", "--gate-variants", VID]
+        self.assertEqual(run(ok), 0)
+        self.assertEqual(run(self.base + ["--min-separation-v", "0.25", "--gate-variants", VID[:-1]]), 2)
 
     def test_missing_point_fails_coverage(self):
         synth(self.csv, drop=("fs", -40, "fresh", 2, 5))
@@ -454,6 +463,12 @@ class Committed(unittest.TestCase):
         self.assertEqual(len(out["groups"]), 189)
         flip, = out["verdict_flips"]
         self.assertEqual((flip["variant_id"], flip["corner"]), ("nc_write_disabled", changed["corner"]))
+        for row in out["groups"]:
+            self.assertEqual(set(row["numeric"]), set(X.COMPARED_NUMERIC))
+            self.assertEqual(row["separation_delta_v"], row["numeric"]["worst_case_separation_v"]["delta"])
+        self.assertEqual(out["negative_controls"]["nc_write_disabled"]["legacy"],
+                         {"all_points_fail": True, "all_separations_negative": True})
+        self.assertEqual(out["negative_controls"]["nc_write_disabled"]["forward"]["all_points_fail"], False)
         del current["baseline"]
         with self.assertRaises(ValueError):
             X.compare_groups(legacy, current)
@@ -487,7 +502,8 @@ class Committed(unittest.TestCase):
         self.assertFalse(e["all_points_pass"])
 
     def test_remedy_verdicts_and_failed_variants_preserved(self):
-        by = X.latest_per_variant(X.read_csv(X.VARIANT_CSV))
+        by, _, _ = X.select_generation(X.read_csv(X.VARIANT_CSV), X.read_csv(X.PHASE2_CSV),
+                                       X.read_csv(X.REPRO_CSV), "legacy", None)
         ev = {v: X.evaluate_variant(v, by[v]) for v in ("rem_vwl_2p0", "rem_rwl_m0p2", "rem_wr_lvt",
                                                       "attr_rd_w_1p68", "nc_write_disabled")}
         for v in ("rem_vwl_2p0", "rem_rwl_m0p2"):
@@ -499,13 +515,351 @@ class Committed(unittest.TestCase):
     def test_reproduction_is_bit_identical(self):
         p2 = {tuple(r[x] for x in X.KEY): r for r in X.read_csv(X.PHASE2_CSV) if r["run_id"] == X.PHASE2_RUN_ID}
         rr = X.read_csv(X.REPRO_CSV)
-        rep = X.reproduce([r for r in rr if r["run_id"] == max(x["run_id"] for x in rr)], p2)
+        rep = X.reproduce([r for r in rr if r["run_id"] == X.LEGACY_REPRO_RUN], p2)
         self.assertEqual(rep["n_bit_identical"], 256)
         self.assertTrue(rep["ok"])
-        base = X.latest_per_variant(X.read_csv(X.VARIANT_CSV))["baseline"]
+        base = X.select_generation(X.read_csv(X.VARIANT_CSV), X.read_csv(X.PHASE2_CSV), rr, "legacy", None)[0]["baseline"]
         rep = X.reproduce(base, p2)
         self.assertEqual(rep["n_compared"], 256)
         self.assertTrue(rep["ok"], rep)  # equal to the last written digit
+
+
+def worker_report(job, pin, status="pass"):
+    """A native `klt sim` batch report with the shape the worker gate reads."""
+    return {"status": status,
+            "corners": [{"corner_id": "ss/novdd/-40C", "process": "ss", "temperature_c": -40, "status": status}],
+            "environment": {"engine_version": "47", "remote": {
+                "job_id": job, "client_klt_version": "0.10.0", "runner_klt_version": "0.10.0",
+                "worker_environment": {"pdk": {"stamp_text": f"open_pdks {pin}"},
+                                       "pdk_stamp_comparison": {"status": "match"}}}}}
+
+
+def gzipped(obj):
+    raw = json.dumps(obj).encode()
+    return raw, gzip.compress(raw, mtime=0)
+
+
+def tar_of(members):
+    out = io.BytesIO()
+    with tarfile.open(fileobj=out, mode="w", format=tarfile.PAX_FORMAT) as tar:
+        for name, data in members:
+            info = tarfile.TarInfo(name)
+            info.size, info.mtime = len(data), 0
+            tar.addfile(info, io.BytesIO(data))
+    return out.getvalue()
+
+
+def csv_bytes(head, rows):
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(head)
+    writer.writerows(rows)
+    return out.getvalue().encode()
+
+
+class EvidenceRegistration(unittest.TestCase):
+    """Issue #301: the staged fleet-evidence registration (check_evidence_index.py).
+
+    A synthetic worker-probe receipt and campaign with the exact recorded shape
+    are accepted. A probe that is not the committed local waveform, a wrong-pin
+    or missing report, altered appended rows and an unregistered run are each
+    refused. The archived reports are gzipped while the receipt hashes the
+    native JSON, so acceptance also pins that the two are compared after
+    decompression."""
+
+    RUN = "20990101T000000Z"
+    HEAD = ["run_id", "pdk_open_pdks_commit", "ngspice_version", "value"]
+
+    def setUp(self):
+        import check_evidence_index as C
+        self.C = C
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        res = Path(td.name) / "results"
+        res.mkdir()
+        patch = mock.patch.multiple(
+            C, RES=res, FORWARD_RUN=self.RUN, FORWARD_SUMMARY_STAMP=self.RUN,
+            FORWARD_DIR=res / f"forward_{self.RUN}", FORWARD_SUMMARY=f"summary_{self.RUN}.json",
+            FORWARD_PASS_FAIL=f"pass_fail_{self.RUN}.csv", WORKER_PROBES=res / f"worker_probes_{self.RUN}",
+            RUN_IDS={**C.RUN_IDS, self.RUN: C.FORWARD_ROWS})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.addCleanup(C.fails.clear)
+        C.fails.clear()
+        self.res = res
+
+    def campaign(self, pin=None, n=None):
+        C = self.C
+        pin = pin or C.FORWARD_OPEN_PDKS
+        C.FORWARD_DIR.mkdir()
+        facts, members = [], []
+        for i in range(n or C.GRID_UNITS):
+            job, name = f"klt-sim-{i:012x}", f"request_x{i}/report.json.gz"
+            raw, zipped = gzipped(worker_report(job, pin))
+            facts.append({"request": f"request_x{i}", "job_id": job,
+                          "report": {"name": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}})
+            members.append((name, zipped))
+        (C.FORWARD_DIR / "reports.tar").write_bytes(tar_of(members))
+        forward = [[self.RUN, pin, "ngspice-47", f"{i}.0"] for i in range(4)]
+        legacy = [[rid, C.OPEN_PDKS, "ngspice-46", "0.0"] for rid in ("20261005T135553Z", "20261005T141748Z")]
+        rows = {"variant-rows.csv": forward, "phase2-rows.csv": forward[:1],
+                "variant_results.csv": legacy[:1] + forward + legacy[1:],
+                "phase2_reproduction.csv": [[C.LEGACY_REPRO_RUN, C.OPEN_PDKS, "ngspice-46", "0.0"]] + forward[:1]}
+        for name, table in rows.items():
+            target = C.FORWARD_DIR if name in ("variant-rows.csv", "phase2-rows.csv") else self.res
+            (target / name).write_bytes(csv_bytes(self.HEAD, table))
+        receipt = {"backend": "batch", "run_id": self.RUN, "client_klt_version": "0.10.0",
+                   "pdk_open_pdks_commit": pin, "capacity_wait_s": 600,
+                   "grid_archive_sha256": C.sha(C.HERE / "klt/grid.tar.gz"), "harness_sha256": C.harness_hashes(),
+                   "requests": len(facts), "corners": C.GRID_CORNERS, "units_by_age": dict(C.GRID_UNITS_BY_AGE),
+                   "runner_klt_versions": ["0.10.0"],
+                   "ngspice_versions": ["** ngspice-47 : Circuit level simulation program"],
+                   "worker_pdk_stamps": [C.STAMP],
+                   "rows": {name: {"sha256": hashlib.sha256((C.FORWARD_DIR / name).read_bytes()).hexdigest()}
+                            for name in ("variant-rows.csv", "phase2-rows.csv")},
+                   "reports": facts}
+        (C.FORWARD_DIR / "receipt.json").write_text(json.dumps(receipt))
+        groups = [{"variant_id": f"v{i}", "corner": "fs", "temp_c": -40, "age": "fresh"} for i in range(189)]
+        (self.res / C.FORWARD_SUMMARY).write_text(json.dumps({
+            "generation": {"pin": C.FORWARD_OPEN_PDKS, "phase2_run": "20261114T091445Z", "variant_run": self.RUN},
+            "errors": [], "coverage": {"baseline": {"ok": True}}, "reproduction": {"a": {"ok": True}},
+            "negative_controls": {"nc_write_disabled": {"behaves_as_expected": True}},
+            "legacy_comparison": {"groups": groups}}))
+        (self.res / C.FORWARD_PASS_FAIL).write_text("variant_id\n" + "".join(f"v{i}\n" for i in range(189)))
+
+    def probes(self, waveform_sha=None):
+        C = self.C
+        C.WORKER_PROBES.mkdir()
+        local = json.loads((C.LOCAL_PREFLIGHT / "receipt.json").read_bytes())["probes"]
+        out = []
+        for i, lp in enumerate(local):
+            job, name = f"klt-sim-probe{i}", f"report_{i}.json.gz"
+            raw, zipped = gzipped(worker_report(job, C.FORWARD_OPEN_PDKS))
+            (C.WORKER_PROBES / name).write_bytes(zipped)
+            out.append({"variant_id": lp["variant_id"], "job_id": job, "ok": True, "cases": 16, "vectors": 145,
+                        "timepoints": lp["timepoints"], "tstop_s": lp["tstop_s"],
+                        "files": {"waveform": {"sha256": waveform_sha or lp["files"]["waveform"]["sha256"],
+                                               "bytes": lp["files"]["waveform"]["bytes"]},
+                                  "raw": {"bytes": lp["files"]["raw"]["bytes"]}},
+                        "report": {"name": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}})
+        (C.WORKER_PROBES / "receipt.json").write_text(json.dumps({
+            "backend": "batch", "ok": True, "client_klt_version": "0.10.0",
+            "pdk_open_pdks_commit": C.FORWARD_OPEN_PDKS, "harness_sha256": C.harness_hashes(),
+            "local_receipt_sha256": C.sha(C.LOCAL_PREFLIGHT / "receipt.json"), "probes": out}))
+
+    def checked(self, fn):
+        with contextlib.redirect_stdout(io.StringIO()):
+            fn()
+
+    def refused(self, text):
+        self.assertTrue(any(text in f for f in self.C.fails), self.C.fails)
+
+    def test_consistent_evidence_is_accepted(self):
+        self.probes()
+        self.campaign()
+        self.checked(self.C.worker_probes)
+        self.checked(self.C.forward_campaign)
+        self.assertEqual(self.C.fails, [])
+
+    def test_probe_must_be_the_committed_local_waveform(self):
+        self.probes(waveform_sha="0" * 64)
+        self.checked(self.C.worker_probes)
+        self.assertEqual(len(self.C.fails), 3)
+        self.refused("worker waveform is the committed local waveform")
+
+    def test_wrong_pin_report_is_refused(self):
+        self.campaign(pin=self.C.OPEN_PDKS)
+        self.checked(self.C.forward_campaign)
+        self.refused("every native campaign report is archived, hash-pinned and passes the worker gate")
+
+    def test_missing_report_is_refused(self):
+        self.campaign()
+        path = self.C.FORWARD_DIR / "reports.tar"
+        with tarfile.open(path) as tar:
+            members = [(m.name, tar.extractfile(m).read()) for m in tar if m.isfile()]
+        path.write_bytes(tar_of(members[1:]))
+        self.checked(self.C.forward_campaign)
+        self.refused("every native campaign report is archived, hash-pinned and passes the worker gate")
+
+    def test_altered_appended_rows_are_refused(self):
+        self.campaign()
+        path = self.res / "variant_results.csv"
+        path.write_bytes(path.read_bytes().replace(b"3.0", b"3.1"))
+        self.checked(self.C.forward_campaign)
+        self.refused("appended variant_results.csv forward rows are byte-identical to the reduced variant-rows.csv")
+
+    def test_unregistered_run_rows_are_refused(self):
+        rows = [{"run_id": "20261005T135553Z"}, {"run_id": self.RUN}]
+        self.assertEqual(self.C.unregistered_runs(rows), set())
+        self.C.RUN_IDS.pop(self.RUN)
+        self.assertEqual(self.C.unregistered_runs(rows), {self.RUN})
+
+    def test_no_placeholder_reaches_the_tree(self):
+        for name in ("check_evidence_index.py", "verify_worker_probes.py", "record_fleet_campaign.py"):
+            self.assertNotIn("@@", (HERE / name).read_text(), name)
+
+
+class RegistrationDefaults(unittest.TestCase):
+    def test_unregistered_parts_are_closed(self):
+        import check_evidence_index as C
+        self.assertEqual((C.FORWARD_RUN, C.FORWARD_SUMMARY_STAMP, C.WORKER_PROBES), (None, None, None))
+        self.assertEqual((C.FORWARD_DIR, C.FORWARD_SUMMARY, C.FORWARD_PASS_FAIL), (None, None, None))
+        self.assertEqual(set(C.RUN_IDS), {"20261005T135553Z", "20261005T141748Z"})
+        self.assertEqual(C.MIN_ROWS["variant_results.csv"], 10176)
+
+
+class WorkerProbeVerification(unittest.TestCase):
+    """Issue #301: the worker-probe verifier's own comparisons."""
+
+    def test_raw_is_the_local_raw_modulo_its_date_line(self):
+        import verify_worker_probes as W
+        first = datetime.datetime(2026, 12, 20, 23, 24, 57, tzinfo=datetime.timezone.utc)
+        local_date = (first + datetime.timedelta(seconds=83)).strftime(W.DATE_FORMAT).encode()
+        worker_date = datetime.datetime(2026, 12, 24, 13, 52, 15).strftime(W.DATE_FORMAT).encode()
+        body = b"Plotname: Transient Analysis\n\x00\x01binary payload"
+        local = b"Title: t\nDate: " + local_date + b"\n" + body
+        worker = b"Title: t\nDate: " + worker_date + b"\n" + body
+        want = hashlib.sha256(local).hexdigest()
+        self.assertEqual(worker_date, b"Thu Dec 24 13:52:15  2026")
+        self.assertNotEqual(hashlib.sha256(worker).hexdigest(), want)
+        self.assertTrue(W.raw_is_local_modulo_date(worker, want, first))
+        self.assertFalse(W.raw_is_local_modulo_date(worker[:-1] + b"P", want, first))
+        self.assertFalse(W.raw_is_local_modulo_date(b"no date header", want, first))
+
+    def test_every_harness_file_resolves(self):
+        import verify_worker_probes as W
+        hashes = W.harness_hashes()
+        self.assertEqual(len(hashes), len(W.HARNESS) + 6)
+        self.assertEqual(sorted(hashes)[:2], ["gen_column_requests.py", "gen_variant_requests.py"])
+
+    def test_rows_compare_as_the_appended_csv_holds_them(self):
+        import verify_worker_probes as W
+        row = {"corner": "ss", "temp_c": -40, "age_label": "refresh_bound", "sel_row": 0,
+               "pattern_rows3210": "0000", "v_rbl_sense_v": "1.000000e+00"}
+        ref = {("ss", "-40", "refresh_bound", "0", "0000"): dict(row)}
+        self.assertEqual(X.reproduce([row], ref)["missing_reference"], 1)
+        written = W.as_written([row])
+        self.assertEqual([tuple(r[k] for k in X.KEY) for r in written], [("ss", "-40", "refresh_bound", "0", "0000")])
+        self.assertEqual({type(v) for r in written for v in r.values()}, {str})
+        self.assertEqual(X.reproduce(written, ref)["n_compared"], 1)
+
+
+def facts_request(i):
+    return sorted(record_fleet_campaign.jobs_by_request())[i]
+
+
+def facts_job(i):
+    return f"klt-sim-{i:012x}"
+
+
+def campaign_world():
+    """A complete, qualified generation in the recorder's own shapes: facts in
+    request-stem order, job `facts_job(i)` for `facts_request(i)`."""
+    import record_fleet_campaign as F
+    import verify_worker_probes as W
+    declared = F.jobs_by_request()
+    pin = RV.PDK_OPEN_PDKS_COMMIT
+    facts, rows, comparison = [], [], []
+    for stem, (vid, age, sel, points) in sorted(declared.items()):
+        job = f"klt-sim-{len(facts):012x}"
+        corners = []
+        for c, t in points:
+            corner_id = f"{c}/novdd/{t}C"
+            corners.append({"corner_id": corner_id, "process": c, "temperature_c": t, "status": "pass",
+                            "artifacts": {"waveform": {"bytes": 10, "sha256": hashlib.sha256(
+                                f"{stem} {corner_id}".encode()).hexdigest()}, "raw": {"bytes": 10, "sha256": "0" * 64}}})
+            cases = []
+            for p in range(16):
+                r = {"variant_id": vid, "corner": c, "temp_c": t, "age_label": age, "sel_row": sel,
+                     "pattern_rows3210": format(p, "04b"), "pdk_open_pdks_commit": pin, "ngspice_version": "ngspice-47",
+                     "repo_git_sha": "abc1234",
+                     "notes": f"{vid}_{age}_sel{sel}.spice sha256:{'a' * 64}; {corner_id} waveform "
+                              f"sha256:{corners[-1]['artifacts']['waveform']['sha256']}; n"}
+                rows.append(r)
+                cases.append(dict(r))
+            if vid == "baseline":
+                comparison += cases
+        facts.append({"request": stem, "netlist": f"{vid}_{age}_sel{sel}.spice", "job_id": job, "status": "pass", "pdk_stamp_comparison": "match",
+                      "worker_pdk_stamp": f"open_pdks {pin}", "client_klt_version": "0.10.0",
+                      "runner_klt_version": "0.10.0", "engine_version": "47", "models_lib_sha256": W.MODELS_LIB_SHA256,
+                      "corners": corners})
+    return declared, rows, comparison, facts
+
+
+class FleetCampaignUnits(unittest.TestCase):
+    """Issue #301: the campaign recorder qualifies exactly the committed grid."""
+
+    def test_declared_units_are_the_committed_archive(self):
+        import record_fleet_campaign as F
+        declared = F.jobs_by_request()
+        self.assertEqual(len(declared), 220)
+        self.assertEqual(len({job[0:3] for job in declared.values()}), 136)
+        self.assertEqual(sum(len(job[3]) for job in declared.values()), 636)
+        with tarfile.open(HERE / "klt/grid.tar.gz") as tar:
+            archive = {m.name[2:] for m in tar if m.isfile()}
+        self.assertEqual({f"{stem}.json" for stem in declared}, {n for n in archive if n.endswith(".json")})
+
+    def test_subset_restricts_the_declared_units(self):
+        import record_fleet_campaign as F
+        jobs = list(F.jobs_by_request().values())[:5]
+        original = F.subset_jobs(jobs)
+        try:
+            self.assertEqual(Q.jobs(), jobs)
+        finally:
+            Q.jobs = original
+        self.assertEqual(sum(1 for _ in Q.jobs()), 220)
+
+    def test_complete_generation_is_qualified(self):
+        import record_fleet_campaign as F
+        declared, rows, comparison, facts = campaign_world()
+        self.assertEqual((len(rows), len(comparison), len(facts)), (10176, 256, 220))
+        self.assertEqual(F.qualify(rows, comparison, facts, declared), [])
+
+    def refusals(self, change):
+        import record_fleet_campaign as F
+        declared, rows, comparison, facts = campaign_world()
+        change(declared, rows, comparison, facts)
+        return F.qualify(rows, comparison, facts, declared)
+
+    def test_missing_and_duplicated_units_are_refused(self):
+        drop = lambda d, r, c, f: f[3]["corners"].pop()
+        self.assertEqual(self.refusals(drop), ["returned units differ from the declared grid"])
+        twice = lambda d, r, c, f: f[3]["corners"].append(dict(f[3]["corners"][0]))
+        self.assertEqual(self.refusals(twice), ["returned units differ from the declared grid"])
+
+    def test_truncated_and_unrelated_rows_are_refused(self):
+        self.assertEqual(self.refusals(lambda d, r, c, f: r.pop()), ["10175 variant rows, 10175 distinct"])
+        self.assertEqual(self.refusals(lambda d, r, c, f: c.pop()),
+                         ["255 Phase 2 comparison rows"])
+        stray = lambda d, r, c, f: r.append(dict(r[0], variant_id="nc_write_disabled"))
+        self.assertIn("10177 variant rows, 10176 distinct", self.refusals(stray))
+
+    def test_mixed_or_wrong_pin_generation_is_refused(self):
+        self.assertEqual(self.refusals(lambda d, r, c, f: r[0].update(pdk_open_pdks_commit=X.LEGACY_PIN)),
+                         ["mixed pdk_open_pdks_commit", "generation is not at the forward pin"])
+        self.assertEqual(self.refusals(lambda d, r, c, f: [x.update(pdk_open_pdks_commit=X.LEGACY_PIN) for x in r + c]),
+                         ["generation is not at the forward pin"])
+        self.assertEqual(self.refusals(lambda d, r, c, f: [x.update(ngspice_version="ngspice-46") for x in c]),
+                         ["mixed ngspice_version"])
+        self.assertEqual(self.refusals(lambda d, r, c, f: [x.update(repo_git_sha="0" * 7) for x in r[::2]]),
+                         ["mixed repo_git_sha"])
+
+    def test_unqualified_report_is_refused(self):
+        for field, value in (("status", "fail"), ("pdk_stamp_comparison", "mismatch"),
+                             ("worker_pdk_stamp", "open_pdks " + X.LEGACY_PIN), ("client_klt_version", "0.9.2"),
+                             ("runner_klt_version", "unknown"), ("runner_klt_version", None), ("engine_version", "46"),
+                             ("models_lib_sha256", "0" * 64)):
+            problems = self.refusals(lambda d, r, c, f, k=field, v=value: f[5].update({k: v}))
+            self.assertEqual(len(problems), 1, (field, len(problems)))
+            self.assertTrue(problems[0].startswith(f"unqualified report {facts_request(5)} ({facts_job(5)})"), problems)
+        corner = lambda d, r, c, f: f[7]["corners"][0].update(status="fail")
+        self.assertEqual(self.refusals(corner), [f"unqualified report {facts_request(7)} ({facts_job(7)})"])
+        wave = lambda d, r, c, f: f[9]["corners"][0]["artifacts"]["waveform"].update(sha256="0" * 64)
+        self.assertEqual(self.refusals(wave), [f"unqualified report {facts_request(9)} ({facts_job(9)})"])
+
+    def test_a_job_id_serving_two_requests_is_refused(self):
+        self.assertEqual(self.refusals(lambda d, r, c, f: f[5].update(job_id=facts_job(1))),
+                         ["a job id serves two requests"])
 
 
 if __name__ == "__main__":

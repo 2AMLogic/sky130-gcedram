@@ -23,7 +23,9 @@ evidence.
 | [`run_variants.py`](run_variants.py) | Variant runner. It imports the Phase 2 runner's waveform reader and `measure()` unchanged and adds `v_sn_sel_sense_v` (selected `sn` at the sense instant). |
 | [`extract_vth.py`](extract_vth.py) | Constant-current Vth of `nfet_01v8` / `nfet_01v8_lvt` at the bitcell W/L, all 15 points, at Vsb = 0 and 0.9 V |
 | [`analyze_variants.py`](analyze_variants.py) | Coverage/provenance, reproduction check, per-point PASS/FAIL, negative-control check, gates, summary JSON + pass/fail CSV |
-| [`test_variants.py`](test_variants.py) | Tests: coverage/provenance/knob drift, criteria, reproduction tolerance, negative controls, impossible threshold (synthetic and committed data) |
+| [`test_variants.py`](test_variants.py) | Tests: coverage/provenance/knob drift, criteria, reproduction tolerance, negative controls, impossible threshold (synthetic and committed data), the staged fleet-evidence registration and campaign qualification |
+| [`verify_worker_probes.py`](verify_worker_probes.py) | Verifies the three fleet worker probes against the committed local preflight (issue #301) and writes their receipt |
+| [`record_fleet_campaign.py`](record_fleet_campaign.py) | Reduces a complete returned fleet campaign (issue #301), qualifies the generation and writes its receipt |
 | `results/phase2_reproduction.csv` | Append-only. The **unchanged** Phase 2 runner re-run at fs and ss, -40 C, both ages (256 points) |
 | `results/variant_results.csv` | Append-only. Run `20261005T135553Z` holds the harness baseline, the attribution variants and the negative control (3456 points). Run `20261005T141748Z` holds the remedies (6720 points). |
 | `results/vth_results.csv` | Append-only. Device Vth (60 rows) |
@@ -490,3 +492,37 @@ absolute Phase 2 threshold. The main variant CSV keeps the pre-read-relative
 latency. Analysis pairs both with the independent `20261114T091445Z`
 Phase 2 run. Default analysis selects the two recorded legacy variant runs,
 the legacy Phase 2 reference and its original 256-point harness check.
+
+### Recording a returned campaign
+
+Each fleet request is one batch job, and a launch refused for fleet capacity
+(`batch_no_capacity`) is retried by submitting the same request again. Submit
+the requests one at a time with `--backend batch --wait-for-capacity 600`,
+`-o "$work/results/<stem>"` and
+`--report-out "$work/results/<stem>/report.json"`, keeping each returned
+directory: a request whose `report.json` exists is done. A job that was
+accepted but not launched within the wait is left queued; cancel it with
+`klt sim --cancel <job-id>` before submitting again.
+
+Two scripts turn returned artifacts into registered evidence, and both exit
+non-zero rather than record anything incomplete:
+
+1. `verify_worker_probes.py --outdir results/worker_probes_<stamp>
+   <probe reports>` runs the reducer's worker gate on the three probes and
+   requires each waveform JSON to be byte-identical to the committed local
+   one. The raw file carries the run date in its header, so it is required to
+   equal the local raw file except for that line.
+2. `record_fleet_campaign.py --run-id <run-id> --reports "$work/results"
+   --out results/forward_<run-id>` reduces every request in parallel and
+   qualifies the union exactly as one set: all 636 declared corner units
+   once each, 10,176 distinct variant rows, 256 comparison rows, one PDK
+   revision and one simulator, and every report stamped at the forward pin.
+
+`check_evidence_index.py` then registers each part as it lands. `WORKER_PROBES`
+is the receipt directory from step 1. `FORWARD_RUN` and
+`FORWARD_SUMMARY_STAMP` are the campaign run id and the analyzer stamp, set
+after the two row files are appended to `variant_results.csv` and
+`phase2_reproduction.csv` and the analyzer has written
+`results/summary_<stamp>.json` and `results/pass_fail_<stamp>.csv`. A part
+left as `None` is not checked, and rows naming an unregistered run id fail
+the check.
