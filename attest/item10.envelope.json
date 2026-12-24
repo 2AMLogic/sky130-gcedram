@@ -87,7 +87,7 @@
         "role": "hygiene",
         "path": "spec/README.md",
         "passed": true,
-        "content_hash": "sha256:e2d6701131fcae9f10e3ad45100e990c9277352ee213b16a65694e2e26cb3a37"
+        "content_hash": "sha256:165918c1aa4f3ff8ea74c3f6dd8c651b92943c48fb2a6efc35b728b6b6a995e7"
       },
       {
         "check": "command",
