@@ -122,7 +122,7 @@
         "role": "testbench",
         "path": "digital/refresh-scheduler/params.py",
         "passed": true,
-        "content_hash": "sha256:a503bee46b4ed52134baa09c3e2fcdfe5ee9a747d307d7f285a5976e7a9a6153"
+        "content_hash": "sha256:d9d6585d94db3e87be139cf517712f46fe790a43cb13ca9db84d240ce453a8dc"
       },
       {
         "check": "present",
