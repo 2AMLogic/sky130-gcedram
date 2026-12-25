@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 65/65 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 66/66 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 65,
-    "passed_count": 65,
+    "check_count": 66,
+    "passed_count": 66,
     "checks": [
       {
         "check": "present",
@@ -704,6 +704,19 @@
       {
         "check": "command",
         "role": "audit",
+        "name": "Routed controller netlist has a passing gate-level replay (issue #619)",
+        "argv": [
+          "python3",
+          "-I",
+          "digital/control-integration/test_routed_replay.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
         "name": "klt drc --check gain_cell_2t.drc.result.json",
         "argv": [
           "klt",
@@ -811,7 +824,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:522bd16190068a08f67e34262917f41c06a8f6bd48eddc6eaaf4fbd7884a8522"
+      "content_hash": "sha256:f38ab2c391d097fffe8e1773d5c56c813ec9cad40005defe8792a8ab57ad08b9"
     }
   }
 }

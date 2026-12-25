@@ -36,7 +36,8 @@ would accept intervals the scheduler cannot meet: the #83 floor is a
 | `sim_one.sh` | one bench run (basis, SPI half period, phase, traffic, negative-control flag; `SRC_DIR` for mutants) |
 | `run_tests.sh` | everything below, serially; non-zero exit on any failure (`--no-mutation` skips step 4) |
 | `run_mutation.sh` | fault injection: 12 broken RTL copies, each must fail the bench |
-| `run_gate_level.sh` | gate-level replay of `tb_ctrl_integ.v` on the committed netlist, a negative control, and two re-synthesized mutants that must fail (`--no-mutation` skips the mutants) |
+| `run_gate_level.sh` | gate-level replay of `tb_ctrl_integ.v` on the committed netlist, a negative control, and two re-synthesized mutants that must fail (`--no-mutation` skips the mutants); `--netlist FILE` replays another netlist, see below |
+| `test_routed_replay.py` | checks that a passing result records the SHA-256 of the committed routed netlist |
 | `synth/` | `klt synthesize` request, report, generated Yosys script and the committed gate-level netlist `synth/run/gc_ctrl_top_synth.v` |
 | `results/` | dated run output (append-only; add new files, never edit old ones) |
 
@@ -213,6 +214,30 @@ ratified basis only. Port list unchanged.
   `disable_not_applied` are applied to the RTL, re-synthesised and replayed:
   both are killed. Output: `results/run_gate_level_2026-11-12_issue230.txt`.
   About 5 min serial.
+
+## Routed-netlist replay
+
+Issue #619. LVS compares the layout with the routed netlist
+(`pnr/run/gc_ctrl_top.v`, with clock tree, buffers and resized cells), so the
+bench also replays on that file, unedited:
+
+```sh
+digital/control-integration/run_gate_level.sh \
+  --netlist digital/control-integration/pnr/run/gc_ctrl_top.v \
+  > digital/control-integration/results/run_gate_level_routed_<date>_issue<N>.txt
+```
+
+It runs the same three SPI/clk settings and the frame-spacing negative control,
+then swaps the D nets of the `en_eff` and `data_lost` flops in a scratch copy
+and requires `TB_RESULT: FAIL`. The output records the netlist SHA-256 and the
+tool, PDK, model and bench versions. Output:
+`results/run_gate_level_routed_2026-12-25_issue619.txt`.
+`test_routed_replay.py` (part of `npm run check:ci`, no PDK or simulator) fails
+when the committed routed netlist no longer matches a passing result.
+
+This is **zero-delay** simulation on the bench's scenarios only. It is not
+post-layout timing evidence, not a formal equivalence proof, and does **not**
+meet T1 item 7.
 
 ## Scheduler clock timing
 
