@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 66/66 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 67/67 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 66,
-    "passed_count": 66,
+    "check_count": 67,
+    "passed_count": 67,
     "checks": [
       {
         "check": "present",
@@ -201,6 +201,19 @@
           "python3",
           "-I",
           "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Refresh-overhead reduction study (issue #618) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/refresh-reduction/test_study.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -824,7 +837,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:f38ab2c391d097fffe8e1773d5c56c813ec9cad40005defe8792a8ab57ad08b9"
+      "content_hash": "sha256:620741ccc8231cb232c7be94284331c184360a18a0e435e36037c65806ce9346"
     }
   }
 }
