@@ -36,7 +36,8 @@ would accept intervals the scheduler cannot meet: the #83 floor is a
 | `sim_one.sh` | one bench run (basis, SPI half period, phase, traffic, negative-control flag; `SRC_DIR` for mutants) |
 | `run_tests.sh` | everything below, serially; non-zero exit on any failure (`--no-mutation` skips step 4) |
 | `run_mutation.sh` | fault injection: 12 broken RTL copies, each must fail the bench |
-| `run_gate_level.sh` | gate-level replay of `tb_ctrl_integ.v` on the committed netlist, a negative control, and two re-synthesized mutants that must fail (`--no-mutation` skips the mutants) |
+| `run_gate_level.sh` | gate-level replay of `tb_ctrl_integ.v` on the committed netlist, a negative control, and two re-synthesized mutants that must fail (`--no-mutation` skips the mutants); `--netlist FILE` replays another netlist, see below |
+| `test_routed_replay.py` | checks that a passing result records the SHA-256 of the committed routed netlist |
 | `synth/` | `klt synthesize` request, report, generated Yosys script and the committed gate-level netlist `synth/run/gc_ctrl_top_synth.v` |
 | `results/` | dated run output (append-only; add new files, never edit old ones) |
 
@@ -52,7 +53,7 @@ suite was re-run (`../refresh-scheduler/results/run_tests_2026-10-09_issue93.txt
 | Input | Kind | Source |
 |---|---|---|
 | `INTERVAL` = 5029 cycles | ratified value (the 2x margin is an ASSUMPTION stated by the spec) | `params.py ratified` via [`../refresh-scheduler/params.py`](../refresh-scheduler/params.py), [`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) Sec. 7 |
-| `INTERVAL` = 2751 cycles | newer layout-extracted `C_SN` evidence, **not ratified**, stress variant | `params.py extracted` |
+| `INTERVAL` = 3058 cycles | qualified layout-extracted `C_SN` stress interval, unratified | `params.py extracted` |
 | `N_ROWS`=32, `T_ROW`=34, `T_ACC`=34, `GUARD`=2 | **ASSUMPTION** (#74) | `refresh_sched.v` parameter defaults |
 | `MIN_INTERVAL` = 1124 cycles | derived: #74 feasibility constraint | `params.py` (Python) and `gc_ctrl_top.v` (Verilog), cross-checked by the bench |
 | 1 scheduler `clk` cycle = 1 ns, one `rst_n` | **ASSUMPTION** (bench time base only) | CONTRACT.md Sec. 1 |
@@ -128,7 +129,7 @@ Selected measured values (cycles; `N_ROWS`=32, `T_ROW`=`T_ACC`=34):
 | Interval basis | worst observed shortening transition | stated bound `T_SETTLE` | min slack vs committed deadline | min slack vs `INTERVAL` (saturating / random) |
 |---|---|---|---|---|
 | 5029 (ratified) | 1157 | 1163 | 5 | 25 / 5 |
-| 2751 (not ratified) | 1155 | 1163 | 5 | 22 / 6 |
+| 2751 (historical extracted) | 1155 | 1163 | 5 | 22 / 6 |
 
 The shortening transition sits close to its bound, as expected: after a
 shortening to the floor, the scheduler must finish one in-flight external op
@@ -213,6 +214,30 @@ ratified basis only. Port list unchanged.
   `disable_not_applied` are applied to the RTL, re-synthesised and replayed:
   both are killed. Output: `results/run_gate_level_2026-11-12_issue230.txt`.
   About 5 min serial.
+
+## Routed-netlist replay
+
+Issue #619. LVS compares the layout with the routed netlist
+(`pnr/run/gc_ctrl_top.v`, with clock tree, buffers and resized cells), so the
+bench also replays on that file, unedited:
+
+```sh
+digital/control-integration/run_gate_level.sh \
+  --netlist digital/control-integration/pnr/run/gc_ctrl_top.v \
+  > digital/control-integration/results/run_gate_level_routed_<date>_issue<N>.txt
+```
+
+It runs the same three SPI/clk settings and the frame-spacing negative control,
+then swaps the D nets of the `en_eff` and `data_lost` flops in a scratch copy
+and requires `TB_RESULT: FAIL`. The output records the netlist SHA-256 and the
+tool, PDK, model and bench versions. Output:
+`results/run_gate_level_routed_2026-12-25_issue619.txt`.
+`test_routed_replay.py` (part of `npm run check:ci`, no PDK or simulator) fails
+when the committed routed netlist no longer matches a passing result.
+
+This is **zero-delay** simulation on the bench's scenarios only. It is not
+post-layout timing evidence, not a formal equivalence proof, and does **not**
+meet T1 item 7.
 
 ## Scheduler clock timing
 

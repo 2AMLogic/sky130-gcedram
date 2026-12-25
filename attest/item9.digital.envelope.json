@@ -52,7 +52,7 @@
         "role": "testbench",
         "path": "digital/control-integration/run_gate_level.sh",
         "passed": true,
-        "content_hash": "sha256:9cbfa879394a4a2c6f306df8b79caee05a7e24af4ae43409ed42c0d193f84ae2"
+        "content_hash": "sha256:cdf02abc8fb160c55c0b14e5dc2291cff887439d225c677282acdf3c57c1f224"
       },
       {
         "check": "present",
@@ -80,7 +80,7 @@
         "role": "testbench",
         "path": "digital/control-integration/tb_ctrl_integ.v",
         "passed": true,
-        "content_hash": "sha256:4a6e94b5748becbb16edbd30a893279ac1a10107c6d08de8dff19ae3716378eb"
+        "content_hash": "sha256:3a3993a7d2ace7857823e01a98207b451d21668895c9b81df06c27cbe34c0a5f"
       },
       {
         "check": "present",
@@ -122,7 +122,7 @@
         "role": "testbench",
         "path": "digital/refresh-scheduler/params.py",
         "passed": true,
-        "content_hash": "sha256:a503bee46b4ed52134baa09c3e2fcdfe5ee9a747d307d7f285a5976e7a9a6153"
+        "content_hash": "sha256:d9d6585d94db3e87be139cf517712f46fe790a43cb13ca9db84d240ce453a8dc"
       },
       {
         "check": "present",
