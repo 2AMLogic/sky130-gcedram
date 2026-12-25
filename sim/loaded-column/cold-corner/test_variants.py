@@ -702,10 +702,17 @@ class EvidenceRegistration(unittest.TestCase):
 class RegistrationDefaults(unittest.TestCase):
     def test_unregistered_parts_are_closed(self):
         import check_evidence_index as C
-        self.assertEqual((C.FORWARD_RUN, C.FORWARD_SUMMARY_STAMP, C.WORKER_PROBES), (None, None, None))
+        self.assertEqual((C.FORWARD_RUN, C.FORWARD_SUMMARY_STAMP), (None, None))
         self.assertEqual((C.FORWARD_DIR, C.FORWARD_SUMMARY, C.FORWARD_PASS_FAIL), (None, None, None))
         self.assertEqual(set(C.RUN_IDS), {"20261005T135553Z", "20261005T141748Z"})
-        self.assertEqual(C.MIN_ROWS["variant_results.csv"], 10176)
+        self.assertEqual(C.MIN_ROWS, {"variant_results.csv": 10176, "phase2_reproduction.csv": 256,
+                                      "vth_results.csv": 60})
+
+    def test_registered_worker_probes_are_pinned(self):
+        import check_evidence_index as C
+        self.assertIsNotNone(C.WORKER_PROBES)
+        self.assertEqual(C.RES / C.WORKER_PROBES.name, C.WORKER_PROBES)
+        self.assertEqual(C.sha(C.WORKER_PROBES / "receipt.json"), C.HASHES[f"{C.WORKER_PROBES.name}/receipt.json"])
 
 
 class WorkerProbeVerification(unittest.TestCase):

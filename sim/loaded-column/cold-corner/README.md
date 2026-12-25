@@ -541,3 +541,66 @@ after the two row files are appended to `variant_results.csv` and
 `results/summary_<stamp>.json` and `results/pass_fail_<stamp>.csv`. A part
 left as `None` is not checked, and rows naming an unregistered run id fail
 the check.
+
+## Worker probes verified live (issue #301, 2026-12-25)
+
+The three committed probe requests ran on the batch fleet with the scoped
+klayout-tools 0.10.0 client and were verified against the local preflight
+`20261220T232457Z` with `verify_worker_probes.py`. Every check passes: the
+worker preserves the required waveform shape and the `measure()` definitions.
+[Receipt](results/worker_probes_20261225T233454Z/receipt.json), registered as
+`WORKER_PROBES` in `check_evidence_index.py`. The fleet generation itself is
+still pending, so the qualified variant generation is unchanged.
+
+| Probe | Job | Instance | Launched, terminal (UTC) | Waveform JSON | Raw |
+|---|---|---|---|---|---|
+| `baseline`, ss / −40 °C, refresh bound, row 0 | `klt-sim-3cf0ed0afec1` | `i-0a512d29f973e6ce9`, m6i.4xlarge | 2026-12-24 13:44:58, 13:45:29 | 32,217,308 B, byte-identical to local | 34,913,349 B |
+| `attr_force_sn1_0p9`, fs / −40 °C, fresh, row 1 | `klt-sim-02b1dba8b1a8` | `i-0383495663df8395e`, m6i.4xlarge | 2026-12-24 13:06:08, 13:06:40 | 1,446,694 B, byte-identical to local | 1,520,033 B |
+| `rem_wr_lvt`, ss / −40 °C, fresh, row 0 | `klt-sim-1950087595c4` | `i-0b3083f5c374570a8`, c7i.4xlarge | 2026-12-25 23:32:22, 23:32:54 | 1,415,133 B, byte-identical to local | 1,526,414 B |
+
+* **Versions and stamp:** client 0.10.0, runner 0.10.0, ngspice-47, worker
+  stamp `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` and
+  `pdk_stamp_comparison: match` on all three; one AMI, `ami-001472b34c8e75632`.
+* **Coverage:** 16/16 cases with all 145 vectors through the stop time
+  (10,331 and 450 points at the original sampling settings), and every
+  per-case status is `ok`.
+* **Per-case fields:** for each of the 30 compared fields, the largest
+  difference against the independent single-column control is the local
+  receipt's, down to the worst-case key. The largest absolute difference is
+  `v_rbl_end_v` (1.0e-5 to 3.2e-5 V) and the largest relative difference is
+  `dv_sn_sel_read_disturb_v` (0.55 % to 3.4 %), as in the local preflight.
+* **Phase 2:** on the aged baseline, re-evaluating the absolute Phase 2
+  latency threshold on the waveform reproduces run `20261114T091445Z`
+  (16 compared, 15 bit-identical, worst 3.6e-7 against `REL_TOL` 2e-6). The
+  pre-read-relative G2b latency differs by up to 6.8e-6 (4.3e-14 s), the
+  definition difference the comparison CSV exists for.
+* **Raw files:** ngspice writes the run date into the raw header, so each
+  worker raw file is required to equal the local one except for that line.
+  All three do.
+* **A second LVT-write run:** a duplicate submission of the same probe,
+  `klt-sim-9118cdefa755` on `i-02ccf8f6a43ee20ce` (c7i.4xlarge, launched
+  23:36:32), returned the same waveform JSON byte for byte (SHA-256
+  `4cda4f8300f87d6e…`, 1,415,133 B). It is not part of the receipt; it
+  corroborates it.
+
+**Transport fits the chosen shard size.** One four-unit refresh-bound grid
+request, `request_rem_rwl_m0p2_refresh_bound_sel0_ss_27`
+(`klt-sim-1a924545eea2`, c7i.4xlarge), returned 256 MB (four raw files of
+34,884,717 to 34,917,886 B and four waveform JSON files of 31,908,848 to
+32,245,202 B) 32 s after its launch, all four corners `pass`, and reduced to
+64 `ok` rows at the forward pin whose selected-row separations and latencies
+are close to the October values for the same points. A four-unit fresh
+request returned in 30 s. Neither is registered evidence; both stay on the
+submitting host for the campaign to repeat.
+
+**Fleet admission paces the campaign.** Each request needs its own admitted
+launch. On 2026-12-25 the shared fleet admitted 44 launches in the hour from
+22:30 to 23:30 UTC, and its refusals reported between 192 and 640 vCPU of
+other launches in flight against its 224 vCPU budget
+([2AMLogic/2am#10334](https://github.com/2AMLogic/2am/issues/10334),
+[2AMLogic/klayout-tools#11274](https://github.com/2AMLogic/klayout-tools/issues/11274)).
+Under that load the 0.10.0 client's capacity wait, which retries each refused
+launch from the client, staged 11 job ids for the LVT-write probe before one
+was admitted, 7.5 minutes after its submission. Every job a refused submit
+left queued was cancelled. The grid was not dispatched further in that
+session: 2 of its 220 requests returned.
