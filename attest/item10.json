@@ -403,6 +403,14 @@
       ]
     },
     {
+      "name": "Routed controller netlist has a passing gate-level replay (issue #619)",
+      "argv": [
+        "python3",
+        "-I",
+        "digital/control-integration/test_routed_replay.py"
+      ]
+    },
+    {
       "name": "klt drc --check gain_cell_2t.drc.result.json",
       "argv": [
         "klt",

@@ -77,10 +77,12 @@ module tb_ctrl_integ;
         .en_eff(en_eff), .ivl_eff(ivl_eff), .sweep_active(sweep_active), .sweep_done(sweep_done),
         .refresh_ok(refresh_ok), .data_lost(data_lost), .cfg_reject(cfg_reject), .busy(busy));
 
-    // SPI-committed state (the protocol model's registers), observed only
-    wire        spi_en  = dut.u_spi.refresh_en;
-    wire [15:0] spi_ivl = dut.u_spi.interval;
-    wire        spi_tog = dut.u_spi.sweep_tog;
+    // SPI-committed state (the protocol model's registers), observed only.
+    // Read from the gc_ctrl_top wires u_spi drives: a routed netlist is flat
+    // and has no u_spi instance (#619).
+    wire        spi_en  = dut.spi_en;
+    wire [15:0] spi_ivl = dut.spi_ivl;
+    wire        spi_tog = dut.spi_tog;
 
     // ---------------- bookkeeping ----------------
     integer errors = 0, checks = 0, cyc = 0, k;
