@@ -3,21 +3,21 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 63/63 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 66/66 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 63,
-    "passed_count": 63,
+    "check_count": 66,
+    "passed_count": 66,
     "checks": [
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/digital-regressions.yml",
         "passed": true,
-        "content_hash": "sha256:03cb1816a60eb89044db4322b52d32776ed4cda073e3373728b423a4709ddf0a"
+        "content_hash": "sha256:d5dfdf44c96491611822fa4d345aad16bda22a38c0fcd8e04f6074bba51b0e41"
       },
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": ".github/workflows/signoff.yml",
         "passed": true,
-        "content_hash": "sha256:3cd45d67f74c88baaae13cd2fc88a9fe414ab503ad6673bc60ef869748002cab"
+        "content_hash": "sha256:05289bdda9c39985174c59904a4b1e7bec105a37bd17055b935d6b5afa7383e7"
       },
       {
         "check": "present",
@@ -59,7 +59,7 @@
         "role": "hygiene",
         "path": "digital/ci/run_digital_regressions.sh",
         "passed": true,
-        "content_hash": "sha256:afefee7e73827e071167c47f74abff2391a02c43a9ab45c75b632f0f3216d885"
+        "content_hash": "sha256:1962e53836d18fd1ed7ca6fd3a542069a355f76c30346dd4aa48c79a3543f867"
       },
       {
         "check": "present",
@@ -80,14 +80,14 @@
         "role": "hygiene",
         "path": "sim/check_item9_inventory.py",
         "passed": true,
-        "content_hash": "sha256:81df9fe2de146429a0adf6be57d7d4e82ae55b3995be197269d061ab70a69f0c"
+        "content_hash": "sha256:01eb6739e03e26ab8c362c49314be239d3520b52ffdfa3109469308105a976c6"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "spec/README.md",
         "passed": true,
-        "content_hash": "sha256:e2d6701131fcae9f10e3ad45100e990c9277352ee213b16a65694e2e26cb3a37"
+        "content_hash": "sha256:165918c1aa4f3ff8ea74c3f6dd8c651b92943c48fb2a6efc35b728b6b6a995e7"
       },
       {
         "check": "command",
@@ -201,6 +201,19 @@
           "python3",
           "-I",
           "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Refresh-overhead reduction study (issue #618) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/refresh-reduction/test_study.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -691,6 +704,19 @@
       {
         "check": "command",
         "role": "audit",
+        "name": "Item-8 retention evidence table reducer and fixture checks (issue #603)",
+        "argv": [
+          "python3",
+          "-I",
+          "scripts/tests/test_item8_retention_table.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
         "name": "klt drc --check gain_cell_2t.drc.result.json",
         "argv": [
           "klt",
@@ -771,6 +797,20 @@
         "cwd": "layout",
         "exit_status": 0,
         "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "klt drc --check gc_ctrl_top.drc.result.json",
+        "argv": [
+          "klt",
+          "drc",
+          "--check",
+          "gc_ctrl_top.drc.result.json"
+        ],
+        "cwd": "digital/control-integration/pnr",
+        "exit_status": 0,
+        "passed": true
       }
     ]
   },
@@ -784,7 +824,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:e57e3fe5f2f6401147e30889840b257825ea54443226ce725cddd280895d288f"
+      "content_hash": "sha256:d9c30750c585b8b27f79de90b527ca66be67331a91b81b1986e5a13269a365c2"
     }
   }
 }

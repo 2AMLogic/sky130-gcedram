@@ -43,7 +43,9 @@ Exit status: `0` = every delta outside the instantiated set (the two trees
 are equivalent for these decks); `1` = at least one delta inside (a future
 PDK bump that touches a model the decks use fails here); `2` = unclear
 input (missing entry point, corner section absent from one tree, a deck
-referencing a model absent from the closure) -- never a silent pass.
+referencing a model absent from the closure, a device card whose model
+cannot be identified) -- never a silent pass. As in ngspice, the first line
+of a deck is its title and is never parsed as a card.
 
 ## Committed evidence record
 

@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 312/312 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 318/318 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 312,
-    "passed_count": 312,
+    "check_count": 318,
+    "passed_count": 318,
     "checks": [
       {
         "check": "present",
@@ -354,6 +354,48 @@
         "path": "sim/leakage/tb_access_leakage.spice.tmpl",
         "passed": true,
         "content_hash": "sha256:c79f2c956e0ee4835985504ab84c8386e80bf798b90588bcc0e925087546b364"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-corner/klt/probes/attr_force_sn1_0p9_fresh_sel1.spice",
+        "passed": true,
+        "content_hash": "sha256:ae2387fd903724df0c97168d7a353c95d0eeeb0707a9341204ae92485c6dd40f"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-corner/klt/probes/baseline_refresh_bound_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:294a11ded88b4f36fecedb938c527be40b74a94b1de491abfdc3079505428af4"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-corner/klt/probes/rem_wr_lvt_fresh_sel0.spice",
+        "passed": true,
+        "content_hash": "sha256:a5f3d86a3961596a9192ceeaaf11f9ecac0bc623abac4ada6b87bcf4d44dcbf1"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-corner/klt/probes/request_attr_force_sn1_0p9_fresh_sel1_fs_-40.json",
+        "passed": true,
+        "content_hash": "sha256:32b61b87fdbef5e80b2fa044fd2670d546e8f73adc086d848f4741f29671fe6e"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-corner/klt/probes/request_baseline_refresh_bound_sel0_ss_-40.json",
+        "passed": true,
+        "content_hash": "sha256:20288815b30f6deff748c8e38a52cdb673aa9f511a3ef979ff5f4208b10657ba"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/loaded-column/cold-corner/klt/probes/request_rem_wr_lvt_fresh_sel0_ss_-40.json",
+        "passed": true,
+        "content_hash": "sha256:37b13999273bb3086cc3f64a2ad7c3b481ed946489a3ecef613fda2a14efa954"
       },
       {
         "check": "present",
@@ -2222,7 +2264,7 @@
         "path": "attest/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:aaff482942837d6fa7483250b77316173aab12ba94caffc12b95b5f0333dea29"
+      "content_hash": "sha256:9467961e3a0a08837760b562dcf65e359e36e669cf3d5772ee63fb1884979ddf"
     }
   }
 }

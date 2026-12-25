@@ -1,0 +1,115 @@
+{
+  "issue": 161,
+  "comparison_label": "access-device off-state leakage with the EXTRACTED drawn diffusion of each layout; 'base' = uniform-grid array (the #149 geometry), 'leg' = legacy testbench card (no diffusion parameters). Leakage only: not a retention number.",
+  "n_points": 15,
+  "geometry": {
+    "base": {
+      "l_um": 0.15,
+      "w_um": 0.42,
+      "ad_um2": 0.1974,
+      "pd_um": 1.78,
+      "as_um2": 0.1974,
+      "ps_um": 1.78
+    },
+    "v2": {
+      "l_um": 0.15,
+      "w_um": 0.42,
+      "ad_um2": 0.1197,
+      "pd_um": 1.41,
+      "as_um2": 0.0588,
+      "ps_um": 0.7
+    },
+    "v1": {
+      "l_um": 0.15,
+      "w_um": 0.42,
+      "ad_um2": 0.1197,
+      "pd_um": 1.41,
+      "as_um2": 0.1197,
+      "ps_um": 1.41
+    }
+  },
+  "geometry_units": {
+    "l,w,pd,ps": "um",
+    "ad,as": "um^2"
+  },
+  "orientation": "ad/pd = storage-node-side diffusion (DUT drain, held at VDD); as/ps = bit-line side (DUT source, 0 V)",
+  "extraction_inputs": {
+    "base": {
+      "input_path": "layout/gain_cell_2t_array.extract.parasitics.json",
+      "input_sha256": "sha256:b6907c445b041869c79bac969ef008f624848017d2298f83b73d0bd0bad61735",
+      "top": "gain_cell_2t_array_4x4_layout_0",
+      "klt_version": "0.8.0"
+    },
+    "v2": {
+      "input_path": "layout/compact/gain_cell_2t_v2_array.extract.parasitics.json",
+      "input_sha256": "sha256:78002e584616a1034a91aedd390e00e427b062a7b7fc92dccd390f07ee561212",
+      "top": "gain_cell_2t_v2_array_4x4_layout_0",
+      "klt_version": "0.7.1.dev2264+gcba5e957d9ed"
+    },
+    "v1": {
+      "input_path": "layout/compact/gain_cell_2t_v1_array.extract.parasitics.json",
+      "input_sha256": "sha256:c757d8c970f9e549b695e914737bf81c9092bf157e9116490d994f36e8350c75",
+      "top": "gain_cell_2t_v1_array_4x4_layout_0",
+      "klt_version": "0.7.1.dev2264+gcba5e957d9ed"
+    }
+  },
+  "worst_case": {
+    "base": {
+      "corner": "sf",
+      "temp_c": 125,
+      "i_a": 1.092400597064e-10
+    },
+    "v2": {
+      "corner": "sf",
+      "temp_c": 125,
+      "i_a": 1.059500907147e-10
+    },
+    "v1": {
+      "corner": "sf",
+      "temp_c": 125,
+      "i_a": 1.059500907147e-10
+    },
+    "leg": {
+      "corner": "sf",
+      "temp_c": 125,
+      "i_a": 9.898879979597e-11
+    }
+  },
+  "worst_case_ratio_v2_over_base": 0.969883,
+  "worst_case_ratio_v1_over_base": 0.969883,
+  "pdk_open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "engine": {
+    "engine": "ngspice",
+    "engine_version": "47"
+  },
+  "batch": null,
+  "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+  "netlist_sha256_reported": "c4971fd2df365723e9ce92aecd2aebc02aa680ae48e7bb69edb1d78065b8d032",
+  "klt_provenance": {
+    "klt_version": "0.9.2.dev111+g978f7464fae1",
+    "klt_git_commit": "978f7464fae1eb23946929da55afd088736602ae",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@978f7464fae1eb23946929da55afd088736602ae",
+    "klayout_version": "0.30.14",
+    "pdk": {
+      "name": "sky130A",
+      "source": "PDK_ROOT environment variable",
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "deck": {
+      "name": "sky130.lib.spice",
+      "content_hash": "sha256:48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
+      "released": false
+    },
+    "input": {
+      "content_hash": "sha256:c4971fd2df365723e9ce92aecd2aebc02aa680ae48e7bb69edb1d78065b8d032",
+      "role": "netlist"
+    }
+  },
+  "files": {
+    "deck_sha256": "sha256:c4971fd2df365723e9ce92aecd2aebc02aa680ae48e7bb69edb1d78065b8d032",
+    "request_sha256": "sha256:8168ec01d1dbfe856a59c273df67517a911c4be3b04e3de3b2844e91c0f863d8",
+    "report": "sim/leakage/compact-geometry/results/klt_report_20261221T1623Z.json",
+    "report_sha256": "sha256:e6427b91edcc5ea30db5d6123d72feaf9632a4c7a77de85ac05fde94f10eaf4d",
+    "points_csv": "sim/leakage/compact-geometry/results/compact_leakage_points_20261221T1623Z.csv"
+  }
+}

@@ -12,8 +12,8 @@ for basis in ratified extracted; do
     iverilog -g2012 -o "$build/t.vvp" -P tb_refresh_sched.INTERVAL="$interval" \
       -P tb_refresh_sched.SCENARIO="$sc" "$src" "$here/tb_refresh_sched.v"
     out="$(vvp "$build/t.vvp")"
-    echo "[$basis] $(echo "$out" | grep -E 'RESULT|VIOLATION|LIVENESS|INCOMPLETE' | head -3)"
-    echo "$out" | grep -q 'TB_RESULT: PASS' || fail=1
+    echo "[$basis] $(grep -E 'RESULT|VIOLATION|LIVENESS|INCOMPLETE' <<<"$out" | head -3)"
+    grep -q 'TB_RESULT: PASS' <<<"$out" || fail=1
     # Row 3b quotes the saturating example at both intervals. Any change,
     # including a shorter wait, calls for refreshing that measurement.
     if [[ -z "${1:-}" && "$sc" = 1 ]] && ! grep -Eq '^RESULT .* max_stall=1153 ' <<<"$out"; then
@@ -41,11 +41,11 @@ if [ -z "${1:-}" ]; then
         -P tb_refresh_sched.SCENARIO=1 -P tb_refresh_sched.DRAIN_CYCLES="$dc" \
         "$src" "$here/tb_refresh_sched.v"
       out="$(vvp "$build/t.vvp")"
-      echo "[drain-boundary DC=$dc] $(echo "$out" | grep -E 'RESULT|INCOMPLETE' | head -2)"
+      echo "[drain-boundary DC=$dc] $(grep -E 'RESULT|INCOMPLETE' <<<"$out" | head -2)"
       if [ "$dc" = "$drain_b" ]; then
-        echo "$out" | grep -q 'TB_RESULT: PASS' || { echo "boundary: accept on last edge must PASS"; fail=1; }
+        grep -q 'TB_RESULT: PASS' <<<"$out" || { echo "boundary: accept on last edge must PASS"; fail=1; }
       else
-        echo "$out" | grep -q 'INCOMPLETE' && echo "$out" | grep -q 'TB_RESULT: FAIL' || { echo "boundary: late accept must be INCOMPLETE"; fail=1; }
+        grep -q 'INCOMPLETE' <<<"$out" && grep -q 'TB_RESULT: FAIL' <<<"$out" || { echo "boundary: late accept must be INCOMPLETE"; fail=1; }
       fi
     done
   else

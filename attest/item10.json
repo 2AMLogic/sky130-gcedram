@@ -90,6 +90,14 @@
       ]
     },
     {
+      "name": "Refresh-overhead reduction study (issue #618) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/refresh-reduction/test_study.py"
+      ]
+    },
+    {
       "name": "Refresh-operation (sense + write-back) checks",
       "argv": [
         "python3",
@@ -387,6 +395,14 @@
       ]
     },
     {
+      "name": "Item-8 retention evidence table reducer and fixture checks (issue #603)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_item8_retention_table.py"
+      ]
+    },
+    {
       "name": "klt drc --check gain_cell_2t.drc.result.json",
       "argv": [
         "klt",
@@ -445,6 +461,16 @@
         "sense_latch.lvs.result.json"
       ],
       "cwd": "layout"
+    },
+    {
+      "name": "klt drc --check gc_ctrl_top.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "gc_ctrl_top.drc.result.json"
+      ],
+      "cwd": "digital/control-integration/pnr"
     }
   ]
 }

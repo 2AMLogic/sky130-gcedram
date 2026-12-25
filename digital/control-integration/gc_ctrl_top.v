@@ -1,5 +1,6 @@
-// Combined behavioral control path (issue #93, epic #24 items 3-4). PROPOSED,
-// behavioral, NOT synthesis, NOT a CDC sign-off, NOT a macro specification.
+// Combined behavioral control path (issue #93, epic #24 items 3-4). PROPOSED.
+// Synthesized to sky130_fd_sc_hd in synth/run/gc_ctrl_top_synth.v.
+// NOT a CDC sign-off, NOT a macro specification.
 // A gain cell is dynamic: this configures refresh; it is not an
 // SRAM-replacement controller.
 //

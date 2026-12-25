@@ -424,6 +424,15 @@ python3 -I sim/refresh-op/gen_refresh_op.py
 python3 -I sim/refresh-op/test_refresh_op.py
 ```
 
+## `refresh-reduction/` -- ways to bring 128-row refresh overhead under 50 % (issue #618)
+
+A study on committed `refresh-op` data, with no new simulation: shorter row time, banked refresh and fewer
+rows per bitline, on both refresh intervals. See [`refresh-reduction/README.md`](refresh-reduction/README.md).
+
+```bash
+python3 -I sim/refresh-reduction/test_study.py
+```
+
 ## `write-disturb/` -- disturb of unselected and half-selected cells in the extracted 4x4 array (issue #98)
 
 Epic #24 item 6. Ten instances of the committed **extracted** 4x4 array

@@ -23,8 +23,8 @@ for basis in ratified extracted; do
       -P tb_equiv.GUARD="$GUARD" -P tb_equiv.SCENARIO="$sc" \
       "$here/../refresh-scheduler/refresh_sched.v" "$here/refresh_sched_rt.v" "$here/tb_equiv.v" || { fail=1; continue; }
     out="$(vvp -n "$build/eq.vvp")"
-    echo "[$basis] $(echo "$out" | grep -E '^(EQUIV|MISMATCH|LIVENESS|TB_RESULT)' | head -4 | tr '\n' ' ')"
-    echo "$out" | grep -q '^TB_RESULT: PASS' || fail=1
+    echo "[$basis] $(grep -E '^(EQUIV|MISMATCH|LIVENESS|TB_RESULT)' <<<"$out" | head -4 | tr '\n' ' ')"
+    grep -q '^TB_RESULT: PASS' <<<"$out" || fail=1
   done
 done
 
@@ -46,7 +46,7 @@ echo "== 3. negative controls (must FAIL with LOST START_SWEEP) =="
 for basis in ratified extracted; do
   out="$("$here/sim_one.sh" "$basis" 3700 130 1 1 2>&1)"; rc=$?
   echo "$out" | sed "s/^/[$basis neg_spacing] /"
-  if [ "$rc" -ne 0 ] && echo "$out" | grep -q '^LOST START_SWEEP'; then
+  if [ "$rc" -ne 0 ] && grep -q '^LOST START_SWEEP' <<<"$out"; then
     echo "[$basis neg_spacing] expected failure observed"
   else
     echo "[$basis neg_spacing] NEGATIVE CONTROL DID NOT FAIL AS REQUIRED"; fail=1

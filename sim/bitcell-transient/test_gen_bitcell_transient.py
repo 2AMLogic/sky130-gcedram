@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Tests for gen_bitcell_transient.py / reduce_bitcell_transient.py (issue #182).
 Run: python3 -I sim/bitcell-transient/test_gen_bitcell_transient.py"""
+import contextlib
 import csv
 import gzip
+import io
 import json
 import os
 import shutil
@@ -10,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest import mock
@@ -20,6 +23,47 @@ import gen_bitcell_transient as G  # noqa: E402
 import reduce_bitcell_transient as RED  # noqa: E402
 import run_bitcell_transient as R  # noqa: E402
 import _evidence_common as EC  # noqa: E402  # after R: R puts sim/ on sys.path
+
+RESULTS = HERE / "results"
+MISMATCH_RUN = "20261102T1845Z"  # the worker stamped the retired pin: fleet-stamp rows
+MATCH_RUN = "20261219T1846Z"  # the worker stamped the repo pin: qualified rows
+# Report stems of the 20 requests: `klt_report_<stem>_<RUN_ID>.json` drops the
+# requests' `request_` prefix (the README's archive naming).
+REQUESTS = (
+    [G.read_name(d)[:-5].removeprefix("request_") for d in (1, 0)]
+    + [G.hold_name(1, t, c)[:-5].removeprefix("request_") for t in G.TEMPS_C for c in G.PROCESS_CORNERS]
+    + [G.hold_name(0, t)[:-5].removeprefix("request_") for t in G.TEMPS_C]
+)
+
+
+def run_stem(report: Path, run_id: str) -> str:
+    """The request stem of `klt_report_<stem>_<run_id>.json` (no `request_` prefix)."""
+    suffix = f"_{run_id}.json"
+    name = report.name
+    if not (name.startswith("klt_report_") and name.endswith(suffix)):
+        raise ValueError(f"{name} is not a klt_report_<stem>_{run_id}.json")
+    return name[len("klt_report_"):-len(suffix)]
+
+
+def run_reports(results: Path, run_id: str) -> list[Path]:
+    """The committed reports of one fleet run. `results/` archives one report
+    set per run of the same requests (`klt_report_<stem>_<RUN_ID>.json`), so a
+    stem is unique only within a run."""
+    reports = sorted(results.glob(f"klt_report_*_{run_id}.json"))
+    if len(reports) != len(REQUESTS):
+        raise AssertionError(f"{results}: run {run_id} has {len(reports)} reports, expected {len(REQUESTS)}")
+    return reports
+
+
+@contextlib.contextmanager
+def run_dir(results: Path, run_id: str) -> Iterator[Path]:
+    """A scratch directory holding only one run's reports: what the reducer's
+    `--reports-dir` takes once the archive holds several runs per stem."""
+    with tempfile.TemporaryDirectory() as td:
+        root = Path(td)
+        for report in run_reports(results, run_id):
+            shutil.copyfile(report, root / report.name)
+        yield root
 
 
 class Generator(unittest.TestCase):
@@ -366,8 +410,9 @@ class HoldSlopeWindowSingleSource(unittest.TestCase):
         """Every row's dvdt is (v_sn_slope_end_v - v_sn_hold_start_v) over
         fraction x hold window, with the fraction taken from the runner."""
         with (mock.patch.object(R, "HOLD_SLOPE_WINDOW_FRACTION", 0.05),
-              mock.patch.object(R, "build_csv_row", wraps=R.build_csv_row) as spy):
-            rows, _ = RED.build_rows(HERE / "results")
+              mock.patch.object(R, "build_csv_row", wraps=R.build_csv_row) as spy,
+              run_dir(RESULTS, MISMATCH_RUN) as root):
+            rows, _ = RED.build_rows(root)
         self.assertEqual(len(rows), 30)
         self.assertEqual(spy.call_count, 30)
         for call in spy.call_args_list:
@@ -426,22 +471,22 @@ class Reducer(unittest.TestCase):
     @mock.patch.object(RED.datetime, "datetime")
     def test_build_rows_matches_plain_reports_for_each_gzip_layout(self, clock):
         clock.now.return_value = datetime(2026, 11, 2, tzinfo=timezone.utc)
-        results = HERE / "results"
-        expected_rows, expected_warnings = RED.build_rows(results)
-        self.assertEqual(len(expected_rows), 30)
-        read_report, = results.glob("klt_report_read_d1_*.json")
-        compressed = gzip.compress(read_report.read_bytes())
-        for name in ("request_read_d1/report.json.gz", "klt_report_request_read_d1.json.gz",
-                     read_report.name + ".gz"):
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as td:
-                root = Path(td)
-                for report in results.glob("klt_report_*.json"):
-                    if report != read_report:
+        with run_dir(RESULTS, MISMATCH_RUN) as results:
+            expected_rows, expected_warnings = RED.build_rows(results)
+            self.assertEqual(len(expected_rows), 30)
+            read_report, = results.glob("klt_report_read_d1_*.json")
+            compressed = gzip.compress(read_report.read_bytes())
+            plain = [p for p in results.glob("klt_report_*.json") if p != read_report]
+            for name in ("request_read_d1/report.json.gz", "klt_report_request_read_d1.json.gz",
+                         read_report.name + ".gz"):
+                with self.subTest(name=name), tempfile.TemporaryDirectory() as td:
+                    root = Path(td)
+                    for report in plain:
                         shutil.copyfile(report, root / report.name)
-                path = root / name
-                path.parent.mkdir(exist_ok=True)
-                path.write_bytes(compressed)
-                self.assertEqual(RED.build_rows(root), (expected_rows, expected_warnings))
+                    path = root / name
+                    path.parent.mkdir(exist_ok=True)
+                    path.write_bytes(compressed)
+                    self.assertEqual(RED.build_rows(root), (expected_rows, expected_warnings))
 
     def test_exact_report_precedence_and_ambiguous_timestamped_reports(self):
         with tempfile.TemporaryDirectory() as td:
@@ -475,7 +520,7 @@ class ReducerStampGate(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name)
-        for src in self.RESULTS.glob("klt_report_*.json"):
+        for src in run_reports(self.RESULTS, MISMATCH_RUN):
             rep = json.loads(src.read_text())
             worker = rep["environment"]["remote"]["worker_environment"]
             worker["pdk_stamp_comparison"]["status"] = stamp_status
@@ -506,6 +551,72 @@ class ReducerStampGate(unittest.TestCase):
         self.assertEqual({row["pdk_open_pdks_commit"] for row in rows}, {"fleet-stamp:unknown"})
         for row in rows:
             self.assertIn(f"repo pin {G.PIN[:7]} NOT confirmed on the worker", row["notes"])
+
+
+class CommittedFleetRuns(unittest.TestCase):
+    """Issue #182: the archive holds two fleet runs of the same 20 requests. The
+    worker's PDK stamp, not the client's, decides which run is pin-qualified."""
+
+    OLD_PIN = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
+    GRID = {(c, t, d) for c in G.PROCESS_CORNERS for t in G.TEMPS_C for d in (1, 0)}
+    # Written by the reduce step, not derived from a report.
+    REDUCE_ONLY = {"timestamp_utc", "repo_git_sha"}
+
+    @staticmethod
+    def _key(row):
+        return row["corner"], int(row["temp_c"]), int(row["stored_value"])
+
+    @staticmethod
+    def _as_committed(rows):
+        """Rows as the CSV stores them: through the DictWriter `append_result` uses."""
+        buf = io.StringIO()
+        writer = csv.DictWriter(buf, fieldnames=R.CSV_FIELDS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+        return list(csv.DictReader(io.StringIO(buf.getvalue())))
+
+    def test_each_run_archives_every_request_once(self):
+        for run_id in (MISMATCH_RUN, MATCH_RUN):
+            with self.subTest(run_id=run_id):
+                reports = run_reports(RESULTS, run_id)
+                stems = {run_stem(p, run_id) for p in reports}
+                self.assertEqual(stems, set(REQUESTS))
+
+    def test_stamp_matched_run_qualifies_thirty_rows_under_the_pin(self):
+        with run_dir(RESULTS, MATCH_RUN) as root:
+            rows, warnings = RED.build_rows(root)
+        self.assertEqual(len(rows), 30)
+        self.assertEqual(warnings, [])
+        self.assertEqual({self._key(r) for r in rows}, self.GRID)
+        self.assertEqual({r["pdk_open_pdks_commit"] for r in rows}, {G.PIN})
+        self.assertEqual({r["ngspice_version"] for r in rows}, {"ngspice-47 (klt sim batch)"})
+        for row in rows:
+            self.assertIn("pdk_stamp_comparison=match", row["notes"])
+            self.assertNotIn("NOT confirmed", row["notes"])
+
+    def test_stamp_mismatched_run_stays_on_the_fleet_stamp(self):
+        with run_dir(RESULTS, MISMATCH_RUN) as root:
+            rows, _ = RED.build_rows(root)
+        self.assertEqual(len(rows), 30)
+        self.assertEqual({r["pdk_open_pdks_commit"] for r in rows}, {f"fleet-stamp:{self.OLD_PIN}"})
+
+    def test_committed_csv_rows_are_the_reduction_of_the_stamp_matched_reports(self):
+        """The 30 append-only rows the re-qualification appended equal a fresh
+        reduction of its committed reports in every column a report derives."""
+        with run_dir(RESULTS, MATCH_RUN) as root:
+            fresh, _ = RED.build_rows(root)
+        with R.RESULTS_CSV.open(newline="") as fh:
+            committed = [
+                r for r in csv.DictReader(fh)
+                if (r["timestamp_utc"], r["repo_git_sha"]) == ("2026-12-19T20:22:25+00:00", "8c3b2c32")
+            ]
+        self.assertEqual(len(committed), 30)
+        by_key = {self._key(r): r for r in committed}
+        for row in self._as_committed(fresh):
+            for field in R.CSV_FIELDS:
+                if field not in self.REDUCE_ONLY:
+                    self.assertEqual(by_key[self._key(row)][field], row[field],
+                                     f"{self._key(row)} {field}")
 
 
 class ScratchCleanup(unittest.TestCase):

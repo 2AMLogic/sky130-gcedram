@@ -266,9 +266,9 @@ limits; `T_RLS`; reset minimum pulse; `cs_n` pad/clock constraints; the real
 ## 10. Comparison: retain the frame-qualified scheme
 
 The current scheme ([`cfg_xfer.v`](../control-integration/cfg_xfer.v)) is
-smaller (one `cs_n` synchroniser, a snapshot capture, no return path) and its
-behavioral evidence exists. It still (a) cannot reach synthesis without a
-real return-status architecture (status is assumed pre-synchronised), (b)
+smaller (one `cs_n` synchroniser, a snapshot capture, no return path) and is
+included in the [synthesized `gc_ctrl_top` netlist](../control-integration/synth/run/gc_ctrl_top_synth.v).
+It still (a) assumes pre-synchronised return status, (b)
 relies on frame-spacing rules in **both** directions of `cs_n`, (c) can lose a
 START_SWEEP if a short `cs_n` pulse is missed, shown by the committed
 negative control, and (d) offers no stopped-`sclk` argument for returned
