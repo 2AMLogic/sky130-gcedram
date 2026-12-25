@@ -862,5 +862,93 @@ class FleetCampaignUnits(unittest.TestCase):
                          ["a job id serves two requests"])
 
 
+FAKE_KLT = r"""#!{python}
+import hashlib, json, os, sys
+home = os.environ["FAKE_KLT_HOME"]
+mode = open(os.path.join(home, "mode")).read().strip()
+args = sys.argv[1:]
+if "--cancel" in args:
+    with open(os.path.join(home, "cancels"), "a") as fh:
+        fh.write(args[args.index("--cancel") + 1] + "\n")
+    sys.exit(0)
+job = "klt-sim-" + hashlib.sha256(os.urandom(16)).hexdigest()[:12]
+out = args[args.index("--report-out") + 1]
+sys.stderr.write("klt: batch job %s submitting to s3://b/jobs/%s\nklt sim: batch job %s: submitted\n" % (job, job, job))
+if mode == "refuse":
+    sys.stdout.write(json.dumps({"schema_version": 1, "error": {"command": "sim", "code": "batch_no_capacity",
+        "message": "refused"}}))
+    sys.exit(1)
+os.makedirs(os.path.dirname(out), exist_ok=True)
+json.dump({"status": "error" if mode == "error" else "pass", "job": job}, open(out, "w"))
+sys.exit(0 if mode == "pass" else 4)
+"""
+
+
+class FleetCampaignSubmit(unittest.TestCase):
+    """Issue #301: the one-request-at-a-time campaign driver resumes and cancels."""
+
+    def setUp(self):
+        import submit_fleet_campaign as S
+        self.S = S
+        td = tempfile.TemporaryDirectory()
+        self.addCleanup(td.cleanup)
+        home = Path(td.name)
+        (home / "grid").mkdir()
+        (home / "klt").write_text(FAKE_KLT.replace("{python}", sys.executable))
+        (home / "klt").chmod(0o755)
+        (home / "mode").write_text("refuse")
+        self.home = home
+        self.lines = []
+        env = mock.patch.dict(os.environ, FAKE_KLT_HOME=str(home))
+        env.start()
+        self.addCleanup(env.stop)
+        self.campaign = S.Campaign(home, [sys.executable, str(home / "klt")], self.lines.append)
+        self.future = float("inf")
+        self.past = 0.0
+
+    def submitted(self):
+        return sum(1 for line in self.lines if json.loads(line)["event"] == "failed")
+
+    def test_heaviest_requests_go_first_and_the_grid_is_covered(self):
+        stems = self.S.request_stems()
+        self.assertEqual(len(stems), 220)
+        self.assertEqual(len(set(stems)), 220)
+        self.assertEqual(stems[0], "request_rem_rwl_m0p2_refresh_bound_sel0_ff_125")
+        ages = ["refresh_bound" if "_refresh_bound_" in s else "fresh" for s in stems]
+        self.assertEqual(ages, sorted(ages, key=lambda a: a != "refresh_bound"))
+
+    def test_returned_request_is_not_submitted_again(self):
+        out = self.home / "results" / "request_a"
+        out.mkdir(parents=True)
+        (out / "report.json").write_text(json.dumps({"status": "pass"}))
+        self.assertEqual(self.campaign.submit("request_a"), "done")
+        self.assertEqual(self.lines, [])
+
+    def test_refused_submit_is_cancelled_then_retried(self):
+        self.assertEqual(self.drive("request_a"), [])
+        self.assertEqual((self.home / "cancels").read_text().count("\n"), 1)
+        self.assertEqual(json.loads((self.home / "results/request_a/report.json").read_text())["status"], "pass")
+        self.assertEqual(self.submitted(), 1)
+
+    def test_report_that_is_not_a_pass_is_kept_and_retried(self):
+        (self.home / "mode").write_text("error")
+        self.assertEqual(self.drive("request_a"), [])
+        kept = self.home / "results/request_a/report.not-pass1.json"
+        self.assertEqual(json.loads(kept.read_text())["status"], "error")
+        self.assertEqual(json.loads((self.home / "results/request_a/report.json").read_text())["status"], "pass")
+
+    def test_cutoff_and_attempt_limit_leave_the_request_open(self):
+        self.assertEqual(self.S.run(self.campaign, ["request_a"], 1, self.past, 8), ["request_a"])
+        self.assertEqual(self.lines, [])
+        self.assertEqual(self.drive("request_a", attempts=1), ["request_a"])
+        self.assertEqual((self.home / "cancels").read_text().count("\n"), 1)
+
+    def drive(self, *stems, attempts=8):
+        def flip(_):
+            (self.home / "mode").write_text("pass")
+        self.campaign.log = lambda line: (self.lines.append(line), flip(line))
+        return self.S.run(self.campaign, list(stems), 2, self.future, attempts)
+
+
 if __name__ == "__main__":
     unittest.main()

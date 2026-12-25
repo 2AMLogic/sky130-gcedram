@@ -26,6 +26,7 @@ evidence.
 | [`test_variants.py`](test_variants.py) | Tests: coverage/provenance/knob drift, criteria, reproduction tolerance, negative controls, impossible threshold (synthetic and committed data), the staged fleet-evidence registration and campaign qualification |
 | [`verify_worker_probes.py`](verify_worker_probes.py) | Verifies the three fleet worker probes against the committed local preflight (issue #301) and writes their receipt |
 | [`record_fleet_campaign.py`](record_fleet_campaign.py) | Reduces a complete returned fleet campaign (issue #301), qualifies the generation and writes its receipt |
+| [`submit_fleet_campaign.py`](submit_fleet_campaign.py) | Submits the fleet campaign one request at a time (issue #301), resumably, cancelling every job a refused submit leaves queued |
 | `results/phase2_reproduction.csv` | Append-only. The **unchanged** Phase 2 runner re-run at fs and ss, -40 C, both ages (256 points) |
 | `results/variant_results.csv` | Append-only. Run `20261005T135553Z` holds the harness baseline, the attribution variants and the negative control (3456 points). Run `20261005T141748Z` holds the remedies (6720 points). |
 | `results/vth_results.csv` | Append-only. Device Vth (60 rows) |
@@ -502,7 +503,21 @@ the requests one at a time with `--backend batch --wait-for-capacity 600`,
 `--report-out "$work/results/<stem>/report.json"`, keeping each returned
 directory: a request whose `report.json` exists is done. A job that was
 accepted but not launched within the wait is left queued; cancel it with
-`klt sim --cancel <job-id>` before submitting again.
+`klt sim --cancel <job-id>` before submitting again. `submit_fleet_campaign.py`
+does exactly this and nothing else:
+
+```bash
+python3 -I "$cold/submit_fleet_campaign.py" --work "$work" --workers 4 \
+    --cutoff 2026-12-26T00:30:00Z
+```
+
+It submits the refresh-bound and largest requests first, with at most
+`--workers` attempts in flight, skips every request that has already
+returned, cancels each job a refused submit leaves behind, and stops starting
+attempts at `--cutoff`. Re-running it in a later session on the same host
+continues the campaign; `events.jsonl` under `$work` has one line per
+attempt. Fleet admission, not simulation, paces the campaign: every request
+needs its own admitted launch, and a shared fleet admits a few per minute.
 
 Two scripts turn returned artifacts into registered evidence, and both exit
 non-zero rather than record anything incomplete:
