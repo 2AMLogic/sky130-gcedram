@@ -148,6 +148,13 @@ def same_result(a: dict, b: dict) -> bool:
     return all(a[k] == b[k] for k in ("n_compared", "n_bit_identical", "missing_reference", "rel_tol", "worst", "ok"))
 
 
+def models_library_ok(env: dict) -> bool:
+    remote = env["remote"]
+    return (env.get("models_lib_sha256") == MODELS_LIB_SHA256
+            and remote.get("runner_models_lib_sha256") == MODELS_LIB_SHA256
+            and (remote.get("models_lib_comparison") or {}).get("status") == "match")
+
+
 def verify(path: Path, rows: list[dict], rec: dict) -> dict:
     raw_report = path.read_bytes()
     report = json.loads(raw_report)
@@ -177,8 +184,7 @@ def verify(path: Path, rows: list[dict], rec: dict) -> dict:
         "engine": env.get("engine_version") == ENGINE,
         "pdk_stamp_comparison_match": (worker.get("pdk_stamp_comparison") or {}).get("status") == "match",
         "worker_stamp_names_pin": RV.PDK_OPEN_PDKS_COMMIT in prov["pdk_stamp_text"],
-        "models_library": (env.get("models_lib_sha256") == MODELS_LIB_SHA256
-                           and remote.get("runner_models_lib_sha256") == MODELS_LIB_SHA256),
+        "models_library": models_library_ok(env),
         "deck_is_committed_probe": env.get("netlist_sha256")
         == local["files"]["netlist"]["sha256"] == sha((HERE / "klt/probes" / name).read_bytes()),
         "cases": len(rows) == local["cases"] == 16 and all(r["status"] == "ok" for r in rows),

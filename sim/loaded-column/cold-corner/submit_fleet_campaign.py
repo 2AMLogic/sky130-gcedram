@@ -12,24 +12,22 @@ receives one directory per request, named after the request stem, with its
 native report in `report.json` and its per-corner artifacts in place, which is
 the layout `record_fleet_campaign.py --reports <work>/results` reduces.
 
-Each request is one batch job submitted with `--wait-for-capacity 600`. A
-request whose `report.json` has status `pass` is never submitted again, so the
-command can be re-run as often as a session allows. A submit that ends without
-a passing report has every job id it mentions cancelled before the request is
-offered again: terminating the client does not cancel the job, and a job left
-queued keeps a fleet admission hold. A report that is not `pass` is kept as
-`report.not-pass<N>.json` beside the directory for inspection.
+Each request is one batch job submitted with `--wait-for-capacity 600`.
+The native submit receipt, report and artifacts together identify a returned
+request. The client logs persist job IDs across restarts. Every earlier job
+must have returned, reached a confirmed terminal state, or been cancelled
+before another submission. An unresolved job leaves its request open.
 
-Exit 0 when every request has returned, 1 otherwise. `events.jsonl` in `<work>`
-records one line per start, return, cancel and failure.
+Exit 0 when every request has returned, 1 otherwise. `events.jsonl` in
+`<work>` records attempts and the reason a request remains open.
 """
 from __future__ import annotations
 
 import argparse
 import concurrent.futures as cf
 import datetime as dt
+import fcntl
 import json
-import os
 import re
 import subprocess
 import sys
@@ -39,93 +37,158 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import fleet_reports as F  # noqa: E402
 import gen_variant_requests as Q  # noqa: E402
 import verify_worker_probes as W  # noqa: E402
 
 ROOT = HERE.parents[2]
 CLIENT = ["uvx", "--from", f"klayout-tools=={W.CLIENT}", "klt"]
-JOB_ID = re.compile(r"klt-sim-[0-9a-f]{12}")
+JOB_ID = re.compile(r"\bklt-sim-[0-9a-f]{12}\b")
+ATTEMPT_LOG = re.compile(r"submit(\d+)\.(?:stderr\.log|stdout\.json)")
 LOCK = threading.Lock()
 
 
 def request_stems() -> list[str]:
     """Every grid request, oldest-age and largest first: the heaviest transport is tested first."""
-    out = []
-    for vid, age, sel, points in Q.jobs():
-        c, t = points[0]
-        out.append((f"request_{vid}_{age}_sel{sel}_{c}_{t}", len(points), age))
-    return [s for s, _, _ in sorted(out, key=lambda s: (s[2] != "refresh_bound", -s[1], s[0]))]
+    jobs = sorted(Q.jobs(), key=lambda job: (job[1] != "refresh_bound", -len(job[3]), F.request_stem(job)))
+    return [F.request_stem(job) for job in jobs]
 
 
-def report_status(path: Path):
-    if not path.is_file() or path.stat().st_size == 0:
-        return None
-    try:
-        return json.loads(path.read_bytes()).get("status")
-    except (OSError, ValueError) as e:  # noqa: BLE001
-        return f"unreadable: {e}"
+def submitted_jobs(out: Path) -> set[str]:
+    """Stderr is flushed by klt before upload, including jobs refused before a receipt exists."""
+    jobs = {job for log in out.glob("submit*.stderr.log") for job in JOB_ID.findall(log.read_text())}
+    receipt_path = out / "batch-receipt.json"
+    if receipt_path.exists():
+        jobs.add(json.loads(receipt_path.read_bytes())["job_id"])
+    return jobs
 
 
 class Campaign:
     def __init__(self, work: Path, klt: list[str], log=print):
+        work = work.resolve()
         self.grid, self.results, self.klt, self.log = work / "grid", work / "results", klt, log
+        self.requests = F.grid_requests()
 
-    def submit(self, stem: str) -> str:
-        """`done`, `retry` or `failed` for one attempt on one request."""
+    def submit(self, stem: str, cutoff: float = float("inf")) -> str:
+        """One attempt. Hold the request lock across even an orphaned submit client."""
         out = self.results / stem
         out.mkdir(parents=True, exist_ok=True)
+        try:
+            with (out / "submit.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self.attempt(self.requests[stem], out, lock.fileno(), cutoff)
+        except (OSError, KeyError, ValueError, TypeError, RuntimeError, subprocess.TimeoutExpired) as exc:
+            self.log(json.dumps({"event": "blocked", "request": stem, "reason": str(exc)}))
+            return "failed"
+
+    def job_state(self, request_path: Path, flag: str, job: str) -> str | None:
+        """Only a successful response identifying this job confirms its state."""
+        cmd = [*self.klt, "sim", str(request_path), flag, job, "--format", "json"]
+        try:
+            reply = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
+            state = None
+            if reply.returncode == 0:
+                data = json.loads(reply.stdout)
+                if isinstance(data, dict) and data.get("job_id") == job:
+                    state = data.get("state")
+            detail = {"rc": reply.returncode, "state": state}
+        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+            state, detail = None, {"reason": str(exc)}
+        self.log(json.dumps({"event": flag[2:], "request": request_path.stem, "job": job, **detail}))
+        return state
+
+    def reconcile(self, request: F.GridRequest, out: Path, *, collect_only: bool = False) -> bool:
+        """Reconcile all attempts, including logs left before this driver restarted."""
         report = out / "report.json"
-        if report_status(report) == "pass":
+        returned = None
+        if report.exists():
+            status = json.loads(report.read_bytes())
+            if not isinstance(status, dict):
+                raise ValueError(f"{report} is not a native report")
+            if status.get("status") == "pass":
+                returned = F.read_return(report, request).submission["job_id"]
+
+        unresolved = []
+        settled = out / "settled-jobs"
+        for job in sorted(submitted_jobs(out)):
+            if not JOB_ID.fullmatch(job):
+                raise ValueError(f"invalid job ID {job!r}")
+            if job == returned or (settled / job).is_file():
+                continue
+            if collect_only:
+                return False
+            request_path = self.grid / (request.stem + ".json")
+            state = self.job_state(request_path, "--job-status", job)
+            if state not in ("done", "failed", "timeout", "cancelled"):
+                state = self.job_state(request_path, "--cancel", job)
+                if state != "cancelled":
+                    unresolved.append(job)
+                    continue
+            settled.mkdir(exist_ok=True)
+            (settled / job).write_text(state + "\n")
+        if unresolved:
+            raise ValueError(f"unresolved fleet jobs for {request.stem}: {', '.join(unresolved)}")
+        return returned is not None
+
+    def attempt(self, request: F.GridRequest, out: Path, lock_fd: int, cutoff: float) -> str:
+        if self.reconcile(request, out, collect_only=time.time() > cutoff):
             return "done"
-        n = 1 + sum(1 for p in out.glob("submit*.stderr.log"))
+        if time.time() > cutoff:
+            return "failed"
+        # Submit the byte strings we checked. A later edit to the unpacked grid
+        # cannot change a queued client's input, and its deck stays inspectable.
+        inputs = out / "inputs"
+        inputs.mkdir(exist_ok=True)
+        for name, data in request.read_inputs(self.grid).items():
+            (inputs / name).write_bytes(data)
+        report = out / "report.json"
+        # Never overwrite earlier evidence, including an interrupted client's logs.
+        numbers = [int(m[1]) for p in out.iterdir() if (m := ATTEMPT_LOG.fullmatch(p.name))]
+        n = max(numbers, default=0) + 1
+        if report.exists():
+            report.rename(out / f"report.not-pass{n - 1}.json")
         err, stdout = out / f"submit{n}.stderr.log", out / f"submit{n}.stdout.json"
-        cmd = [*self.klt, "sim", str(self.grid / f"{stem}.json"), "--backend", "batch", "--wait-for-capacity", "600",
-               "-o", str(out), "--report-out", str(report), "--format", "json"]
-        with open(err, "w") as fe, open(stdout, "w") as fo:
+        cmd = [*self.klt, "sim", str(inputs / (request.stem + ".json")), "--backend", "batch",
+               "--wait-for-capacity", "600", "-o", str(out), "--report-out", str(report), "--format", "json"]
+        with err.open("x") as fe, stdout.open("x") as fo:
             try:
-                rc = subprocess.run(cmd, cwd=ROOT, stderr=fe, stdout=fo, timeout=3000).returncode
+                rc = subprocess.run(cmd, cwd=ROOT, stderr=fe, stdout=fo, timeout=3000, pass_fds=(lock_fd,)).returncode
             except subprocess.TimeoutExpired:
                 rc = "timeout"
-        status = report_status(report)
-        jobs = sorted(set(JOB_ID.findall(err.read_text())))
-        if status == "pass":
-            self.log(json.dumps({"event": "returned", "request": stem, "jobs": jobs, "rc": rc}))
+        done = self.reconcile(request, out)
+        stderr = err.read_text()
+        event = {"event": "returned" if done else "failed", "request": request.stem,
+                 "jobs": sorted(set(JOB_ID.findall(stderr))), "rc": rc}
+        if not done:
+            event["status"] = json.loads(report.read_bytes()).get("status") if report.is_file() else None
+            event["codes"] = sorted(set(re.findall(r'"code":\s*"([a-z_]+)"', stderr + stdout.read_text())))
+        self.log(json.dumps(event))
+        if done:
             return "done"
-        for job in jobs:
-            cancel = subprocess.run([*self.klt, "sim", "--cancel", job], cwd=ROOT, capture_output=True, text=True,
-                                    timeout=300)
-            (out / f"submit{n}.cancel-{job}.log").write_text(cancel.stdout + cancel.stderr)
-            self.log(json.dumps({"event": "cancel", "request": stem, "job": job, "rc": cancel.returncode}))
-        text = err.read_text() + stdout.read_text()
-        codes = sorted(set(re.findall(r'"code":\s*"([a-z_]+)"', text)))
-        self.log(json.dumps({"event": "failed", "request": stem, "jobs": jobs, "rc": rc, "codes": codes,
-                             "status": status}))
-        if status is None:
-            return "retry"
-        if str(status).startswith("unreadable"):
-            return "failed"
-        os.replace(report, out / f"report.not-pass{n}.json")
+        if report.exists():
+            report.rename(out / f"report.not-pass{n}.json")
         return "retry"
 
 
 def run(campaign: Campaign, stems: list[str], workers: int, cutoff: float, max_attempts: int) -> list[str]:
     """Submit `stems` with `workers` attempts in flight until all return or `cutoff` passes."""
-    pending, open_ = {s: 0 for s in stems}, set(stems)
+    pending = list(stems)
+    done = set()
     campaign.results.mkdir(parents=True, exist_ok=True)
     with cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        while pending and time.time() <= cutoff:
-            batch = [s for s in stems if s in pending][: workers * 2]
-            while batch and time.time() <= cutoff:
-                take, batch = batch[:workers], batch[workers:]
-                futures = [ex.submit(campaign.submit, s) for s in take]
-                for stem, future in zip(take, futures):
-                    pending[stem] += 1
-                    result = future.result()
-                    if result == "done":
-                        open_.discard(stem)
-                    if result in ("done", "failed") or pending[stem] >= max_attempts:
-                        del pending[stem]
-    return sorted(open_)
+        for _ in range(max_attempts):
+            retry = []
+            # After cutoff each remaining request only checks for a qualified
+            # return. This also counts completed jobs on a read-only resume.
+            for stem, result in zip(pending, ex.map(lambda s: campaign.submit(s, cutoff), pending)):
+                if result == "done":
+                    done.add(stem)
+                elif result == "retry":
+                    retry.append(stem)
+            if not retry or time.time() > cutoff:
+                break
+            pending = retry
+    return sorted(set(stems) - done)
 
 
 def main(argv=None) -> int:
@@ -146,13 +209,18 @@ def main(argv=None) -> int:
             fh.write(json.dumps({**json.loads(line), "t": stamp}) + "\n")
 
     stems = request_stems()
-    missing = [s for s in stems if not (a.work / "grid" / f"{s}.json").is_file()]
-    if missing:
-        print(f"grid incomplete: no request for {missing[:3]}", file=sys.stderr)
+    if a.workers < 1 or a.max_attempts < 1:
+        ap.error("--workers and --max-attempts must be positive")
+    try:
+        campaign = Campaign(a.work, a.klt, log)
+        for request in campaign.requests.values():
+            request.read_inputs(campaign.grid)
+    except (OSError, ValueError) as exc:
+        print(f"grid refused: {exc}", file=sys.stderr)
         return 1
     cutoff = dt.datetime.fromisoformat(a.cutoff.replace("Z", "+00:00")).timestamp()
-    left = run(Campaign(a.work, a.klt, log), stems, a.workers, cutoff, a.max_attempts)
-    done = sum(1 for s in stems if report_status(a.work / "results" / s / "report.json") == "pass")
+    left = run(campaign, stems, a.workers, cutoff, a.max_attempts)
+    done = len(stems) - len(left)
     print(f"{done} of {len(stems)} requests returned" + (f"; {len(left)} still open: {left[:5]}" if left else ""))
     return 0 if done == len(stems) else 1
 

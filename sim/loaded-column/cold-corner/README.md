@@ -496,28 +496,25 @@ the legacy Phase 2 reference and its original 256-point harness check.
 
 ### Recording a returned campaign
 
-Each fleet request is one batch job, and a launch refused for fleet capacity
-(`batch_no_capacity`) is retried by submitting the same request again. Submit
-the requests one at a time with `--backend batch --wait-for-capacity 600`,
-`-o "$work/results/<stem>"` and
-`--report-out "$work/results/<stem>/report.json"`, keeping each returned
-directory: a request whose `report.json` exists is done. A job that was
-accepted but not launched within the wait is left queued; cancel it with
-`klt sim --cancel <job-id>` before submitting again. `submit_fleet_campaign.py`
-does exactly this and nothing else:
+The driver checks the unpacked requests and SPICE decks against the committed
+grid archive before dispatch. For each job it keeps the verified input bytes
+under `$work/results/<stem>/inputs/` and passes that request to klt with
+`--backend batch --wait-for-capacity 600`.
 
 ```bash
 python3 -I "$cold/submit_fleet_campaign.py" --work "$work" --workers 4 \
     --cutoff 2026-12-26T00:30:00Z
 ```
 
-It submits the refresh-bound and largest requests first, with at most
-`--workers` attempts in flight, skips every request that has already
-returned, cancels each job a refused submit leaves behind, and stops starting
-attempts at `--cutoff`. Re-running it in a later session on the same host
-continues the campaign; `events.jsonl` under `$work` has one line per
-attempt. Fleet admission, not simulation, paces the campaign: every request
-needs its own admitted launch, and a shared fleet admits a few per minute.
+It submits refresh-bound and larger requests first, with at most `--workers`
+requests in flight. Keep each request directory, including the client logs,
+`batch-receipt.json`, `report.json`, and waveform and raw artifacts. On
+restart the driver checks the native receipt's job ID, request fingerprint
+and deck hash, the exact corner units, the worker pins and the artifacts.
+Every job ID in the previous attempts must be accounted for before a new
+submission. If a status read or cancellation cannot establish a terminal
+state, the request stays open and `$work/events.jsonl` names the job. After
+`--cutoff` the driver counts verified returns without starting another submit.
 
 Two scripts turn returned artifacts into registered evidence, and both exit
 non-zero rather than record anything incomplete:
@@ -532,6 +529,14 @@ non-zero rather than record anything incomplete:
    qualifies the union exactly as one set: all 636 declared corner units
    once each, 10,176 distinct variant rows, 256 comparison rows, one PDK
    revision and one simulator, and every report stamped at the forward pin.
+   The campaign receipt records both the SHA-256 of the archived request file
+   and klt's fingerprint of the submitted, case-expanded request, alongside the
+   worker-verified deck hash. The recorder archives the native report and submission
+   receipt together in `reports.tar`. Keep the original submission receipt with
+   any report recovered through `--attach`. If such a job lacks a client
+   timestamp, the corresponding campaign time bound is `null`. The output
+   directory appears only after both CSVs, the archive and the receipt are
+   complete.
 
 `check_evidence_index.py` then registers each part as it lands. `WORKER_PROBES`
 is the receipt directory from step 1. `FORWARD_RUN` and
