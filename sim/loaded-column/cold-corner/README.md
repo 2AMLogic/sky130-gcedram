@@ -519,6 +519,9 @@ together. The driver and recorder check the batch-set request and output
 paths against this work directory, verify the request and deck against the
 archive and match the reported job to its submission receipt. A conflicting
 aggregate blocks the affected request before any fleet call or ledger update.
+klt records those paths as typed. Relative paths are accepted when the batch-set
+was invoked from the work directory, one of its ancestors, or its `grid` or
+`results` directory.
 
 Batch-set's aggregate report, `$work/campaign.json` (or `--batch-set-report`),
 lists earlier retries in `shards` when the final manifest retains only the
@@ -527,6 +530,17 @@ then counts each verified return with complete history, including a single
 attempt recorded in the manifest. A request with missing retry IDs stays
 open until its aggregate supplies them. The ledger keeps the attempt count
 and known IDs across restarts.
+
+klt names a job only after its upload is acknowledged, so a failed attempt can
+leave a published job with no recorded ID. Each batch-set attempt therefore
+needs a named job before the driver submits again or the recorder publishes.
+The one exception is a final attempt that the aggregate reports as
+`outdir_locked`, which stops before upload. The driver then reconciles the
+named jobs and resumes. Any other unnamed attempt keeps its request held. The
+batch-set client's stderr prints each ID before uploading, which locates the job
+in the store, but the driver has no option to import that ID and release the
+hold. Do not rerun batch-set into a work directory with held requests,
+because it overwrites the manifest that records them.
 
 The driver reattaches to a running or finished job with a matching submission
 receipt. A pre-upload ID can be retried when klt confirms it is absent from

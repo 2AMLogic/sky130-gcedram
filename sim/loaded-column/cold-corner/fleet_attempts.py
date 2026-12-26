@@ -16,6 +16,9 @@ OWNED = re.compile(r"klt(?: sim)?: batch job (klt-sim-[0-9a-f]{12}) (?:launched;
 TERMINAL = {"done", "failed", "timeout", "cancelled"}
 ACTIVE = {"pending", "running", "interrupted"}
 SETTLED = TERMINAL | {"never-uploaded"}
+# klt 0.10.0 error codes raised before a submission can upload anything. Any
+# other failed attempt may have published a job, even one it never named.
+PRE_UPLOAD = {"outdir_locked"}
 
 
 @contextmanager
@@ -38,6 +41,16 @@ def request_lock(out: Path, *, shared: bool = False):
             fcntl.flock(handle, mode)
             fds.append(handle.fileno())
         yield tuple(fds)
+
+
+def invoked_from(work: Path, paths: list[tuple[str | None, Path]]) -> bool:
+    """Whether one invocation directory maps every native path to its local file.
+
+    klt 0.10.0 records batch-set paths as they were typed. The candidates are
+    the work directory, its ancestors, and its grid and results directories.
+    """
+    return any(all(native is None or (base / native).resolve() == local for native, local in paths)
+               for base in (work, *work.parents, work / "grid", work / "results"))
 
 
 def batch_set_entry(path: Path, out: Path, *, manifest: bool) -> dict | None:
@@ -65,9 +78,8 @@ def batch_set_entry(path: Path, out: Path, *, manifest: bool) -> dict | None:
             if (source.name != expected.name and (member_dir is None or member_dir.name != out.name)
                     and (not output or Path(output).parent.name != out.name)):
                 continue
-            if (member is not None or (work / source).resolve() != expected
-                    or (member_dir is not None and (work / member_dir).resolve() != directory)
-                    or (output and (work / output).resolve() != report)):
+            if member is not None or not invoked_from(
+                    work, [(source, expected), (member_dir, directory), (output, report)]):
                 raise ValueError("conflicting request or output path")
             ids = entry["job_ids"]
             if not isinstance(ids, list) or (entry.get("job_id") is not None and entry["job_id"] not in ids):
@@ -96,6 +108,11 @@ def batch_set_jobs(out: Path, request: F.GridRequest, aggregate: Path, kept: dic
     if "batch_set_attempts" in kept:
         history = set(kept["batch_set"])
         required = kept["batch_set_attempts"]
+    # Only the final attempt's error is kept. klt retries capacity refusals
+    # alone, and those follow a named upload.
+    error = (entry or {}).get("error") or {}
+    failed = bool(entry) and entry["status"] == "error" and not entry.get("report")
+    unpublished = failed and error.get("code") in PRE_UPLOAD
     if manifest:
         named = set(manifest["job_ids"])
         count = manifest["attempts"]
@@ -105,8 +122,11 @@ def batch_set_jobs(out: Path, request: F.GridRequest, aggregate: Path, kept: dic
             raise ValueError(f"{out.name}: batch-set return has no matching submission receipt")
         # On a successful retry klt replaces the manifest IDs with just
         # the reported job. The earlier IDs survive in aggregate shards.
-        if count > 1 or named or manifest["status"] == "running":
-            required = max(required, count)
+        # Every attempt needs a named job, unless the final one is known
+        # to have stopped before upload.
+        if unpublished and required == count > 0:
+            required -= 1
+        required = max(required, count - unpublished)
         history.update(named)
     if not entry:
         return history, required
@@ -122,6 +142,8 @@ def batch_set_jobs(out: Path, request: F.GridRequest, aggregate: Path, kept: dic
             raise ValueError(f"{out.name}: batch-set aggregate conflicts with the manifest")
     elif ids - receipts - history and len(ids) > required:
         raise ValueError(f"{out.name}: batch-set aggregate has no matching manifest or saved retry count")
+    elif failed and not unpublished:
+        required = max(required, 1)
     if not history <= ids or (entry.get("report") and not reported <= receipts):
         raise ValueError(f"{out.name}: batch-set aggregate conflicts with local job history")
     return ids, required
@@ -169,8 +191,9 @@ def submitted_jobs(out: Path, request: F.GridRequest, aggregate: Path,
         staged.write_text(json.dumps(inventory) + "\n")
         staged.replace(ledger)
     if len(history) < required:
-        raise ValueError(f"{out.name}: batch-set retried this request and the manifest no longer lists the earlier "
-                         "jobs; pass its aggregate report with --batch-set-report")
+        raise ValueError(f"{out.name}: batch-set may have published earlier jobs that its records here do not name; "
+                         "pass its aggregate report with --batch-set-report. If that does not name them, the request "
+                         "stays held until they are identified in the job store")
     markers = {p.name for p in (out / "settled-jobs").glob("*")}
     if extra := markers - jobs.keys():
         raise ValueError(f"{out.name}: settlement without job ownership: {sorted(extra)}")

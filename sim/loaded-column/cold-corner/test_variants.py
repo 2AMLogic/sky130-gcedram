@@ -1408,6 +1408,75 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.assertEqual(self.campaign.submit(other.stem), "failed")
         self.assertEqual(self.calls.read_text(), "")
 
+    def failed_member(self, *, attempts, jobs, code):
+        """A native member whose final attempt raised, as the manifest and aggregate record it."""
+        manifest, entry = self.batch_set_return(facts_job(99))
+        for record in (manifest, entry):
+            record.update(status="error", job_id=None)
+        manifest.update(job_ids=list(jobs), attempts=attempts)
+        entry.update(job_ids=[], report=None, shards=[{"job_id": j} for j in jobs],
+                     error={"message": "fixture", "code": code})
+        return manifest, entry
+
+    def test_unacknowledged_batch_set_upload_is_held(self):
+        manifest, entry = self.failed_member(attempts=1, jobs=[], code=None)
+        path = self.write_manifest(manifest)
+        for aggregate in ("", json.dumps({"schema_version": 1, "requests": [entry]})):
+            self.campaign.aggregate.write_text(aggregate)
+            self.assertEqual(self.drive(), [self.stem])
+            self.assertEqual(self.drive(), [self.stem])
+        path.unlink()
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text(), "")
+        # A replacement's return cannot be published over the unnamed job.
+        job = facts_job(5)
+        report, receipt = self.native_return(self.request, job)
+        (self.out / "report.json").write_text(json.dumps(report))
+        (self.out / "batch-receipt.json").write_text(json.dumps(receipt))
+        with self.assertRaisesRegex(ValueError, "earlier jobs"):
+            record_fleet_campaign.report_facts(self.out / "report.json", self.request)
+
+    def test_retry_stopped_before_upload_reconciles_the_known_job(self):
+        first = facts_job(30)
+        manifest, entry = self.failed_member(attempts=2, jobs=[first], code="outdir_locked")
+        self.write_manifest(manifest)
+        self.campaign.aggregate.touch()
+        self.assertEqual(self.drive(), [self.stem])
+        self.campaign.aggregate.write_text(json.dumps(
+            {"schema_version": 1, "requests": [entry | {"error": {"message": "fixture", "code": None}}]}))
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text(), "")
+        self.campaign.aggregate.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+        self.assertEqual(self.drive(), [])
+        calls = [line.split()[0] for line in self.calls.read_text().splitlines()]
+        self.assertEqual(calls, ["--job-status", "--cancel", "submit"])
+        self.assertEqual(self.drive(), [])
+        facts, _ = record_fleet_campaign.report_facts(self.out / "report.json", self.request)
+        self.assertEqual(facts["attempts"][first], "cancelled")
+
+    def test_batch_set_relative_paths_resolve_from_the_invocation_directory(self):
+        self.assertEqual(self.drive(), [])
+        job = json.loads((self.out / "batch-receipt.json").read_bytes())["job_id"]
+        native = self.batch_set_return(job)
+        report = self.out / "report.json"
+        for cwd in (self.home, self.home.parent, self.home / "results"):
+            manifest, entry = (
+                {k: os.path.relpath(v, cwd) if k in ("request", "dir", "report") else v for k, v in r.items()}
+                for r in native)
+            with self.subTest(cwd=cwd):
+                path = self.write_manifest(manifest)
+                self.campaign.aggregate.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+                self.assertEqual(self.drive(), [])
+                facts, _ = record_fleet_campaign.report_facts(report, self.request)
+                self.assertEqual(facts["attempts"], {job: "returned"})
+                path.unlink()
+        # All three paths must agree on one invocation directory.
+        entry = native[1] | {"request": "grid/" + self.stem + ".json",
+                             "report": os.path.relpath(report, self.home.parent)}
+        self.campaign.aggregate.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+        with self.assertRaisesRegex(ValueError, "conflicting request or output path"):
+            record_fleet_campaign.report_facts(report, self.request)
+
     def test_heaviest_requests_go_first_and_the_grid_is_covered(self):
         stems = self.S.request_stems()
         self.assertEqual(len(stems), 220)
