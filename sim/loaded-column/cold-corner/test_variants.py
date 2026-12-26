@@ -1297,21 +1297,116 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.request = self.campaign.requests[self.stem]
         self.out = self.campaign.results / self.stem
         self.out.mkdir(parents=True)
-        report = worker_report("template", RV.PDK_OPEN_PDKS_COMMIT, request=self.request)
-        diagnostics, wave = synthetic_waveform(self.request.variant, self.request.age)
+        report, receipt = self.native_return(self.request, "template")
+        (self.home / "report-template.json").write_text(json.dumps(report))
+        (self.home / "receipt-template.json").write_text(json.dumps(receipt))
+
+    def native_return(self, request, job):
+        out = self.campaign.results / request.stem
+        out.mkdir(exist_ok=True)
+        report = worker_report(job, RV.PDK_OPEN_PDKS_COMMIT, request=request)
+        diagnostics, wave = synthetic_waveform(request.variant, request.age)
         wave_bytes = json.dumps(wave).encode()
         for c in report["corners"]:
             c.update(diagnostics, artifacts={"raw_bytes": len(b"artifact")})
             for kind, data in (("raw", b"artifact"), ("waveform", wave_bytes)):
-                path = self.out / f"{c['process']}_{c['temperature_c']}_{kind}"
+                path = out / f"{c['process']}_{c['temperature_c']}_{kind}"
                 path.write_bytes(data)
                 c["artifacts"][kind] = str(path)
-        (self.home / "report-template.json").write_text(json.dumps(report))
-        (self.home / "receipt-template.json").write_text(json.dumps({
-            "request_sha256": self.request.canonical_sha256, "netlist_sha256": self.request.netlist_sha256}))
+        receipt = {"job_id": job, "request_sha256": request.canonical_sha256,
+                   "netlist_sha256": request.netlist_sha256}
+        return report, receipt
 
     def drive(self, attempts=8):
         return self.S.run(self.campaign, [self.stem], 1, float("inf"), attempts)
+
+    def batch_set_return(self, job, *, earlier=(), work=None, stem=None, index=0):
+        """The pinned client's final manifest drops the earlier jobs that survive in shards."""
+        work = work or self.home
+        stem = stem or self.stem
+        member = work / "results" / stem
+        entry = {"index": index, "request": str(work / "grid" / (stem + ".json")),
+                 "status": "pass", "job_id": job, "job_ids": [job]}
+        manifest = entry | {"dir": str(member), "attempts": len(earlier) + 1}
+        aggregate = entry | {"report": str(member / "report.json"),
+                             "shards": [{"job_id": j} for j in (*earlier, job)]}
+        return manifest, aggregate
+
+    def write_manifest(self, *entries):
+        path = self.campaign.results / "set-manifest.json"
+        path.write_text(json.dumps({"schema_version": 1, "requests": entries}))
+        return path
+
+    def test_foreign_batch_set_cannot_claim_or_cancel_a_job(self):
+        self.assertEqual(self.drive(), [])
+        report = self.out / "report.json"
+        job = json.loads((self.out / "batch-receipt.json").read_bytes())["job_id"]
+        manifest, local = self.batch_set_return(job)
+        self.write_manifest(manifest)
+        foreign = self.home / "other"
+        grid = foreign / "grid"
+        grid.mkdir(parents=True)
+        row1 = next(r for r in self.campaign.requests.values() if r.selected_row == 1)
+        for name, data in row1.read_inputs(self.campaign.grid).items():
+            (grid / (self.stem + ".json" if name.endswith(".json") else name)).write_bytes(data)
+        other_job = facts_job(90)
+        _, other = self.batch_set_return(other_job, work=foreign)
+        ledger = self.out / "owned-jobs.json"
+        before = ledger.read_bytes()
+        self.calls.write_text("")
+        for entry in (other, local | {"request": other["request"]}, local | {"report": other["report"]},
+                      local | {"job_id": other_job, "job_ids": [other_job], "shards": other["shards"]},
+                      local | {"shards": other["shards"] + local["shards"]}):
+            with self.subTest(entry=entry):
+                self.campaign.aggregate.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+                self.assertEqual(self.drive(), [self.stem])
+                self.assertEqual(self.calls.read_text(), "")
+                self.assertEqual(ledger.read_bytes(), before)
+                with self.assertRaises(ValueError):
+                    record_fleet_campaign.report_facts(report, self.request)
+
+    def test_batch_set_history_needs_matching_inputs_and_a_local_job(self):
+        self.assertEqual(self.drive(), [])
+        job = json.loads((self.out / "batch-receipt.json").read_bytes())["job_id"]
+        manifest, entry = self.batch_set_return(job, earlier=[facts_job(80)])
+        self.campaign.aggregate.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+        self.calls.write_text("")
+        ledger = self.out / "owned-jobs.json"
+        before = ledger.read_bytes()
+        # A receipt proves only its own job. Without the manifest or a
+        # saved retry count, the other job cannot be attributed to it.
+        self.assertEqual(self.drive(), [self.stem])
+        self.write_manifest(manifest)
+        for name in (self.stem + ".json", self.request.netlist):
+            path = self.campaign.grid / name
+            original = path.read_bytes()
+            path.write_bytes(original + b"\n")
+            with self.assertRaisesRegex(ValueError, "differs from the committed grid"):
+                record_fleet_campaign.report_facts(self.out / "report.json", self.request)
+            path.write_bytes(original)
+        self.assertEqual(self.calls.read_text(), "")
+        self.assertEqual(ledger.read_bytes(), before)
+
+    def test_empty_aggregate_counts_only_members_with_complete_history(self):
+        other = next(r for r in self.campaign.requests.values() if r.selected_row == 1)
+        job, retried = facts_job(10), facts_job(20)
+        for request, current in ((self.request, job), (other, retried)):
+            report, receipt = self.native_return(request, current)
+            out = self.campaign.results / request.stem
+            (out / "report.json").write_text(json.dumps(report))
+            (out / "batch-receipt.json").write_text(json.dumps(receipt))
+        finished, _ = self.batch_set_return(job)
+        retry, _ = self.batch_set_return(retried, stem=other.stem, index=1, earlier=[facts_job(19)])
+        manifest = self.write_manifest(finished, retry)
+        self.campaign.aggregate.touch()
+        self.assertEqual(self.S.run(self.campaign, [self.stem, other.stem], 2, float("inf"), 1), [other.stem])
+        facts, _ = record_fleet_campaign.report_facts(self.out / "report.json", self.request)
+        self.assertEqual(facts["attempts"], {job: "returned"})
+        with self.assertRaisesRegex(ValueError, "earlier jobs"):
+            record_fleet_campaign.report_facts(self.campaign.results / other.stem / "report.json", other)
+        manifest.unlink()
+        self.assertEqual(self.campaign.submit(other.stem), "failed")
+        self.assertEqual(self.calls.read_text(), "")
 
     def test_heaviest_requests_go_first_and_the_grid_is_covered(self):
         stems = self.S.request_stems()
@@ -1559,7 +1654,9 @@ class FleetCampaignSubmit(unittest.TestCase):
         failed, returned = [line.split()[1] for line in self.calls.read_text().splitlines() if line.startswith("submit ")]
         pending = facts_job(90)
         aggregate = self.home / "batch-set.json"
-        aggregate.write_text(json.dumps({"requests": [{"request": self.stem + ".json", "job_ids": [pending]}]}))
+        manifest, entry = self.batch_set_return(returned, earlier=[pending])
+        self.write_manifest(manifest)
+        aggregate.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
         self.campaign.aggregate = aggregate
         output = self.home / "record"
         args = ["--run-id", "test", "--reports", str(self.out.parent), "--out", str(output),
@@ -1631,21 +1728,25 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.assertEqual(json.loads((self.out / f"receipt.{job}.json").read_bytes())["job_id"], job)
 
     def test_batch_set_retry_history_comes_from_the_aggregate_and_is_kept(self):
+        self.assertEqual(self.drive(), [])
+        self.calls.write_text("")
         self.mode.write_text("cancel-fails")
-        first, second = facts_job(30), facts_job(31)
-        manifest = self.campaign.results / "set-manifest.json"
-        entry = {"index": 0, "dir": str(self.out), "request": str(self.campaign.grid / (self.stem + ".json")),
-                 "status": "pass", "attempts": 2, "job_id": second, "job_ids": [second]}
-        manifest.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+        first = facts_job(30)
+        second = json.loads((self.out / "batch-receipt.json").read_bytes())["job_id"]
+        member, entry = self.batch_set_return(second, earlier=[first])
+        manifest = self.write_manifest(member)
         # Without the aggregate the earlier retry is unknown: nothing is launched.
         self.assertEqual(self.drive(), [self.stem])
         self.assertEqual(self.calls.read_text(), "")
         manifest.unlink()
         self.assertEqual(self.drive(), [self.stem])
         self.assertEqual(self.calls.read_text(), "")
-        aggregate = self.home / "campaign.json"
-        aggregate.write_text(json.dumps({"requests": [
-            entry | {"shards": [{"job_id": first, "last_state": "pending"}, {"job_id": second, "last_state": "done"}]}]}))
+        aggregate = self.campaign.aggregate
+        # The reported job alone does not fill the gap left by the retry.
+        aggregate.write_text(json.dumps({"schema_version": 1, "requests": [entry | {"shards": []}]}))
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text(), "")
+        aggregate.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
         self.assertEqual(self.drive(), [self.stem])
         self.assertIn(f"--cancel {first}", self.calls.read_text())
         self.assertNotIn("submit ", self.calls.read_text())

@@ -40,20 +40,91 @@ def request_lock(out: Path, *, shared: bool = False):
         yield tuple(fds)
 
 
-def aggregate_jobs(aggregate: Path, stem: str) -> set[str]:
-    """Every job the batch-set aggregate report records for this request, across its retries."""
-    if not aggregate.exists():
-        return set()
+def batch_set_entry(path: Path, out: Path, *, manifest: bool) -> dict | None:
+    """Locate one native member by its full input and output paths."""
+    if not path.exists():
+        return None
+    raw = path.read_bytes()
+    # Shell redirection creates the aggregate before klt starts. A killed
+    # client can leave it empty even after publishing individual returns.
+    if not manifest and not raw.strip():
+        return None
+    work = out.parent.parent.resolve()
+    expected = work / "grid" / (out.name + ".json")
+    directory = out.resolve()
+    report = directory / "report.json"
     try:
-        entries = json.loads(aggregate.read_bytes())["requests"]
-        found = set()
-        for entry in entries:
-            if Path(entry["request"]).name == stem + ".json":
-                found.update(entry["job_ids"])
-                found.update(shard["job_id"] for shard in entry.get("shards") or ())
-        return found
+        native = json.loads(raw)
+        if native["schema_version"] != 1 or not isinstance(native["requests"], list):
+            raise ValueError("unrecognized batch-set schema")
+        member = None
+        for entry in native["requests"]:
+            source = Path(entry["request"])
+            member_dir = Path(entry["dir"]) if manifest or "dir" in entry else None
+            output = entry.get("report") or entry.get("expected_report")
+            if (source.name != expected.name and (member_dir is None or member_dir.name != out.name)
+                    and (not output or Path(output).parent.name != out.name)):
+                continue
+            if (member is not None or (work / source).resolve() != expected
+                    or (member_dir is not None and (work / member_dir).resolve() != directory)
+                    or (output and (work / output).resolve() != report)):
+                raise ValueError("conflicting request or output path")
+            ids = entry["job_ids"]
+            if not isinstance(ids, list) or (entry.get("job_id") is not None and entry["job_id"] not in ids):
+                raise ValueError("inconsistent job IDs")
+            if entry["status"] == "pass" and (len(ids) != 1 or (not manifest and not entry.get("report"))):
+                raise ValueError("passing member lacks a single reported job")
+            member = entry
+        return member
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
-        raise ValueError(f"{stem}: unreadable batch-set history in {aggregate}") from exc
+        raise ValueError(f"{out.name}: invalid batch-set history in {path}: {exc}") from exc
+
+
+def batch_set_jobs(out: Path, request: F.GridRequest, aggregate: Path, kept: dict,
+                   receipts: set[str]) -> tuple[set[str], int]:
+    """Reconcile the manifest, aggregate and previously verified history for one member."""
+    manifest = batch_set_entry(out.parent / "set-manifest.json", out, manifest=True)
+    entry = batch_set_entry(aggregate, out, manifest=False)
+    if manifest or entry:
+        # klt 0.10.0 records paths, not input digests, in both set files.
+        request.read_inputs(out.parent.parent / "grid")
+
+    # The older ledger saved unchecked aggregate IDs. Only its outstanding
+    # manifest anchors can be used to recover a missing retry history.
+    history = set(kept.get("awaiting_batch_set", []))
+    required = 2 if history else 0
+    if "batch_set_attempts" in kept:
+        history = set(kept["batch_set"])
+        required = kept["batch_set_attempts"]
+    if manifest:
+        named = set(manifest["job_ids"])
+        count = manifest["attempts"]
+        if type(count) is not int or count < 0:
+            raise ValueError(f"{out.name}: invalid batch-set attempt count")
+        if manifest["status"] == "pass" and not named <= receipts:
+            raise ValueError(f"{out.name}: batch-set return has no matching submission receipt")
+        # On a successful retry klt replaces the manifest IDs with just
+        # the reported job. The earlier IDs survive in aggregate shards.
+        if count > 1 or named or manifest["status"] == "running":
+            required = max(required, count)
+        history.update(named)
+    if not entry:
+        return history, required
+
+    reported = set(entry["job_ids"])
+    ids = reported | {shard["job_id"] for shard in entry.get("shards") or ()}
+    if manifest:
+        # A pre-launch error has no report. Its submitted jobs are
+        # recorded in the manifest and the aggregate's shards instead.
+        expected = reported if entry.get("report") else ids
+        if (entry["index"] != manifest["index"] or entry["status"] != manifest["status"]
+                or named != expected or len(ids) > max(count, len(named))):
+            raise ValueError(f"{out.name}: batch-set aggregate conflicts with the manifest")
+    elif ids - receipts - history and len(ids) > required:
+        raise ValueError(f"{out.name}: batch-set aggregate has no matching manifest or saved retry count")
+    if not history <= ids or (entry.get("report") and not reported <= receipts):
+        raise ValueError(f"{out.name}: batch-set aggregate conflicts with local job history")
+    return ids, required
 
 
 def submitted_jobs(out: Path, request: F.GridRequest, aggregate: Path,
@@ -68,40 +139,36 @@ def submitted_jobs(out: Path, request: F.GridRequest, aggregate: Path,
     kept = json.loads(ledger.read_bytes()) if ledger.is_file() else {"jobs": [], "batch_set": []}
     identity = {"request_sha256": request.canonical_sha256, "netlist_sha256": request.netlist_sha256}
     bound = all(kept.get(key) == value for key, value in identity.items())
-    if not bound and any(key in kept for key in identity):
+    if not bound and (any(key in kept for key in identity) or "batch_set_attempts" in kept):
         raise ValueError(f"{out.name}: ownership ledger identifies different inputs")
-    aggregate_ids = aggregate_jobs(aggregate, out.name)
-    history = set(kept["batch_set"]) | aggregate_ids
     jobs = logged_jobs(out, legacy_store)
-    named, retried = manifest_jobs(out)
-    missing_history = (retried | set(kept.get("awaiting_batch_set", []))) - history
-    jobs.update(dict.fromkeys(named))
-    if admitted:
-        jobs[admitted] = None
+    receipts = {admitted} if admitted else set()
     for path in out.glob("receipt.*.json"):
         job = request.submitted_job(json.loads(path.read_bytes()))
         if path.name != f"receipt.{job}.json":
             raise ValueError(f"{out.name}: saved receipt name differs from its job")
-        jobs[job] = None
-    for job in aggregate_ids:
+        receipts.add(job)
+    history, required = batch_set_jobs(out, request, aggregate, kept, receipts)
+    jobs.update(dict.fromkeys(receipts))
+    for job in history:
         jobs.setdefault(job, None)
-    # Older ledgers imported a bare job ID from any receipt in this directory.
-    # Upgrade only IDs corroborated by an ownership source for these inputs.
+    # Recheck the original ledger's bare IDs and the later digest-bound
+    # ledger's aggregate IDs against independent ownership records.
     saved = set(kept["jobs"]) | set(kept["batch_set"])
-    unverified = saved - jobs.keys()
-    if unverified and not bound:
+    unverified = (set(kept["batch_set"]) if bound else saved) - jobs.keys()
+    if unverified:
         raise ValueError(f"{out.name}: legacy ledger lacks ownership evidence for {sorted(unverified)}")
     for job in saved:
         jobs.setdefault(job, None)
     if any(not isinstance(job, str) or not F.JOB_ID.fullmatch(job) for job in jobs):
         raise ValueError(f"invalid prior fleet job ID for {out.name}")
-    if remember and jobs:
+    if remember and (jobs or required):
         staged = out / "owned-jobs.json.tmp"
         inventory = {**identity, "jobs": sorted(jobs), "batch_set": sorted(history),
-                     "awaiting_batch_set": sorted(missing_history)}
+                     "batch_set_attempts": required}
         staged.write_text(json.dumps(inventory) + "\n")
         staged.replace(ledger)
-    if missing_history:
+    if len(history) < required:
         raise ValueError(f"{out.name}: batch-set retried this request and the manifest no longer lists the earlier "
                          "jobs; pass its aggregate report with --batch-set-report")
     markers = {p.name for p in (out / "settled-jobs").glob("*")}
@@ -131,33 +198,6 @@ def logged_jobs(out: Path, legacy_store: tuple[str, str] | None) -> dict:
                 jobs[owned[1]] = None
 
     return jobs
-
-
-def manifest_jobs(out: Path) -> tuple[set[str], set[str]]:
-    manifest = out.parent / "set-manifest.json"
-    if not manifest.is_file():
-        return set(), set()
-    native = json.loads(manifest.read_bytes())
-    if not isinstance(native, dict) or native.get("schema_version") != 1:
-        raise ValueError("unrecognized batch-set manifest schema")
-    jobs = set()
-    retried = set()
-    for entry in native["requests"]:
-        request_name = Path(entry["request"]).name
-        directory = Path(entry["dir"]).name
-        if request_name != out.name + ".json" and directory != out.name:
-            continue
-        if request_name != out.name + ".json" or not isinstance(entry["job_ids"], list):
-            raise ValueError(f"invalid batch-set manifest entry for {out.name}")
-        named = set(entry["job_ids"])
-        if entry.get("job_id") is not None:
-            named.add(entry["job_id"])
-        jobs.update(named)
-        # klt's final update keeps only the reported job. Earlier retries
-        # live in the aggregate, or its persisted batch_set history.
-        if entry.get("status") not in ("pending", "running") and entry.get("attempts", 0) > 1:
-            retried.update(named)
-    return jobs, retried
 
 
 def admitted_job(out: Path, request: F.GridRequest) -> str | None:

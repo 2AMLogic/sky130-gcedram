@@ -514,11 +514,22 @@ restart. Each native receipt must identify the request and deck by digest
 before its job ID enters the ownership ledger. A conflicting receipt blocks
 dispatch and stays available for recovery. When upgrading an older ledger,
 the driver checks its IDs against the request's receipts, logs and batch-set
-records. Batch-set's aggregate report, `$work/campaign.json` (or
-`--batch-set-report`), identifies earlier retries omitted from its final
-manifest. The request stays open until the driver has recovered that history.
-Keep the manifest, aggregate and per-request ledgers together. The driver
-reattaches to a running or finished job with a matching submission receipt. A pre-upload ID can be retried when klt confirms it is absent from
+records. Keep the unpacked grid, manifest, aggregate and per-request ledgers
+together. The driver and recorder check the batch-set request and output
+paths against this work directory, verify the request and deck against the
+archive and match the reported job to its submission receipt. A conflicting
+aggregate blocks the affected request before any fleet call or ledger update.
+
+Batch-set's aggregate report, `$work/campaign.json` (or `--batch-set-report`),
+lists earlier retries in `shards` when the final manifest retains only the
+last job. An interrupted client can leave the redirected file empty. Resume
+then counts each verified return with complete history, including a single
+attempt recorded in the manifest. A request with missing retry IDs stays
+open until its aggregate supplies them. The ledger keeps the attempt count
+and known IDs across restarts.
+
+The driver reattaches to a running or finished job with a matching submission
+receipt. A pre-upload ID can be retried when klt confirms it is absent from
 the original job store. Keep the driver's `submit*.store` files with its logs
 and use the same fleet configuration on restart. For older pre-upload logs
 that lack a store stamp, supply `--legacy-job-store s3://bucket/prefix` only
