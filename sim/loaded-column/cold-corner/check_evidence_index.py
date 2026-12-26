@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "sim"))
 sys.path.insert(0, str(HERE))
 from _evidence_common import sha256_hex as sha  # noqa: E402
 import analyze_variants as A  # noqa: E402
+import fleet_attempts as attempts
 import fleet_reports as F  # noqa: E402
 
 RES = HERE / "results"
@@ -85,14 +86,6 @@ def harness_hashes() -> dict:
     return W.harness_hashes()
 
 
-def gate_ok(report: dict, job_id: str) -> bool:
-    try:
-        F.verify_worker(report, job_id)
-        return True
-    except (ValueError, KeyError, TypeError, RuntimeError, AttributeError):
-        return False
-
-
 def archived_json(data: bytes, record: dict) -> dict:
     raw = gzip.decompress(data)
     if len(raw) != record["bytes"] or hashlib.sha256(raw).hexdigest() != record["sha256"]:
@@ -104,8 +97,7 @@ def archived_report(data: bytes, facts: dict, request: F.GridRequest | None = No
     """Bind the archived native bytes to the job, worker and declared request."""
     try:
         report = archived_json(data, facts.get("report", facts))
-        if not gate_ok(report, facts["job_id"]):
-            return False
+        F.verify_worker(report, facts["job_id"])
         if request is not None:
             submitted = archived_json(submission, facts["submission"])
             request.verify_return(report, submitted)
@@ -117,7 +109,8 @@ def archived_report(data: bytes, facts: dict, request: F.GridRequest | None = No
                     and facts["runner_models_lib_sha256"] == report["environment"]["remote"]["runner_models_lib_sha256"]
                     and facts["models_lib_comparison"] == "match"
                     and corners(facts["corners"]) == corners(report["corners"]))
-        return True
+        native, = report["corners"]
+        return F.raw_size_matches(native["artifacts"], facts["files"]["raw"]["bytes"])
     except (OSError, EOFError, ValueError, KeyError, TypeError, RuntimeError, AttributeError):
         return False
 
@@ -130,10 +123,9 @@ def replayable(corner: dict, native: dict) -> bool:
     """The receipt names the waveform and raw bytes that replay this corner."""
     for kind in ("waveform", "raw"):
         f = corner["artifacts"][kind]
-        if not (isinstance(f["bytes"], int) and f["bytes"] > 0 and re.fullmatch(r"[0-9a-f]{64}", f["sha256"])):
+        if not (type(f["bytes"]) is int and f["bytes"] > 0 and re.fullmatch(r"[0-9a-f]{64}", f["sha256"])):
             return False
-    return corner["artifacts"]["raw"]["bytes"] == native.get("artifacts", {}).get(
-        "raw_bytes", corner["artifacts"]["raw"]["bytes"])
+    return F.raw_size_matches(native["artifacts"], corner["artifacts"]["raw"]["bytes"])
 
 
 def native_units(request: F.GridRequest, facts: dict, report: dict) -> dict:
@@ -223,6 +215,32 @@ def worker_probes() -> None:
               f"{p['variant_id']} worker waveform is the committed local waveform, 16 cases x 145 vectors")
 
 
+def archived_attempts(tar: tarfile.TarFile, request: F.GridRequest, facts: dict) -> list[str]:
+    """Check each previous job's disposition and each retained native record, returning their member names."""
+    states = facts["attempts"]
+    returned = facts["job_id"]
+    if states.get(returned) != "returned":
+        raise ValueError(f"{returned}: missing returned attempt")
+    members = []
+    for job, state in states.items():
+        if job == returned:
+            continue
+        if not F.JOB_ID.fullmatch(job) or state not in attempts.SETTLED:
+            raise ValueError(f"{job}: invalid disposition {state}")
+        marker = f"{request.stem}/settled-jobs/{job}"
+        if tar.extractfile(marker).read().decode().strip() != state:
+            raise ValueError(f"{job}: archived disposition differs from receipt")
+        members.append(marker)
+    for record in facts["prior_records"]:
+        name = Path(record["name"])
+        if name.parent != Path(request.stem) or name.suffix != ".gz":
+            raise ValueError(f"{name}: invalid prior record path")
+        native = archived_json(tar.extractfile(record["name"]).read(), record)
+        attempts.verify_prior_record(request, name.stem, native, states)
+        members.append(record["name"])
+    return members
+
+
 def forward_campaign() -> None:
     """Issue #301: the forward-pin G2b generation, its archived reports and appended rows."""
     rec = json.loads((FORWARD_DIR / "receipt.json").read_bytes())
@@ -251,11 +269,13 @@ def forward_campaign() -> None:
             keys = {F.case_key(row, row["variant_id"]) for row in rows}
         check(keys == wanted and len(rows) == len(wanted), f"{name} has every declared row/pattern key exactly once")
     declared = F.grid_requests()
-    with tarfile.open(FORWARD_DIR / "reports.tar") as tar:
+    archive = FORWARD_DIR / "reports.tar"
+    check(sha(archive) == rec["rows"]["reports.tar"]["sha256"], "campaign report archive matches its receipt")
+    with tarfile.open(archive) as tar:
         members = [m.name for m in tar if m.isfile()]
         stems = [f["request"] for f in rec["reports"]]
         expected_members = [f"{stem}/{name}" for stem in declared for name in ("report.json.gz", "batch-receipt.json.gz")]
-        bad, units = [], {}
+        bad, units, seen_jobs = [], {}, set()
         for facts in rec["reports"]:
             stem = facts["request"]
             name = f"{stem}/report.json.gz"
@@ -267,12 +287,16 @@ def forward_campaign() -> None:
                 bad.append(stem)
                 continue
             try:
+                expected_members.extend(archived_attempts(tar, declared[stem], facts))
+                if seen_jobs.intersection(facts["attempts"]):
+                    raise ValueError("job ID belongs to multiple requests")
+                seen_jobs.update(facts["attempts"])
                 report = archived_json(tar.extractfile(name).read(), facts["report"])
                 units.update(native_units(declared[stem], facts, report))
-            except (OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
+            except (OSError, EOFError, KeyError, TypeError, ValueError, AttributeError) as exc:
                 bad.append(f"{stem}: {exc}")
         check(not bad and sorted(stems) == sorted(declared) and sorted(members) == sorted(expected_members)
-              and len({f["job_id"] for f in rec["reports"]}) == len(declared),
+              and len(expected_members) == len(set(expected_members)),
               "every native campaign report is archived, hash-pinned and passes the worker gate for its grid units"
               + (f" ({bad[:3]})" if bad else ""))
     for name, rows in appended_rows.items():

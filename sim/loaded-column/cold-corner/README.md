@@ -510,12 +510,15 @@ It submits refresh-bound and larger requests first, with at most `--workers`
 requests in flight. Stop the batch-set client before switching to the driver
 and keep `$work/results/set-manifest.json` with the per-request directories.
 The driver checks the manifest IDs, client logs and `batch-receipt.json` on
-restart. If batch-set retried a request, its earlier job IDs survive only in
-the aggregate report, `$work/campaign.json` (or `--batch-set-report`). Without
-it the request stays open; move `set-manifest.json` aside only after
-confirming in the fleet that those jobs have ended. A job with a matching
-submit receipt that is running or finished is re-attached and collected, not
-submitted again. A pre-upload ID can be retried when klt confirms it is absent from
+restart. Each native receipt must identify the request and deck by digest
+before its job ID enters the ownership ledger. A conflicting receipt blocks
+dispatch and stays available for recovery. When upgrading an older ledger,
+the driver checks its IDs against the request's receipts, logs and batch-set
+records. Batch-set's aggregate report, `$work/campaign.json` (or
+`--batch-set-report`), identifies earlier retries omitted from its final
+manifest. The request stays open until the driver has recovered that history.
+Keep the manifest, aggregate and per-request ledgers together. The driver
+reattaches to a running or finished job with a matching submission receipt. A pre-upload ID can be retried when klt confirms it is absent from
 the original job store. Keep the driver's `submit*.store` files with its logs
 and use the same fleet configuration on restart. For older pre-upload logs
 that lack a store stamp, supply `--legacy-job-store s3://bucket/prefix` only
@@ -525,9 +528,10 @@ status or cancellation keeps its request open and appears in
 without starting another submit.
 
 A complete return needs the matching native receipt, worker pins, exact
-corner units, raw artifacts and full-sampling waveforms through the declared
-stop time. To recover a reported pass with an unusable artifact, collect the
-same job again using its original receipt and the verified request. The
+corner units, raw files matching the positive byte counts in the native
+report, and full-sampling waveforms through the declared stop time. To
+recover a reported pass with an unusable artifact, collect the same job again
+using its original receipt and the verified request. The
 campaign accepts work directories outside the checkout using the worker's
 verified deck hash and the request fingerprint.
 
@@ -544,7 +548,8 @@ Two scripts turn returned artifacts into registered evidence, and both exit
 non-zero rather than record anything incomplete:
 
 1. `verify_worker_probes.py --outdir results/worker_probes_<stamp>
-   <probe reports>` runs the reducer's worker gate on the three probes and
+   <probe reports>` runs the same worker qualification as the evidence index
+   (including the 0.10.0 client and runner pins) on the three probes and
    requires each waveform JSON to be byte-identical to the committed local
    one. The raw file carries the run date in its header, so it is required to
    equal the local raw file except for that line.
@@ -555,9 +560,15 @@ non-zero rather than record anything incomplete:
    revision and one simulator, and every report stamped at the forward pin.
    The campaign receipt records both the SHA-256 of the archived request file
    and klt's fingerprint of the submitted, case-expanded request, alongside the
-   worker-verified deck hash. The recorder archives the native report and submission
-   receipt together in `reports.tar`. Keep the original submission receipt with
-   any report recovered through `--attach`. If such a job lacks a client
+   worker-verified deck hash. The recorder checks the same per-request job
+   history as the driver. Give both commands the same `--batch-set-report`
+   when the aggregate is outside its default location. An unresolved job
+   blocks publication even if another attempt returned a passing report.
+   Each request's `attempts` table in the receipt names the accepted job
+   and the disposition of every earlier job. `reports.tar` retains the native
+   reports and submission receipts from the accepted and earlier attempts,
+   along with their settlement records. Keep the original submission receipt
+   with any report recovered through `--attach`. If such a job lacks a client
    timestamp, the corresponding campaign time bound is `null`. The output
    directory appears only after both CSVs, the archive and the receipt are
    complete.

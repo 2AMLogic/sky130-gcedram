@@ -28,7 +28,6 @@ from __future__ import annotations
 import argparse
 import concurrent.futures as cf
 import datetime as dt
-import fcntl
 import json
 import os
 import re
@@ -40,19 +39,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import fleet_attempts as attempts
 import fleet_reports as F  # noqa: E402
 import gen_variant_requests as Q  # noqa: E402
-import verify_worker_probes as W  # noqa: E402
 
 ROOT = HERE.parents[2]
-CLIENT = ["uvx", "--from", f"klayout-tools=={W.CLIENT}", "klt"]
-JOB_ID = re.compile(r"\bklt-sim-[0-9a-f]{12}\b")
-ATTEMPT_LOG = re.compile(r"submit(\d+)\.(?:stderr\.log|stdout\.json|store)")
-UPLOADING = re.compile(r"klt: batch job (klt-sim-[0-9a-f]{12}) submitting to s3://<bucket>/(.+)/\1")
-OWNED = re.compile(r"klt(?: sim)?: batch job (klt-sim-[0-9a-f]{12}) (?:launched;|state=)")
-TERMINAL = {"done", "failed", "timeout", "cancelled"}
-ACTIVE = {"pending", "running", "interrupted"}
-SETTLED = TERMINAL | {"never-uploaded"}
+CLIENT = ["uvx", "--from", f"klayout-tools=={F.CLIENT}", "klt"]
 LOCK = threading.Lock()
 
 
@@ -74,7 +66,7 @@ def job_store_stamp(reported_bucket: str | None = None) -> str | None:
         config = script_path.parent / "batch-fleet.env"
         if config.is_file():
             data = config.read_bytes()
-            route["fleet_config"] = W.sha(data)
+            route["fleet_config"] = F.sha(data)
             if not bucket:
                 # klt 0.10.0 takes the last literal assignment and skips interpolation.
                 for line in data.decode().splitlines():
@@ -86,99 +78,8 @@ def job_store_stamp(reported_bucket: str | None = None) -> str | None:
         return None
     route["resolved_bucket"] = bucket
     aws_config = ROOT / Path(route["AWS_CONFIG_FILE"] or "~/.aws/config").expanduser()
-    route["aws_config"] = W.sha(aws_config.read_bytes()) if aws_config.is_file() else None
-    return W.sha(json.dumps(route, sort_keys=True).encode())
-
-
-def aggregate_jobs(aggregate: Path | None, stem: str) -> set[str]:
-    """Every job the batch-set aggregate report records for this request, across its retries."""
-    if aggregate is None:
-        return set()
-    try:
-        entries = json.loads(aggregate.read_bytes())["requests"]
-        found = set()
-        for entry in entries:
-            if Path(entry["request"]).name == stem + ".json":
-                found.update(entry["job_ids"])
-                found.update(shard["job_id"] for shard in entry.get("shards") or ())
-        return found
-    except (OSError, KeyError, TypeError, ValueError, AttributeError):
-        # Absent or cut off mid-write. The manifest check below decides whether that matters.
-        return set()
-
-
-def submitted_jobs(out: Path, legacy_store: tuple[str, str] | None = None,
-                   aggregate: Path | None = None) -> dict[str, tuple[str, str] | None]:
-    """Map prior job IDs to the store stamp and prefix recorded before upload, if known.
-
-    Only records that name this request's own job count. The IDs are kept in
-    `owned-jobs.json`, so a later batch-set run or submit cannot erase them.
-    """
-    ledger = out / "owned-jobs.json"
-    kept = json.loads(ledger.read_bytes()) if ledger.is_file() else {"jobs": [], "batch_set": []}
-    history = set(kept["batch_set"]) | aggregate_jobs(aggregate, out.name)
-    jobs = {}
-    incomplete = False
-    for log in sorted(out.glob("submit*.stderr.log")):
-        attempt = ATTEMPT_LOG.fullmatch(log.name)
-        if attempt is None:
-            continue
-        route = out / f"submit{attempt[1]}.store"
-        stamp = route.read_text().strip() if route.is_file() else None
-        for line in log.read_text().splitlines():
-            if upload := UPLOADING.fullmatch(line):
-                job, prefix = upload.groups()
-                identity = (stamp, prefix) if stamp else None
-                if not route.exists() and legacy_store and legacy_store[1] == prefix:
-                    identity = legacy_store
-                jobs.setdefault(job, identity)
-            elif owned := OWNED.match(line):
-                jobs[owned[1]] = None
-
-    manifest = out.parent / "set-manifest.json"
-    if manifest.is_file():
-        native = json.loads(manifest.read_bytes())
-        if not isinstance(native, dict) or native.get("schema_version") != 1:
-            raise ValueError("unrecognized batch-set manifest schema")
-        for entry in native["requests"]:
-            request_name = Path(entry["request"]).name
-            if request_name == out.name + ".json" or Path(entry["dir"]).name == out.name:
-                if request_name != out.name + ".json" or not isinstance(entry["job_ids"], list):
-                    raise ValueError(f"invalid batch-set manifest entry for {out.name}")
-                named = set(entry["job_ids"]) | ({entry["job_id"]} - {None} if "job_id" in entry else set())
-                jobs.update(dict.fromkeys(named))
-                # While a member runs, klt appends every ID. Its final update keeps
-                # only the reported job, so earlier retries live in the aggregate.
-                if (entry.get("status") not in ("pending", "running") and entry.get("attempts", 0) > 1
-                        and not named <= history):
-                    incomplete = True
-    receipt_path = out / "batch-receipt.json"
-    if receipt_path.exists():
-        jobs[json.loads(receipt_path.read_bytes())["job_id"]] = None
-    for job in [*kept["jobs"], *history]:
-        jobs.setdefault(job, None)
-    if any(not isinstance(job, str) or not JOB_ID.fullmatch(job) for job in jobs):
-        raise ValueError(f"invalid prior fleet job ID for {out.name}")
-    if jobs:
-        staged = out / "owned-jobs.json.tmp"
-        staged.write_text(json.dumps({"jobs": sorted(jobs), "batch_set": sorted(history)}) + "\n")
-        staged.replace(ledger)
-    if incomplete:
-        raise ValueError(f"{out.name}: batch-set retried this request and the manifest no longer lists the earlier "
-                         "jobs; pass its aggregate report with --batch-set-report")
-    return jobs
-
-
-def admitted_job(out: Path, request: F.GridRequest) -> str | None:
-    """The job whose native submit receipt matches this request's exact inputs."""
-    path = out / "batch-receipt.json"
-    if not path.is_file():
-        return None
-    receipt = json.loads(path.read_bytes())
-    if (receipt.get("request_sha256") != request.canonical_sha256
-            or receipt.get("netlist_sha256") != request.netlist_sha256):
-        return None
-    return receipt.get("job_id")
+    route["aws_config"] = F.sha(aws_config.read_bytes()) if aws_config.is_file() else None
+    return F.sha(json.dumps(route, sort_keys=True).encode())
 
 
 def collected_failure(report: Path, job: str) -> bool:
@@ -213,9 +114,8 @@ class Campaign:
         out = self.results / stem
         out.mkdir(parents=True, exist_ok=True)
         try:
-            with (out / "submit.lock").open("a") as lock:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                return self.attempt(self.requests[stem], out, lock.fileno(), cutoff)
+            with attempts.request_lock(out) as lock_fds:
+                return self.attempt(self.requests[stem], out, lock_fds, cutoff)
         except (OSError, KeyError, ValueError, TypeError, RuntimeError, subprocess.TimeoutExpired) as exc:
             self.log(json.dumps({"event": "blocked", "request": stem, "reason": str(exc)}))
             return "failed"
@@ -231,7 +131,7 @@ class Campaign:
                 data = json.loads(reply.stdout)
                 if isinstance(data, dict) and data.get("job_id") == job:
                     reported = data.get("state")
-                    if isinstance(reported, str) and reported in TERMINAL | ACTIVE:
+                    if isinstance(reported, str) and reported in attempts.TERMINAL | attempts.ACTIVE:
                         state = reported
             elif flag == "--job-status" and reply.returncode == 1 and uploading:
                 stamp, prefix = uploading
@@ -249,7 +149,7 @@ class Campaign:
         self.log(json.dumps({"event": flag[2:], "request": request_path.stem, "job": job, **detail}))
         return state
 
-    def collect(self, request: F.GridRequest, out: Path, request_path: Path, job: str, lock_fd: int) -> bool:
+    def collect(self, request: F.GridRequest, out: Path, request_path: Path, job: str, lock_fds: tuple[int, ...]) -> bool:
         """Re-attach to an admitted job and collect it. Never submits or launches."""
         report = out / "report.json"
         set_aside(report)
@@ -258,7 +158,7 @@ class Campaign:
                "-o", str(out), "--report-out", str(report), "--format", "json"]
         with (out / f"attach{n}.stderr.log").open("x") as fe, (out / f"attach{n}.stdout.json").open("x") as fo:
             try:
-                rc = subprocess.run(cmd, cwd=ROOT, stderr=fe, stdout=fo, timeout=3000, pass_fds=(lock_fd,)).returncode
+                rc = subprocess.run(cmd, cwd=ROOT, stderr=fe, stdout=fo, timeout=3000, pass_fds=lock_fds).returncode
             except subprocess.TimeoutExpired:
                 rc = "timeout"
         self.log(json.dumps({"event": "attach", "request": request.stem, "job": job, "rc": rc}))
@@ -266,7 +166,7 @@ class Campaign:
             return False
         return F.read_return(report, request).submission["job_id"] == job
 
-    def reconcile(self, request: F.GridRequest, out: Path, request_path: Path, lock_fd: int, *,
+    def reconcile(self, request: F.GridRequest, out: Path, request_path: Path, lock_fds: tuple[int, ...], *,
                   collect_only: bool = False) -> bool:
         """Reconcile all attempts, including logs left before this driver restarted."""
         report = out / "report.json"
@@ -280,11 +180,10 @@ class Campaign:
 
         unresolved = []
         settled = out / "settled-jobs"
-        jobs = submitted_jobs(out, self.legacy_store, self.aggregate)
-        admitted = admitted_job(out, request)
+        jobs, admitted = attempts.submitted_jobs(out, request, self.aggregate, self.legacy_store, remember=True)
         for job, uploading in sorted(jobs.items()):
             marker = settled / job
-            if job == returned or (marker.is_file() and marker.read_text().strip() in SETTLED):
+            if attempts.disposition(out, job, returned) is not None:
                 continue
             if collect_only:
                 return False
@@ -294,16 +193,16 @@ class Campaign:
                     state = "done"
                 else:
                     state = self.job_state(request_path, "--job-status", job, uploading)
-                    if state in ACTIVE | {"done"}:
-                        if self.collect(request, out, request_path, job, lock_fd):
+                    if state in attempts.ACTIVE | {"done"}:
+                        if self.collect(request, out, request_path, job, lock_fds):
                             returned = job
                             continue
                         state = "done" if collected_failure(report, job) else None
             else:
                 state = self.job_state(request_path, "--job-status", job, uploading)
-                if state in ACTIVE:
+                if state in attempts.ACTIVE:
                     state = self.job_state(request_path, "--cancel", job)
-            if state not in SETTLED:
+            if state not in attempts.SETTLED:
                 unresolved.append(job)
                 continue
             settled.mkdir(exist_ok=True)
@@ -312,7 +211,7 @@ class Campaign:
             raise ValueError(f"unresolved fleet jobs for {request.stem}: {', '.join(unresolved)}")
         return returned is not None
 
-    def attempt(self, request: F.GridRequest, out: Path, lock_fd: int, cutoff: float) -> str:
+    def attempt(self, request: F.GridRequest, out: Path, lock_fds: tuple[int, ...], cutoff: float) -> str:
         # Use the checked bytes for remote lookups as well as dispatch. The
         # unpacked grid must not redirect a lookup to another fleet store.
         inputs = out / "inputs"
@@ -320,16 +219,16 @@ class Campaign:
         for name, data in request.read_inputs(self.grid).items():
             (inputs / name).write_bytes(data)
         request_path = inputs / (request.stem + ".json")
-        if self.reconcile(request, out, request_path, lock_fd, collect_only=time.time() > cutoff):
+        if self.reconcile(request, out, request_path, lock_fds, collect_only=time.time() > cutoff):
             return "done"
         if time.time() > cutoff:
             return "failed"
         report = out / "report.json"
         # Never overwrite earlier evidence, including an interrupted client's logs.
-        numbers = [int(m[1]) for p in out.iterdir() if (m := ATTEMPT_LOG.fullmatch(p.name))]
+        numbers = [int(m[1]) for p in out.iterdir() if (m := attempts.ATTEMPT_LOG.fullmatch(p.name))]
         n = max(numbers, default=0) + 1
         set_aside(report)
-        if previous := admitted_job(out, request):
+        if previous := attempts.admitted_job(out, request):
             # The next launch overwrites batch-receipt.json.
             (out / f"receipt.{previous}.json").write_bytes((out / "batch-receipt.json").read_bytes())
         if stamp := job_store_stamp():
@@ -339,13 +238,13 @@ class Campaign:
                "--wait-for-capacity", "600", "-o", str(out), "--report-out", str(report), "--format", "json"]
         with err.open("x") as fe, stdout.open("x") as fo:
             try:
-                rc = subprocess.run(cmd, cwd=ROOT, stderr=fe, stdout=fo, timeout=3000, pass_fds=(lock_fd,)).returncode
+                rc = subprocess.run(cmd, cwd=ROOT, stderr=fe, stdout=fo, timeout=3000, pass_fds=lock_fds).returncode
             except subprocess.TimeoutExpired:
                 rc = "timeout"
-        done = self.reconcile(request, out, request_path, lock_fd)
+        done = self.reconcile(request, out, request_path, lock_fds)
         stderr = err.read_text()
         event = {"event": "returned" if done else "failed", "request": request.stem,
-                 "jobs": sorted(set(JOB_ID.findall(stderr))), "rc": rc}
+                 "jobs": sorted(set(F.JOB_ID.findall(stderr))), "rc": rc}
         if not done:
             event["status"] = json.loads(report.read_bytes()).get("status") if report.is_file() else None
             event["codes"] = sorted(set(re.findall(r'"code":\s*"([a-z_]+)"', stderr + stdout.read_text())))

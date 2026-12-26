@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import datetime
+import hashlib
 import io
 import json
+import re
 import tarfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,11 +13,20 @@ from typing import NamedTuple
 
 import gen_variant_requests as Q
 import reduce_variant_results as D
-import verify_worker_probes as W
+import reduce_column_results as RC
+import run_variants as RV
 from _evidence_common import ngspice_version_problems
 
 GRID = Path(__file__).resolve().parent / "klt/grid.tar.gz"
 GRID_SHA256 = "98284c0aed38785131ce6f4c43b231b6cc08061d7cad51fa38f63b16c0474d5d"
+CLIENT = "0.10.0"
+ENGINE = "47"
+MODELS_LIB_SHA256 = "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
+JOB_ID = re.compile(r"\bklt-sim-[0-9a-f]{12}\b")
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def request_stem(job) -> str:
@@ -52,16 +63,25 @@ class GridRequest:
         files = {}
         for name, digest in ((self.stem + ".json", self.request_sha256), (self.netlist, self.netlist_sha256)):
             data = (grid / name).read_bytes()
-            if W.sha(data) != digest:
+            if sha(data) != digest:
                 raise ValueError(f"{name} differs from the committed grid archive")
             files[name] = data
         return files
 
+    def submitted_job(self, submitted: dict) -> str:
+        """Only a receipt for these exact inputs establishes ownership of its job."""
+        if not isinstance(submitted, dict):
+            raise ValueError(f"{self.stem}: invalid native submission receipt")
+        job = submitted.get("job_id")
+        if (not isinstance(job, str) or not JOB_ID.fullmatch(job)
+                or submitted.get("request_sha256") != self.canonical_sha256
+                or submitted.get("netlist_sha256") != self.netlist_sha256):
+            raise ValueError(f"{self.stem}: native submission receipt has a conflicting job or input digest")
+        return job
+
     def verify_return(self, report: dict, submitted: dict) -> None:
         env = report["environment"]
-        if (submitted["job_id"] != env["remote"]["job_id"]
-                or submitted["request_sha256"] != self.canonical_sha256
-                or submitted["netlist_sha256"] != self.netlist_sha256):
+        if self.submitted_job(submitted) != env["remote"]["job_id"]:
             raise ValueError(f"{self.stem}: job or inputs differ from the native submission receipt")
         points = [(c["process"], c["temperature_c"]) for c in report["corners"]]
         deck = report["netlist"]
@@ -80,7 +100,7 @@ class GridRequest:
 def grid_requests() -> dict[str, GridRequest]:
     """Read the pinned archive once, in member order (decks are shared across requests)."""
     data = GRID.read_bytes()
-    if W.sha(data) != GRID_SHA256:
+    if sha(data) != GRID_SHA256:
         raise ValueError("campaign grid archive differs from its registered hash")
     with tarfile.open(fileobj=io.BytesIO(data)) as archive:
         files = {Path(m.name).name: archive.extractfile(m).read() for m in archive if m.isfile()}
@@ -99,21 +119,39 @@ def grid_requests() -> dict[str, GridRequest]:
                                    for case in cases]
         canonical = json.dumps(request, sort_keys=True, separators=(",", ":")).encode()
         requests[stem] = GridRequest(stem, name, variant, age, selected_row, tuple(points),
-                                     W.sha(raw), W.sha(files[name]), W.sha(canonical))
+                                     sha(raw), sha(files[name]), sha(canonical))
     return requests
 
 
-def verify_worker(report: dict, job_id: str) -> None:
+def verify_worker(report: dict, job_id: str) -> tuple[dict, dict]:
+    """Qualify the worker for both live probes and archived campaign reports."""
     env = report["environment"]
-    prov = W.RC.gate(report)
-    if (not job_id or job_id == "unknown" or prov["job_id"] != job_id
-            or env["remote"]["state"] != "done" or env["backend"]["resolved"] != "batch" or env["engine_version"] != W.ENGINE
-            or ngspice_version_problems(env["remote"]["worker_environment"]["simulator"]["version_banner"])
-            or prov["client_klt_version"] != W.CLIENT or prov["runner_klt_version"] != W.CLIENT
-            or prov["pdk_stamp_text"] != f"open_pdks {W.RV.PDK_OPEN_PDKS_COMMIT}"
-            or not W.models_library_ok(env) or report["status"] != "pass"
-            or not report["corners"] or any(c["status"] != "pass" for c in report["corners"])):
-        raise ValueError(f"{job_id}: report failed the campaign worker gate")
+    remote = env["remote"]
+    worker = remote["worker_environment"]
+    prov = RC.gate(report)
+    checks = {
+        "job": bool(job_id and job_id != "unknown" and prov["job_id"] == job_id),
+        "batch_done": env["backend"]["resolved"] == "batch" and remote["state"] == "done",
+        "report_pass": (report["status"] == "pass" and bool(report["corners"])
+                        and all(c["status"] == "pass" for c in report["corners"])),
+        "client_pin": prov["client_klt_version"] == CLIENT,
+        "runner_pin": prov["runner_klt_version"] == CLIENT,
+        "engine": env["engine_version"] == ENGINE and not ngspice_version_problems(worker["simulator"]["version_banner"]),
+        "pdk_stamp_comparison_match": worker["pdk_stamp_comparison"]["status"] == "match",
+        "worker_stamp_names_pin": prov["pdk_stamp_text"] == f"open_pdks {RV.PDK_OPEN_PDKS_COMMIT}",
+        "models_library": (env.get("models_lib_sha256") == MODELS_LIB_SHA256
+                           and remote.get("runner_models_lib_sha256") == MODELS_LIB_SHA256
+                           and (remote.get("models_lib_comparison") or {}).get("status") == "match"),
+    }
+    failed = [name for name, passed in checks.items() if not passed]
+    if failed:
+        raise ValueError(f"{job_id}: failed the campaign worker gate: {', '.join(failed)}")
+    return prov, checks
+
+
+def raw_size_matches(artifacts: dict, size: int) -> bool:
+    expected = artifacts.get("raw_bytes")
+    return type(expected) is int and type(size) is int and expected > 0 and expected == size
 
 
 class ReturnedReport(NamedTuple):
@@ -140,7 +178,7 @@ def read_return(path: Path, request: GridRequest, *, validate_waveforms: bool = 
         for kind in ("waveform", "raw"):
             artifact = Path(corner["artifacts"][kind])
             size = artifact.stat().st_size if artifact.is_file() else 0
-            if not size or (kind == "raw" and size != corner["artifacts"].get("raw_bytes", size)):
+            if not size or (kind == "raw" and not raw_size_matches(corner["artifacts"], size)):
                 raise ValueError(f"{request.stem}: missing, empty or truncated {kind} artifact {artifact}")
         if validate_waveforms:
             waveform = Path(corner["artifacts"]["waveform"])

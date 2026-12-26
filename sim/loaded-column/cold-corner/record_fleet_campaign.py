@@ -18,9 +18,10 @@ revision and one simulator across the generation.
 
 Writes into --out (new directory): `variant-rows.csv` (10,176 rows at the
 pre-read-relative G2b latency), `phase2-rows.csv` (256 baseline rows at the
-Phase 2 absolute latency threshold), `reports.tar` (the native reports and submit receipts, each
-gzipped, in request order) and `receipt.json` (job ids, versions, worker
-stamps, artifact byte counts and SHA-256, request and deck hashes). Exit 0
+Phase 2 absolute latency threshold), `reports.tar` (native reports and submit
+receipts, including saved retries, plus their settlement records) and
+`receipt.json` (job IDs and dispositions, versions, worker stamps, artifact
+byte counts and SHA-256, request and deck hashes). Exit 0
 only when the generation is complete and qualified.
 """
 from __future__ import annotations
@@ -37,10 +38,12 @@ import re
 import sys
 import tarfile
 import tempfile
+from contextlib import ExitStack
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import fleet_attempts as attempts
 import fleet_reports as F
 import gen_variant_requests as Q
 import reduce_variant_results as D
@@ -88,17 +91,24 @@ def file_facts(path: Path) -> dict:
     return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def report_facts(path: Path, request: F.GridRequest, *, validate_waveforms: bool = True) -> tuple[dict, dict[str, bytes]]:
+def corner_facts(corner: dict) -> dict:
+    artifacts = {kind: file_facts(Path(corner["artifacts"][kind])) for kind in ("waveform", "raw")}
+    if not F.raw_size_matches(corner["artifacts"], artifacts["raw"]["bytes"]):
+        raise ValueError(f"{corner['corner_id']}: collected raw bytes differ from native raw_bytes")
+    return {key: corner[key] for key in ("corner_id", "process", "temperature_c", "status")} | {
+        "runtime_s": corner.get("runtime_s"), "artifacts": artifacts}
+
+
+def report_facts(path: Path, request: F.GridRequest, *, validate_waveforms: bool = True,
+                 aggregate: Path | None = None) -> tuple[dict, dict[str, bytes]]:
     """What the receipt records about one returned request, and its native report."""
     returned = F.read_return(path, request, validate_waveforms=validate_waveforms)
     report, submitted = returned.report, returned.submission
     env = report["environment"]
     remote = env["remote"]
     worker = remote["worker_environment"]
-    corners = [{"corner_id": c["corner_id"], "process": c["process"], "temperature_c": c["temperature_c"],
-                "status": c["status"], "runtime_s": c.get("runtime_s"),
-                "artifacts": {k: file_facts(Path(c["artifacts"][k])) for k in ("waveform", "raw")}}
-               for c in report["corners"]]
+    out = path.parent
+    states = attempts.dispositions(out, request, aggregate or out.parent.parent / "campaign.json", submitted["job_id"])
     facts = {
         "request": path.parent.name, "netlist": request.netlist,
         "request_sha256": request.request_sha256, "submitted_request_sha256": submitted["request_sha256"],
@@ -113,14 +123,21 @@ def report_facts(path: Path, request: F.GridRequest, *, validate_waveforms: bool
         "models_lib_comparison": remote["models_lib_comparison"]["status"],
         "worker_pdk_stamp": (worker.get("pdk") or {}).get("stamp_text"),
         "pdk_stamp_comparison": (worker.get("pdk_stamp_comparison") or {}).get("status"),
-        "worker_cpu": worker.get("cpu_model"), "corners": corners,
+        "worker_cpu": worker.get("cpu_model"), "corners": [corner_facts(c) for c in report["corners"]],
+        "attempts": states,
     }
-    archive = {}
-    for key, name, raw in (("report", "report.json.gz", returned.raw_report),
-                           ("submission", "batch-receipt.json.gz", returned.raw_submission)):
-        member = f"{request.stem}/{name}"
-        facts[key] = {"name": member, "bytes": len(raw), "sha256": W.sha(raw)}
+    archive = {f"{request.stem}/settled-jobs/{job}": (out / "settled-jobs" / job).read_bytes()
+               for job in states if job != submitted["job_id"]}
+
+    def archive_record(name: str, raw: bytes) -> dict:
+        member = f"{request.stem}/{name}.gz"
         archive[member] = gzip.compress(raw, mtime=0)
+        return {"name": member, "bytes": len(raw), "sha256": F.sha(raw)}
+
+    facts["report"] = archive_record("report.json", returned.raw_report)
+    facts["submission"] = archive_record("batch-receipt.json", returned.raw_submission)
+    facts["prior_records"] = [archive_record(p.name, p.read_bytes())
+                              for p in sorted([*out.glob("receipt.*.json"), *out.glob("report.not-pass*.json")])]
     return facts, archive
 
 
@@ -149,15 +166,16 @@ def qualify(rows: list, comparison: list, facts: list, declared: dict) -> list[s
     for f in facts:
         bad = (f["status"] != "pass" or f["pdk_stamp_comparison"] != "match"
                or f["worker_pdk_stamp"] != f"open_pdks {RV.PDK_OPEN_PDKS_COMMIT}"
-               or f["client_klt_version"] != W.CLIENT or f["runner_klt_version"] != W.CLIENT
-               or f["engine_version"] != W.ENGINE or f["models_lib_sha256"] != W.MODELS_LIB_SHA256
-               or f.get("runner_models_lib_sha256") != W.MODELS_LIB_SHA256 or f.get("models_lib_comparison") != "match"
+               or f["client_klt_version"] != F.CLIENT or f["runner_klt_version"] != F.CLIENT
+               or f["engine_version"] != F.ENGINE or f["models_lib_sha256"] != F.MODELS_LIB_SHA256
+               or f.get("runner_models_lib_sha256") != F.MODELS_LIB_SHA256 or f.get("models_lib_comparison") != "match"
                or any(c["status"] != "pass" for c in f["corners"])
                or any(measured.get((f["netlist"], c["corner_id"])) != c["artifacts"]["waveform"]["sha256"]
                       for c in f["corners"]))
         if bad:
             problems.append(f"unqualified report {f['request']} ({f['job_id']})")
-    if len({f["job_id"] for f in facts}) != len(facts):
+    job_ids = [job for f in facts for job in f["attempts"]]
+    if len(set(job_ids)) != len(job_ids) or len({f["job_id"] for f in facts}) != len(facts):
         problems.append("a job id serves two requests")
     return problems
 
@@ -183,7 +201,7 @@ def write_receipt(out: Path, run_id: str, rows: list, facts: list) -> dict:
         "run_id": run_id, "backend": "batch", "generated_utc": datetime.datetime.now(
             datetime.timezone.utc).isoformat(timespec="seconds"),
         "repo_git_sha": RV.repo_git_sha(G.REPO), "pdk_open_pdks_commit": RV.PDK_OPEN_PDKS_COMMIT,
-        "client_klt_version": W.CLIENT, "capacity_wait_s": 600, "grid_archive_sha256": F.GRID_SHA256,
+        "client_klt_version": F.CLIENT, "capacity_wait_s": 600, "grid_archive_sha256": F.GRID_SHA256,
         "harness_sha256": W.harness_hashes(),
         "runner_klt_versions": sorted({f["runner_klt_version"] for f in facts}),
         "ngspice_versions": sorted({r["ngspice_version"] for r in rows}),
@@ -211,6 +229,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--reports", type=Path, required=True)
+    ap.add_argument("--batch-set-report", type=Path, help="earlier batch-set aggregate (default: sibling campaign.json)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--jobs", type=int, default=2, help="reducer processes (the host is shared)")
     a = ap.parse_args(argv)
@@ -227,6 +246,14 @@ def record(a) -> int:
     if a.out.exists():
         raise FileExistsError(f"{a.out} already exists")
     declared = jobs_by_request()
+    # Keep the return, attempt history and both reductions at one snapshot.
+    with ExitStack() as locks:
+        for stem in sorted(declared):
+            locks.enter_context(attempts.request_lock(a.reports / stem, shared=True))
+        return record_locked(a, declared)
+
+
+def record_locked(a, declared: dict) -> int:
     requests = F.grid_requests()
     chunks = [[] for _ in range(min(a.jobs, len(declared)))]
     facts, archive = [], {}
@@ -234,7 +261,7 @@ def record(a) -> int:
         path = report_path(a.reports, stem)
         # The reducer below checks waveform contents using the same measurement
         # path as resume. Only parse the full waveform once here.
-        f, members = report_facts(path, requests[stem], validate_waveforms=False)
+        f, members = report_facts(path, requests[stem], validate_waveforms=False, aggregate=a.batch_set_report)
         facts.append(f)
         archive.update(members)
         chunks[i % len(chunks)].append((path, job))

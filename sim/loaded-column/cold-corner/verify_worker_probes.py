@@ -37,7 +37,6 @@ import argparse
 import csv
 import datetime
 import gzip
-import hashlib
 import io
 import json
 import re
@@ -49,16 +48,13 @@ sys.path.insert(0, str(HERE))
 import analyze_variants as A
 import gen_variant_requests as Q
 import preflight_variant_requests as P
-import reduce_column_results as RC
+import fleet_reports as F
 import reduce_variant_results as D
 import run_variants as RV
 from gen_variant_requests import G, V
 
 LOCAL = HERE / "results" / "preflight_20261220T232457Z"
 RUN_ID = "worker-probe"
-CLIENT = "0.10.0"
-ENGINE = "47"
-MODELS_LIB_SHA256 = "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
 FIELDS = [*A.MEASURED, "v_sn_sel_sense_v"]
 DATE_VALUE = re.compile(rb"^Date: ([^\n]*)\n", re.M)
 DATE_FORMAT = "%a %b %d %H:%M:%S  %Y"
@@ -67,13 +63,9 @@ HARNESS = ("gen_column_requests.py", "gen_variant_requests.py", "reduce_column_r
            "reduce_variant_results.py", "run_loaded_column.py", "run_variants.py", "variants.py")
 
 
-def sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
 def file_record(path: Path) -> dict:
     data = path.read_bytes()
-    return {"name": path.name, "bytes": len(data), "sha256": sha(data)}
+    return {"name": path.name, "bytes": len(data), "sha256": F.sha(data)}
 
 
 def harness_file(name: str) -> Path:
@@ -82,9 +74,9 @@ def harness_file(name: str) -> Path:
 
 
 def harness_hashes() -> dict:
-    out = {name: sha(harness_file(name).read_bytes()) for name in HARNESS}
+    out = {name: F.sha(harness_file(name).read_bytes()) for name in HARNESS}
     for path in sorted((HERE / "klt" / "probes").iterdir()):
-        out[f"klt/probes/{path.name}"] = sha(path.read_bytes())
+        out[f"klt/probes/{path.name}"] = F.sha(path.read_bytes())
     return out
 
 
@@ -117,7 +109,7 @@ def raw_is_local_modulo_date(raw: bytes, local_sha256: str, first: datetime.date
         stamp = (first + datetime.timedelta(seconds=n)).strftime(DATE_FORMAT).encode()
         if len(stamp) != len(m.group(1)):
             return False
-        if sha(head + stamp + tail) == local_sha256:
+        if F.sha(head + stamp + tail) == local_sha256:
             return True
     return False
 
@@ -148,24 +140,17 @@ def same_result(a: dict, b: dict) -> bool:
     return all(a[k] == b[k] for k in ("n_compared", "n_bit_identical", "missing_reference", "rel_tol", "worst", "ok"))
 
 
-def models_library_ok(env: dict) -> bool:
-    remote = env["remote"]
-    return (env.get("models_lib_sha256") == MODELS_LIB_SHA256
-            and remote.get("runner_models_lib_sha256") == MODELS_LIB_SHA256
-            and (remote.get("models_lib_comparison") or {}).get("status") == "match")
-
-
 def verify(path: Path, rows: list[dict], rec: dict) -> dict:
     raw_report = path.read_bytes()
     report = json.loads(raw_report)
     env = report["environment"]
     remote = env["remote"]
     worker = remote["worker_environment"]
+    prov, worker_checks = F.verify_worker(report, remote["job_id"])
     name = Path(report["netlist"]["path"]).name
     vid, age, sel, points = next(j for j in Q.jobs(probes=True) if f"{j[0]}_{j[1]}_sel{j[2]}.spice" == name)
     stem = f"{vid}_{age}_sel{sel}_{points[0][0]}_{points[0][1]}"
     local = local_probe(rec, vid, age, sel)
-    prov = RC.gate(report)
     corner, = report["corners"]
     rows = as_written([r for r in rows
                        if (r["variant_id"], r["age_label"], int(r["sel_row"])) == (vid, age, sel)])
@@ -178,21 +163,16 @@ def verify(path: Path, rows: list[dict], rec: dict) -> dict:
                   for f, w, ref in ((f, by_field[f], ref) for f, ref in
                                     local["single_column_worst_by_relative_difference"].items())}
     checks = {
-        "report_pass": report.get("status") == "pass" and corner["status"] == "pass",
-        "client_pin": prov["client_klt_version"] == CLIENT,
-        "runner_recorded": prov["runner_klt_version"] != "unknown",
-        "engine": env.get("engine_version") == ENGINE,
-        "pdk_stamp_comparison_match": (worker.get("pdk_stamp_comparison") or {}).get("status") == "match",
-        "worker_stamp_names_pin": RV.PDK_OPEN_PDKS_COMMIT in prov["pdk_stamp_text"],
-        "models_library": models_library_ok(env),
+        **worker_checks,
         "deck_is_committed_probe": env.get("netlist_sha256")
-        == local["files"]["netlist"]["sha256"] == sha((HERE / "klt/probes" / name).read_bytes()),
+        == local["files"]["netlist"]["sha256"] == F.sha((HERE / "klt/probes" / name).read_bytes()),
         "cases": len(rows) == local["cases"] == 16 and all(r["status"] == "ok" for r in rows),
         "vectors": len(wave["variables"]) == local["vectors"] == 145,
         "timepoints": len(wave["points"]) == local["timepoints"],
         "tstop": wave["points"][-1][0] == local["tstop_s"],
         "waveform_bytes": files["waveform"]["bytes"] == local["files"]["waveform"]["bytes"],
-        "raw_bytes": files["raw"]["bytes"] == local["files"]["raw"]["bytes"],
+        "raw_bytes": (F.raw_size_matches(corner["artifacts"], files["raw"]["bytes"])
+                      and files["raw"]["bytes"] == local["files"]["raw"]["bytes"]),
         "waveform_identical_to_local": files["waveform"]["sha256"] == local["files"]["waveform"]["sha256"],
         "raw_identical_to_local_modulo_date": raw_is_local_modulo_date(
             Path(corner["artifacts"]["raw"]).read_bytes(), local["files"]["raw"]["sha256"],
@@ -215,7 +195,7 @@ def verify(path: Path, rows: list[dict], rec: dict) -> dict:
         "runtime_s": corner.get("runtime_s"), "cases": len(rows), "vectors": len(wave["variables"]),
         "timepoints": len(wave["points"]), "tstop_s": wave["points"][-1][0],
         "files": files, "report": {"name": f"report_{stem}.json.gz", "bytes": len(raw_report),
-                                   "sha256": sha(raw_report)},
+                                   "sha256": F.sha(raw_report)},
         "checks": checks, "case_rows": case_rows(rows, control),
         "control_worst_by_field": by_field, "local_worst_by_field": equivalent,
     }
@@ -255,6 +235,9 @@ def main(argv=None) -> int:
     if names != {(v, age, sel) for v, age, sel, _ in Q.jobs(probes=True)} or len(probes) != len(names):
         print("worker probes: need exactly one report for each of the three probes", file=sys.stderr)
         return 1
+    if len({p["job_id"] for p in probes}) != len(probes):
+        print("worker probes: each probe must identify a distinct fleet job", file=sys.stderr)
+        return 1
     a.outdir.mkdir(parents=True, exist_ok=False)
     for path, p in zip(a.reports, probes):
         (a.outdir / p["report"]["name"]).write_bytes(gzip.compress(path.read_bytes(), mtime=0))
@@ -262,8 +245,8 @@ def main(argv=None) -> int:
         "run_id": RUN_ID, "backend": "batch", "generated_utc": datetime.datetime.now(
             datetime.timezone.utc).isoformat(timespec="seconds"),
         "repo_git_sha": RV.repo_git_sha(G.REPO), "pdk_open_pdks_commit": RV.PDK_OPEN_PDKS_COMMIT,
-        "client_klt_version": CLIENT, "local_preflight": LOCAL.name,
-        "local_receipt_sha256": sha((LOCAL / "receipt.json").read_bytes()),
+        "client_klt_version": F.CLIENT, "local_preflight": LOCAL.name,
+        "local_receipt_sha256": F.sha((LOCAL / "receipt.json").read_bytes()),
         "harness_sha256": harness_hashes(), "probes": probes, "ok": all(p["ok"] for p in probes),
     }
     (a.outdir / "receipt.json").write_text(json.dumps(receipt, indent=2, allow_nan=False) + "\n")

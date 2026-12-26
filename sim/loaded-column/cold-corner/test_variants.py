@@ -8,6 +8,7 @@ import copy
 import contextlib
 import csv
 import datetime
+import fcntl
 import gzip
 import hashlib
 import io
@@ -29,6 +30,7 @@ import gen_variant_requests as Q
 import reduce_variant_results as D
 import extract_vth as EV  # noqa: E402
 import run_variants as RV  # noqa: E402
+import verify_worker_probes as W
 import fleet_reports as FR  # noqa: E402
 import record_fleet_campaign  # noqa: E402
 import variants as V  # noqa: E402
@@ -461,7 +463,7 @@ class WaveformCampaign(unittest.TestCase):
                               client_status_terminal_at=f"2026-12-01T00:05:0{i}Z",
                               instance_type=None if i else "example")
                 for c in report["corners"]:
-                    c.update(self.corner, artifacts={"waveform": str(wave), "raw": str(raw)})
+                    c.update(self.corner, artifacts={"waveform": str(wave), "raw": str(raw), "raw_bytes": raw.stat().st_size})
                 (member / "report.json").write_text(json.dumps(report))
                 (member / "batch-receipt.json").write_text(json.dumps({
                     "job_id": job_id, "request_sha256": request.canonical_sha256,
@@ -483,7 +485,7 @@ class WaveformCampaign(unittest.TestCase):
                              {requests[stem].netlist for stem in jobs})
             self.assertEqual(receipt["instance_types"], ["example"])
             for name, info in receipt["rows"].items():
-                self.assertEqual(info, FR.W.file_record(output / name))
+                self.assertEqual(info, W.file_record(output / name))
             self.assertEqual(len(X.read_csv(output / "variant-rows.csv")), row_count)
             self.assertEqual(len(X.read_csv(output / "phase2-rows.csv")), row_count)
 
@@ -599,9 +601,9 @@ def worker_report(job, pin, status="pass", request=None):
                         for c, t in points],
             "environment": {"backend": {"resolved": "batch"}, "engine_version": "47",
                             "netlist_sha256": request.netlist_sha256 if request else "a" * 64,
-                            "models_lib_sha256": FR.W.MODELS_LIB_SHA256, "remote": {
+                            "models_lib_sha256": FR.MODELS_LIB_SHA256, "remote": {
                 "job_id": job, "state": "done", "client_klt_version": "0.10.0", "runner_klt_version": "0.10.0",
-                "runner_models_lib_sha256": FR.W.MODELS_LIB_SHA256, "models_lib_comparison": {"status": "match"},
+                "runner_models_lib_sha256": FR.MODELS_LIB_SHA256, "models_lib_comparison": {"status": "match"},
                 "netlist_closure_verified_by": "worker",
                 "runner_netlist_closure": [{"sha256": request.netlist_sha256 if request else "a" * 64}],
                 "worker_environment": {"pdk": {"stamp_text": f"open_pdks {pin}"},
@@ -671,6 +673,7 @@ class EvidenceRegistration(unittest.TestCase):
             job, name = facts_job(i), f"{stem}/report.json.gz"
             report = worker_report(job, pin, request=request)
             for c in report["corners"]:
+                c["artifacts"] = {"raw_bytes": 8}
                 c["measurements"] = native[stem, c["process"], c["temperature_c"]]
             if change_report:
                 change_report(report)
@@ -682,16 +685,21 @@ class EvidenceRegistration(unittest.TestCase):
             receipt_name = f"{stem}/batch-receipt.json.gz"
             members.append((receipt_name, zipped_receipt))
             facts.append({"request": stem, "job_id": job, "netlist": request.netlist,
-                          "submission": {"name": receipt_name, "bytes": len(receipt), "sha256": FR.W.sha(receipt)},
+                          "attempts": {job: "returned"}, "prior_records": [],
+                          "submission": {"name": receipt_name, "bytes": len(receipt), "sha256": FR.sha(receipt)},
                           "request_sha256": request.request_sha256, "submitted_request_sha256": request.canonical_sha256,
                           "netlist_sha256": request.netlist_sha256,
                           "corners": [{k: c[k] for k in ("corner_id", "process", "temperature_c", "status")}
                                       | {"artifacts": {kind: {"bytes": 8, "sha256": FIXTURE_WAVE}
                                                        for kind in ("waveform", "raw")}}
                                       for c in report["corners"]],
-                          "runner_models_lib_sha256": FR.W.MODELS_LIB_SHA256, "models_lib_comparison": "match",
+                          "runner_models_lib_sha256": FR.MODELS_LIB_SHA256, "models_lib_comparison": "match",
                           "report": {"name": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}})
             members.append((name, zipped))
+            if i == 0:
+                prior = facts_job(1000)
+                facts[-1]["attempts"][prior] = "failed"
+                members.append((f"{stem}/settled-jobs/{prior}", b"failed\n"))
         (C.FORWARD_DIR / "reports.tar").write_bytes(tar_of(members))
         receipt = {"backend": "batch", "run_id": self.RUN, "client_klt_version": "0.10.0",
                    "pdk_open_pdks_commit": pin, "capacity_wait_s": 600,
@@ -701,7 +709,7 @@ class EvidenceRegistration(unittest.TestCase):
                    "ngspice_versions": ["** ngspice-47 : Circuit level simulation program"],
                    "worker_pdk_stamps": [C.STAMP],
                    "rows": {name: {"sha256": hashlib.sha256((C.FORWARD_DIR / name).read_bytes()).hexdigest()}
-                            for name in ("variant-rows.csv", "phase2-rows.csv")},
+                            for name in ("variant-rows.csv", "phase2-rows.csv", "reports.tar")},
                    "reports": facts}
         (C.FORWARD_DIR / "receipt.json").write_text(json.dumps(receipt))
 
@@ -761,7 +769,9 @@ class EvidenceRegistration(unittest.TestCase):
         out = []
         for i, lp in enumerate(local):
             job, name = f"klt-sim-probe{i}", f"report_{i}.json.gz"
-            raw, zipped = gzipped(worker_report(job, C.FORWARD_OPEN_PDKS))
+            report = worker_report(job, C.FORWARD_OPEN_PDKS)
+            report["corners"][0]["artifacts"] = {"raw_bytes": lp["files"]["raw"]["bytes"]}
+            raw, zipped = gzipped(report)
             (C.WORKER_PROBES / name).write_bytes(zipped)
             out.append({"variant_id": lp["variant_id"], "job_id": job, "ok": True, "cases": 16, "vectors": 145,
                         "timepoints": lp["timepoints"], "tstop_s": lp["tstop_s"],
@@ -918,11 +928,32 @@ class EvidenceRegistration(unittest.TestCase):
         self.refused("variant-rows.csv row matches its archived job")
         self.refused("phase2-rows.csv row matches its archived job")
 
+    def test_archive_requires_native_raw_byte_count(self):
+        self.campaign(change_report=lambda r: r["corners"][0]["artifacts"].pop("raw_bytes"))
+        self.checked(self.C.forward_campaign)
+        self.refused("lacks a replayable artifact identity")
+
+    def test_registered_attempts_must_cover_and_match_the_archived_dispositions(self):
+        self.campaign()
+        path = self.C.FORWARD_DIR / "receipt.json"
+        original = path.read_bytes()
+        for change in (lambda states: states.pop(facts_job(1000)),
+                       lambda states: states.update({facts_job(1000): "cancelled"}),
+                       lambda states: states.update({facts_job(1000): "running"}),
+                       lambda states: states.pop(facts_job(0))):
+            rec = json.loads(original)
+            change(rec["reports"][0]["attempts"])
+            path.write_text(json.dumps(rec))
+            self.checked(self.C.forward_campaign)
+            self.refused("every native campaign report is archived")
+            self.C.fails.clear()
+
     def test_each_corner_needs_its_replay_artifacts(self):
         self.campaign()
         path = self.C.FORWARD_DIR / "receipt.json"
         original = path.read_text()
-        for change in (lambda c: c.pop("artifacts"), lambda c: c["artifacts"]["waveform"].update(sha256="0" * 64)):
+        for change in (lambda c: c.pop("artifacts"), lambda c: c["artifacts"]["raw"].update(bytes=1),
+                       lambda c: c["artifacts"]["waveform"].update(sha256="0" * 64)):
             rec = json.loads(original)
             change(rec["reports"][0]["corners"][0])
             path.write_text(json.dumps(rec))
@@ -995,6 +1026,23 @@ class RegistrationDefaults(unittest.TestCase):
 class WorkerProbeVerification(unittest.TestCase):
     """Issue #301: the worker-probe verifier's own comparisons."""
 
+    def test_pre_dispatch_and_archive_reject_the_same_unpinned_runner(self):
+        import check_evidence_index as C
+        probe = next(p for p in json.loads((C.WORKER_PROBES / "receipt.json").read_bytes())["probes"]
+                     if p["variant_id"] == "rem_wr_lvt")
+        zipped = (C.WORKER_PROBES / probe["report"]["name"]).read_bytes()
+        self.assertTrue(C.archived_report(zipped, probe))
+        report = json.loads(gzip.decompress(zipped))
+        report["environment"]["remote"]["runner_klt_version"] = "0.10.1"
+        raw, zipped = gzipped(report)
+        changed = probe | {"report": probe["report"] | {"bytes": len(raw), "sha256": FR.sha(raw)}}
+        self.assertFalse(C.archived_report(zipped, changed))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "probe.json"
+            path.write_bytes(raw)
+            with self.assertRaisesRegex(ValueError, "runner_pin"):
+                W.verify(path, [], {})
+
     def test_raw_is_the_local_raw_modulo_its_date_line(self):
         import verify_worker_probes as W
         first = datetime.datetime(2026, 12, 20, 23, 24, 57, tzinfo=datetime.timezone.utc)
@@ -1040,7 +1088,6 @@ def campaign_world():
     """A complete, qualified generation in the recorder's own shapes: facts in
     request-stem order, job `facts_job(i)` for `facts_request(i)`."""
     import record_fleet_campaign as F
-    import verify_worker_probes as W
     declared = F.jobs_by_request()
     pin = RV.PDK_OPEN_PDKS_COMMIT
     facts, rows, comparison = [], [], []
@@ -1064,9 +1111,10 @@ def campaign_world():
             if vid == "baseline":
                 comparison += cases
         facts.append({"request": stem, "netlist": f"{vid}_{age}_sel{sel}.spice", "job_id": job, "status": "pass", "pdk_stamp_comparison": "match",
+                      "attempts": {job: "returned"},
                       "worker_pdk_stamp": f"open_pdks {pin}", "client_klt_version": "0.10.0",
-                      "runner_klt_version": "0.10.0", "engine_version": "47", "models_lib_sha256": W.MODELS_LIB_SHA256,
-                      "runner_models_lib_sha256": W.MODELS_LIB_SHA256, "models_lib_comparison": "match",
+                      "runner_klt_version": "0.10.0", "engine_version": "47", "models_lib_sha256": FR.MODELS_LIB_SHA256,
+                      "runner_models_lib_sha256": FR.MODELS_LIB_SHA256, "models_lib_comparison": "match",
                       "corners": corners})
     return declared, rows, comparison, facts
 
@@ -1149,6 +1197,8 @@ class FleetCampaignUnits(unittest.TestCase):
         self.assertEqual(self.refusals(wave), [f"unqualified report {facts_request(9)} ({facts_job(9)})"])
 
     def test_a_job_id_serving_two_requests_is_refused(self):
+        retry = lambda d, r, c, f: f[5]["attempts"].update({f[1]["job_id"]: "cancelled"})
+        self.assertEqual(self.refusals(retry), ["a job id serves two requests"])
         self.assertEqual(self.refusals(lambda d, r, c, f: f[5].update(job_id=facts_job(1))),
                          ["a job id serves two requests"])
 
@@ -1251,7 +1301,7 @@ class FleetCampaignSubmit(unittest.TestCase):
         diagnostics, wave = synthetic_waveform(self.request.variant, self.request.age)
         wave_bytes = json.dumps(wave).encode()
         for c in report["corners"]:
-            c.update(diagnostics, artifacts={})
+            c.update(diagnostics, artifacts={"raw_bytes": len(b"artifact")})
             for kind, data in (("raw", b"artifact"), ("waveform", wave_bytes)):
                 path = self.out / f"{c['process']}_{c['temperature_c']}_{kind}"
                 path.write_bytes(data)
@@ -1426,6 +1476,25 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.assertEqual(self.drive(), [self.stem])
         self.assertEqual(self.calls.read_text(), first)
 
+    def test_raw_requires_its_native_positive_byte_count_on_resume_and_recording(self):
+        self.assertEqual(self.drive(), [])
+        calls = self.calls.read_text()
+        path = self.out / "report.json"
+        report = json.loads(path.read_bytes())
+        artifacts = report["corners"][0]["artifacts"]
+        Path(artifacts["raw"]).write_bytes(b"x")
+        for size in (None, True, 0, "1", 8):
+            with self.subTest(size=size):
+                if size is None:
+                    artifacts.pop("raw_bytes")
+                else:
+                    artifacts["raw_bytes"] = size
+                path.write_text(json.dumps(report))
+                self.assertEqual(self.drive(), [self.stem])
+                with self.assertRaisesRegex(ValueError, "raw artifact"):
+                    record_fleet_campaign.report_facts(path, self.request, validate_waveforms=False)
+        self.assertEqual(self.calls.read_text(), calls)
+
     def test_resume_checks_waveform_json_vectors_and_stop_time_before_counting_return(self):
         self.assertEqual(self.drive(), [])
         calls = self.calls.read_text()
@@ -1453,6 +1522,82 @@ class FleetCampaignSubmit(unittest.TestCase):
         receipt = json.loads((self.home / "receipt-template.json").read_text()) | {"job_id": job}
         (self.out / "batch-receipt.json").write_text(json.dumps(receipt))
         return job
+
+    def test_conflicting_receipt_without_report_preserves_ownership_and_blocks_dispatch(self):
+        foreign = next(r for r in self.campaign.requests.values() if r.selected_row == 1)
+        path = self.out / "batch-receipt.json"
+        ledger = self.out / "owned-jobs.json"
+        ledger.write_text(json.dumps({"jobs": [], "batch_set": []}))
+        original_ledger = ledger.read_bytes()
+        (self.home / "state").write_text("running")
+        for request_sha, deck_sha in ((foreign.canonical_sha256, foreign.netlist_sha256),
+                                      (self.request.canonical_sha256, foreign.netlist_sha256),
+                                      (foreign.canonical_sha256, self.request.netlist_sha256)):
+            receipt = json.dumps({"job_id": facts_job(90), "request_sha256": request_sha,
+                                  "netlist_sha256": deck_sha}).encode()
+            path.write_bytes(receipt)
+            self.assertEqual(self.drive(), [self.stem])
+            self.assertEqual(self.calls.read_text(), "")
+            self.assertEqual(path.read_bytes(), receipt)
+            self.assertEqual(ledger.read_bytes(), original_ledger)
+
+    def test_legacy_ledger_only_imports_corroborated_jobs(self):
+        prior = facts_job(90)
+        ledger = self.out / "owned-jobs.json"
+        ledger.write_text(json.dumps({"jobs": [prior], "batch_set": []}))
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text(), "")
+        (self.out / "submit1.stderr.log").write_text(uploading(prior))
+        self.assertEqual(self.drive(), [])
+        self.assertIn(f"--cancel {prior}", self.calls.read_text())
+        self.assertEqual(json.loads(ledger.read_bytes())["request_sha256"], self.request.canonical_sha256)
+
+    def test_recorder_waits_for_every_attempt_and_preserves_failed_records(self):
+        F = record_fleet_campaign
+        self.mode.write_text("error-once")
+        self.assertEqual(self.drive(), [])
+        failed, returned = [line.split()[1] for line in self.calls.read_text().splitlines() if line.startswith("submit ")]
+        pending = facts_job(90)
+        aggregate = self.home / "batch-set.json"
+        aggregate.write_text(json.dumps({"requests": [{"request": self.stem + ".json", "job_ids": [pending]}]}))
+        self.campaign.aggregate = aggregate
+        output = self.home / "record"
+        args = ["--run-id", "test", "--reports", str(self.out.parent), "--out", str(output),
+                "--batch-set-report", str(aggregate)]
+        jobs = {self.stem: F.jobs_by_request()[self.stem]}
+        row_count = 16 * len(self.request.points)
+        with mock.patch.object(F, "jobs_by_request", return_value=jobs), \
+                mock.patch.multiple(F, VARIANT_ROWS=row_count, PHASE2_ROWS=row_count):
+            # The recorder sees even an ID not yet imported into the driver's ledger.
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(F.main(args), 1)
+                self.assertIn(f"unresolved fleet job {pending}", err.getvalue())
+            self.mode.write_text("cancel-fails")
+            self.assertEqual(self.drive(), [self.stem])
+            aggregate.unlink()  # the unresolved ID now survives in the ledger
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(F.main(args), 1)
+                self.assertIn(pending, err.getvalue())
+            self.assertFalse(output.exists())
+            self.mode.write_text("pass")
+            self.assertEqual(self.drive(), [])
+            with self.S.attempts.request_lock(self.out), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(F.main(args), 1)
+                self.assertFalse(output.exists())
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(F.main(args), 0)
+        facts, = json.loads((output / "receipt.json").read_bytes())["reports"]
+        self.assertEqual(facts["attempts"], {failed: "done", pending: "cancelled", returned: "returned"})
+        prior_names = {f"receipt.{failed}.json", "report.not-pass1.json"}
+        self.assertEqual({Path(record["name"]).stem for record in facts["prior_records"]}, prior_names)
+        import check_evidence_index as C
+        with tarfile.open(output / F.ARCHIVE) as tar:
+            C.archived_attempts(tar, self.request, facts)
+            for name in prior_names:
+                raw = gzip.decompress(tar.extractfile(f"{self.stem}/{name}.gz").read())
+                self.assertEqual(raw, (self.out / name).read_bytes())
+        self.assertEqual(len(X.read_csv(output / "variant-rows.csv")), row_count)
+        self.assertEqual(len(X.read_csv(output / "phase2-rows.csv")), row_count)
 
     def test_admitted_job_is_reattached_not_cancelled_or_resubmitted(self):
         for state in ("running", "pending", "done"):
@@ -1495,6 +1640,9 @@ class FleetCampaignSubmit(unittest.TestCase):
         # Without the aggregate the earlier retry is unknown: nothing is launched.
         self.assertEqual(self.drive(), [self.stem])
         self.assertEqual(self.calls.read_text(), "")
+        manifest.unlink()
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text(), "")
         aggregate = self.home / "campaign.json"
         aggregate.write_text(json.dumps({"requests": [
             entry | {"shards": [{"job_id": first, "last_state": "pending"}, {"job_id": second, "last_state": "done"}]}]}))
@@ -1503,7 +1651,6 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.assertNotIn("submit ", self.calls.read_text())
         # The IDs outlive both batch-set records.
         aggregate.unlink()
-        manifest.unlink()
         self.calls.write_text("")
         self.assertEqual(self.drive(), [self.stem])
         self.assertIn(f"--cancel {first}", self.calls.read_text())
@@ -1515,8 +1662,11 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.assertNotIn(other, self.calls.read_text())
 
     def test_concurrent_driver_leaves_the_inflight_request_open(self):
+        with self.S.attempts.request_lock(self.out, shared=True):
+            self.assertFalse((self.out / "submit.lock").exists())
+            self.assertEqual(self.drive(), [self.stem])
         with (self.out / "submit.lock").open("a") as lock:
-            self.S.fcntl.flock(lock, self.S.fcntl.LOCK_EX)
+            fcntl.flock(lock, fcntl.LOCK_EX)
             self.assertEqual(self.drive(), [self.stem])
         self.assertEqual(self.calls.read_text(), "")
 
