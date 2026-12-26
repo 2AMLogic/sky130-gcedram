@@ -23,7 +23,10 @@ evidence.
 | [`run_variants.py`](run_variants.py) | Variant runner. It imports the Phase 2 runner's waveform reader and `measure()` unchanged and adds `v_sn_sel_sense_v` (selected `sn` at the sense instant). |
 | [`extract_vth.py`](extract_vth.py) | Constant-current Vth of `nfet_01v8` / `nfet_01v8_lvt` at the bitcell W/L, all 15 points, at Vsb = 0 and 0.9 V |
 | [`analyze_variants.py`](analyze_variants.py) | Coverage/provenance, reproduction check, per-point PASS/FAIL, negative-control check, gates, summary JSON + pass/fail CSV |
-| [`test_variants.py`](test_variants.py) | Tests: coverage/provenance/knob drift, criteria, reproduction tolerance, negative controls, impossible threshold (synthetic and committed data) |
+| [`test_variants.py`](test_variants.py) | Tests: coverage/provenance/knob drift, criteria, reproduction tolerance, negative controls, impossible threshold (synthetic and committed data), the staged fleet-evidence registration and campaign qualification |
+| [`verify_worker_probes.py`](verify_worker_probes.py) | Verifies the three fleet worker probes against the committed local preflight (issue #301) and writes their receipt |
+| [`record_fleet_campaign.py`](record_fleet_campaign.py) | Reduces a complete returned fleet campaign (issue #301), qualifies the generation and writes its receipt |
+| [`submit_fleet_campaign.py`](submit_fleet_campaign.py) | Submits the fleet campaign one request at a time (issue #301), resumably, cancelling every job a refused submit leaves queued |
 | `results/phase2_reproduction.csv` | Append-only. The **unchanged** Phase 2 runner re-run at fs and ss, -40 C, both ages (256 points) |
 | `results/variant_results.csv` | Append-only. Run `20261005T135553Z` holds the harness baseline, the attribution variants and the negative control (3456 points). Run `20261005T141748Z` holds the remedies (6720 points). |
 | `results/vth_results.csv` | Append-only. Device Vth (60 rows) |
@@ -471,9 +474,7 @@ waveforms per request. The archive can also be regenerated with
 
 ```bash
 tar -xzf "$cold/klt/grid.tar.gz" -C "$work/grid"
-uvx --from klayout-tools==0.10.0 klt sim --batch-set "$work"/grid/request*.json \
-    --max-in-flight 4 --wait-for-capacity 600 --capacity-retries 2 \
-    -o "$work/results" --format json > "$work/campaign.json"
+python3 -I "$cold/submit_fleet_set.py" --work "$work" --workers 4
 mapfile -t reports < <(jq -er '.requests[].report // error("missing campaign report")' "$work/campaign.json")
 run_id=$(date -u +%Y%m%dT%H%M%SZ)
 python3 -I "$cold/reduce_variant_results.py" --run-id "$run_id" \
@@ -490,3 +491,199 @@ absolute Phase 2 threshold. The main variant CSV keeps the pre-read-relative
 latency. Analysis pairs both with the independent `20261114T091445Z`
 Phase 2 run. Default analysis selects the two recorded legacy variant runs,
 the legacy Phase 2 reference and its original 256-point harness check.
+
+### Recording a returned campaign
+
+For a native batch-set launch, `submit_fleet_set.py` checks the grid and
+runs the pinned klt CLI with four requests in flight by default, two capacity
+retries and a 600-second capacity wait. Start it with an empty or absent
+`results/` and a fresh `campaign.json` destination. Before starting klt it
+writes the wait, request and deck hashes, output directory and exact input
+path to each member's `batch-set-submission.json`. The input path goes
+through a unique `results/grid-<id>` symlink to the checked grid. klt repeats
+that path in both native set records, even when an attempt fails before it
+has a job ID. Keep the symlink and submission files with the native records.
+
+The driver checks the unpacked requests and SPICE decks against the committed
+grid archive before dispatch. For each job it keeps the verified input bytes
+under `$work/results/<stem>/inputs/` and passes that request to klt with
+`--backend batch --wait-for-capacity 600`. The first line in its submit log
+records the input hashes and wait passed to that invocation. klt prints
+the job ID in the same log before upload.
+
+```bash
+python3 -I "$cold/submit_fleet_campaign.py" --work "$work" --workers 4 \
+    --cutoff 2026-12-26T00:30:00Z
+```
+
+It submits refresh-bound and larger requests first, with at most `--workers`
+requests in flight. Stop the batch-set client before switching to the driver
+and keep `$work/results/set-manifest.json` with the per-request directories.
+The driver checks the manifest IDs, client logs and `batch-receipt.json` on
+restart. Each native receipt must identify the request and deck by digest
+before its job ID enters the ownership ledger. A conflicting receipt blocks
+dispatch and stays available for recovery. When upgrading an older ledger,
+the driver checks its IDs against the request's receipts, logs and batch-set
+records. Keep the unpacked grid, manifest, aggregate and per-request ledgers
+together. The driver and recorder check the batch-set request and output
+paths against this work directory, verify the request and deck against the
+archive and match the reported job to its submission receipt. A conflicting
+aggregate blocks the affected request before any fleet call or ledger update.
+klt records those paths as typed. Relative paths are accepted when the batch-set
+was invoked from the work directory, one of its ancestors, or its `grid` or
+`results` directory.
+
+Batch-set's aggregate report, `$work/campaign.json` (or `--batch-set-report`),
+lists earlier retries in `shards` when the final manifest retains only the
+last job. An interrupted client can leave the redirected file empty. Resume
+then counts each verified return with complete history, including a single
+attempt recorded in the manifest. A request with missing retry IDs stays
+open until its aggregate supplies them. The ledger keeps the attempt count
+and known IDs across restarts.
+
+klt names a job only after its upload is acknowledged, so a failed attempt can
+leave a published job with no recorded ID. Each batch-set attempt therefore
+needs a named job before the driver submits again or the recorder publishes.
+Two final errors establish that an attempt stopped before publishing
+`job.json`. The client can refuse the output directory lock, or its
+recursive input copy can fail. The driver joins that error to the local
+manifest by the captured invocation path. For an older retry, a prior job ID
+present in both native records also identifies the set. The driver reconciles
+all named jobs before a replacement. An error writing `job.json` keeps an
+unnamed job on hold because the store may have accepted it. An older
+unnamed failure with only a relative path and an attempt count also stays
+held. Preserve its original logs and store evidence for recovery. Rerunning
+raw batch-set in that directory would overwrite the manifest.
+
+The driver reattaches to a running or finished job with a matching submission
+receipt. A pre-upload ID can be retried when klt confirms it is absent from
+the original job store. Keep the driver's `submit*.store` files with its logs
+and use the same fleet configuration on restart. For older pre-upload logs
+that lack a store stamp, supply `--legacy-job-store s3://bucket/prefix` only
+when you know the original store. A job with inconclusive
+status or cancellation keeps its request open and appears in
+`$work/events.jsonl`. After `--cutoff` the driver counts verified returns
+without starting another submit.
+
+A complete return needs the matching native receipt, worker pins, exact
+corner units, raw files matching the positive byte counts in the native
+report, and full-sampling waveforms through the declared stop time. To
+recover a reported pass with an unusable artifact, collect the same job again
+using its original receipt and the verified request. The
+campaign accepts work directories outside the checkout using the worker's
+verified deck hash and the request fingerprint.
+
+Set `stem` to the affected request's directory name.
+
+```bash
+member="$work/results/$stem"
+job=$(jq -er '.job_id' "$member/batch-receipt.json")
+uvx --from klayout-tools==0.10.0 klt sim "$work/grid/$stem.json" --backend batch \
+    --attach "$job" -o "$member" --report-out "$member/report.json" --format json
+```
+
+Two scripts turn returned artifacts into registered evidence, and both exit
+non-zero rather than record anything incomplete:
+
+1. `verify_worker_probes.py --outdir results/worker_probes_<stamp>
+   <probe reports>` runs the same worker qualification as the evidence index
+   (including the 0.10.0 client and runner pins) on the three probes and
+   requires each waveform JSON to be byte-identical to the committed local
+   one. The raw file carries the run date in its header, so it is required to
+   equal the local raw file except for that line.
+2. `record_fleet_campaign.py --run-id <run-id> --reports "$work/results"
+   --out results/forward_<run-id>` reduces every request in parallel and
+   qualifies the union exactly as one set: all 636 declared corner units
+   once each, 10,176 distinct variant rows, 256 comparison rows, one PDK
+   revision and one simulator, and every report stamped at the forward pin.
+   The campaign receipt records both the SHA-256 of the archived request file
+   and klt's fingerprint of the submitted, case-expanded request, alongside the
+   worker-verified deck hash. The recorder checks the same per-request job
+   history as the driver. Give both commands the same `--batch-set-report`
+   when the aggregate is outside its default location. An unresolved job
+   blocks publication even if another attempt returned a passing report.
+   Each request's `attempts` table in the receipt names the accepted job
+   and the disposition of every earlier job. `reports.tar` retains the native
+   reports and submission receipts from the accepted and earlier attempts,
+   along with their settlement records. Each accepted job also has a
+   `capacity.json.gz` member with the submission settings and the native
+   record or upload line identifying its job. The recorder and evidence
+   index check this evidence for every accepted job. klt's native request
+   fingerprint omits the wait, so a legacy return without submission-time
+   evidence of the setting cannot qualify. Keep the original submission receipt
+   with any report recovered through `--attach`. If such a job lacks a client
+   timestamp, the corresponding campaign time bound is `null`. The output
+   directory appears only after both CSVs, the archive and the receipt are
+   complete.
+
+`check_evidence_index.py` then registers each part as it lands. `WORKER_PROBES`
+is the receipt directory from step 1. `FORWARD_RUN` and
+`FORWARD_SUMMARY_STAMP` are the campaign run id and the analyzer stamp, set
+after the two row files are appended to `variant_results.csv` and
+`phase2_reproduction.csv` and the analyzer has written
+`results/summary_<stamp>.json` and `results/pass_fail_<stamp>.csv`. A part
+left as `None` is not checked, and rows naming an unregistered run id fail
+the check.
+
+## Worker probes verified live (issue #301, 2026-12-25)
+
+The three committed probe requests ran on the batch fleet with the scoped
+klayout-tools 0.10.0 client and were verified against the local preflight
+`20261220T232457Z` with `verify_worker_probes.py`. Every check passes: the
+worker preserves the required waveform shape and the `measure()` definitions.
+[Receipt](results/worker_probes_20261225T233454Z/receipt.json), registered as
+`WORKER_PROBES` in `check_evidence_index.py`. The fleet generation itself is
+still pending, so the qualified variant generation is unchanged.
+
+| Probe | Job | Instance | Launched, terminal (UTC) | Waveform JSON | Raw |
+|---|---|---|---|---|---|
+| `baseline`, ss / −40 °C, refresh bound, row 0 | `klt-sim-3cf0ed0afec1` | `i-0a512d29f973e6ce9`, m6i.4xlarge | 2026-12-24 13:44:58, 13:45:29 | 32,217,308 B, byte-identical to local | 34,913,349 B |
+| `attr_force_sn1_0p9`, fs / −40 °C, fresh, row 1 | `klt-sim-02b1dba8b1a8` | `i-0383495663df8395e`, m6i.4xlarge | 2026-12-24 13:06:08, 13:06:40 | 1,446,694 B, byte-identical to local | 1,520,033 B |
+| `rem_wr_lvt`, ss / −40 °C, fresh, row 0 | `klt-sim-1950087595c4` | `i-0b3083f5c374570a8`, c7i.4xlarge | 2026-12-25 23:32:22, 23:32:54 | 1,415,133 B, byte-identical to local | 1,526,414 B |
+
+* **Versions and stamp:** client 0.10.0, runner 0.10.0, ngspice-47, worker
+  stamp `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` and
+  `pdk_stamp_comparison: match` on all three; one AMI, `ami-001472b34c8e75632`.
+* **Coverage:** 16/16 cases with all 145 vectors through the stop time
+  (10,331 and 450 points at the original sampling settings), and every
+  per-case status is `ok`.
+* **Per-case fields:** for each of the 30 compared fields, the largest
+  difference against the independent single-column control is the local
+  receipt's, down to the worst-case key. The largest absolute difference is
+  `v_rbl_end_v` (1.0e-5 to 3.2e-5 V) and the largest relative difference is
+  `dv_sn_sel_read_disturb_v` (0.55 % to 3.4 %), as in the local preflight.
+* **Phase 2:** on the aged baseline, re-evaluating the absolute Phase 2
+  latency threshold on the waveform reproduces run `20261114T091445Z`
+  (16 compared, 15 bit-identical, worst 3.6e-7 against `REL_TOL` 2e-6). The
+  pre-read-relative G2b latency differs by up to 6.8e-6 (4.3e-14 s), the
+  definition difference the comparison CSV exists for.
+* **Raw files:** ngspice writes the run date into the raw header, so each
+  worker raw file is required to equal the local one except for that line.
+  All three do.
+* **A second LVT-write run:** a duplicate submission of the same probe,
+  `klt-sim-9118cdefa755` on `i-02ccf8f6a43ee20ce` (c7i.4xlarge, launched
+  23:36:32), returned the same waveform JSON byte for byte (SHA-256
+  `4cda4f8300f87d6e…`, 1,415,133 B). It is not part of the receipt; it
+  corroborates it.
+
+**Transport fits the chosen shard size.** One four-unit refresh-bound grid
+request, `request_rem_rwl_m0p2_refresh_bound_sel0_ss_27`
+(`klt-sim-1a924545eea2`, c7i.4xlarge), returned 256 MB (four raw files of
+34,884,717 to 34,917,886 B and four waveform JSON files of 31,908,848 to
+32,245,202 B) 32 s after its launch, all four corners `pass`, and reduced to
+64 `ok` rows at the forward pin whose selected-row separations and latencies
+are close to the October values for the same points. A four-unit fresh
+request returned in 30 s. Neither is registered evidence; both stay on the
+submitting host for the campaign to repeat.
+
+**Fleet admission paces the campaign.** Each request needs its own admitted
+launch. On 2026-12-25 the shared fleet admitted 44 launches in the hour from
+22:30 to 23:30 UTC, and its refusals reported between 192 and 640 vCPU of
+other launches in flight against its 224 vCPU budget
+([2AMLogic/2am#10334](https://github.com/2AMLogic/2am/issues/10334),
+[2AMLogic/klayout-tools#11274](https://github.com/2AMLogic/klayout-tools/issues/11274)).
+Under that load the 0.10.0 client's capacity wait, which retries each refused
+launch from the client, staged 11 job ids for the LVT-write probe before one
+was admitted, 7.5 minutes after its submission. Every job a refused submit
+left queued was cancelled. The grid was not dispatched further in that
+session: 2 of its 220 requests returned.

@@ -57,6 +57,7 @@ LEGACY_PIN = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 LEGACY_VARIANT_RUNS = ("20261005T135553Z", "20261005T141748Z")
 LEGACY_REPRO_RUN = "20261005T135350Z"
 FORWARD_PHASE2_RUN = "20261114T091445Z"
+LEGACY_SUMMARY = "summary_20261005T145658Z.json"
 PHASE2_ID = "phase2_baseline"
 NC_IDS = [v["id"] for v in V.VARIANTS if v["class"] == "negative_control"]
 PROVENANCE = A.PROVENANCE
@@ -191,6 +192,15 @@ def reproduce(rows, ref_by_key, rel_tol=REL_TOL, fields=MEASURED):
             "rel_tol": rel_tol, "worst": worst, "ok": ok}
 
 
+def forward_reproduction(replay, baseline, reference, run_id):
+    """Compare the absolute-threshold replay and the other baseline measurements."""
+    results = {"phase2_absolute_threshold_replay": reproduce(replay, reference) | {"run_id": run_id}}
+    if baseline:
+        fields = [field for field in MEASURED if field != "latency_s"]
+        results["variant_harness_baseline"] = reproduce(baseline, reference, fields=fields)
+    return results
+
+
 def worst_patterns(rs):
     ok = [r for r in rs if r["status"] == "ok" and f(r["v_rbl_sense_v"]) is not None]
     s1 = [r for r in ok if r["stored_value"] == "1"]
@@ -277,6 +287,22 @@ def evaluate_variant(vid, rows):
     }
 
 
+# Numeric point results carried side by side in the generation comparison.
+COMPARED_NUMERIC = {
+    "worst_case_separation_v": lambda p: p["worst_case_separation_v"],
+    "latency_stored1_max_s": lambda p: (p["latency_stored1_s"] or {}).get("max"),
+    "read_disturb_sel_abs_max_v": lambda p: p["read_disturb_sel_abs_max_v"],
+    "read_disturb_unsel_abs_max_v": lambda p: p["read_disturb_unsel_abs_max_v"],
+    "v_sn1_after_write_min_v": lambda p: (p["level_chain"] or {}).get("v_sn1_after_write_min_v"),
+    "v_sn1_preread_min_v": lambda p: (p["level_chain"] or {}).get("v_sn1_preread_min_v"),
+    "v_sn1_at_sense_min_v": lambda p: (p["level_chain"] or {}).get("v_sn1_at_sense_min_v"),
+}
+
+
+def _delta(old, new):
+    return None if old is None or new is None else new - old
+
+
 def compare_groups(previous, current):
     """Join all 189 evaluated points by their physical keys, including failures."""
     def points(variants):
@@ -290,20 +316,75 @@ def compare_groups(previous, current):
     comparisons = []
     for key, new in after.items():
         old = before[key]
+        numeric = {name: {"legacy": get(old), "forward": get(new),
+                          "delta": _delta(get(old), get(new))} for name, get in COMPARED_NUMERIC.items()}
+        worst_moved = {side: old["worst_patterns"][side] is not None and new["worst_patterns"][side] is not None
+                       and (old["worst_patterns"][side]["sel_row"], old["worst_patterns"][side]["pattern_rows3210"])
+                       != (new["worst_patterns"][side]["sel_row"], new["worst_patterns"][side]["pattern_rows3210"])
+                       for side in ("stored1_highest_rbl", "stored0_lowest_rbl")}
         comparisons.append({
             "variant_id": key[0], "corner": key[1], "temp_c": key[2], "age": key[3],
             "legacy_pass": old["PASS"], "forward_pass": new["PASS"],
             "changed_criteria": [k for k in old["criteria"] if old["criteria"][k] != new["criteria"][k]],
             "legacy_worst_patterns": old["worst_patterns"], "forward_worst_patterns": new["worst_patterns"],
-            "separation_delta_v": new["worst_case_separation_v"] - old["worst_case_separation_v"]
-            if None not in (old["worst_case_separation_v"], new["worst_case_separation_v"]) else None,
+            "worst_case_locator_changed": [side for side, moved in worst_moved.items() if moved],
+            "separation_delta_v": numeric["worst_case_separation_v"]["delta"],
+            "n_latency_missing_stored1": {"legacy": old["n_latency_missing_stored1"],
+                                          "forward": new["n_latency_missing_stored1"]},
+            "numeric": numeric,
         })
     levels = [p["stored1_after_write_v"]["min"] for p in current[PHASE2_ID]["points"]
               if p["stored1_after_write_v"]]
     lowest = min(levels, default=None)
-    return {"legacy_report": "summary_20261005T145658Z.json", "groups": comparisons,
+    controls = {}
+    for vid in NC_IDS:
+        if vid in previous and vid in current:
+            controls[vid] = {side: {"all_points_fail": all(not p["PASS"] for p in record["points"]),
+                                    "all_separations_negative": all(p["worst_case_separation_v"] is not None
+                                                                     and p["worst_case_separation_v"] < 0
+                                                                     for p in record["points"])}
+                             for side, record in (("legacy", previous[vid]), ("forward", current[vid]))}
+    return {"legacy_report": LEGACY_SUMMARY, "groups": comparisons,
             "verdict_flips": [r for r in comparisons if r["legacy_pass"] != r["forward_pass"]],
+            "changed_criteria": [r for r in comparisons if r["changed_criteria"]],
+            "negative_controls": controls,
             "phase2_worst_stored1_after_write_v": lowest, "below_written_level_0p9_v": lowest < 0.9 if lowest is not None else None}
+
+
+PASS_FAIL_COLS = ["variant_id", "class", "corner", "temp_c", "age", "PASS", "complete", "separation_ok",
+                  "latency_ok", "read_disturb_ok", "worst_case_separation_v", "stored1_highest_rbl_v",
+                  "stored1_worst_sel_row", "stored1_worst_pattern_rows3210", "stored0_lowest_rbl_v",
+                  "latency_stored1_max_s", "n_latency_missing_stored1", "read_disturb_sel_abs_max_v",
+                  "read_disturb_unsel_abs_max_v", "v_sn1_after_write_min_v", "v_sn1_preread_min_v",
+                  "v_sn1_at_sense_min_v"]
+
+
+def write_pass_fail(fh, ev) -> None:
+    """The pass/fail table of evaluated variants; also what the evidence gate expects."""
+    w = csv.DictWriter(fh, fieldnames=PASS_FAIL_COLS, lineterminator="\n")
+    w.writeheader()
+    for vid, e in ev.items():
+        for p in e["points"]:
+            w1 = p["worst_patterns"]["stored1_highest_rbl"] or {}
+            w0 = p["worst_patterns"]["stored0_lowest_rbl"] or {}
+            lc = p["level_chain"] or {}
+            w.writerow({
+                "variant_id": vid, "class": e["class"], "corner": p["corner"], "temp_c": p["temp_c"],
+                "age": p["age"], "PASS": p["PASS"], "complete": p["criteria"]["complete"],
+                "separation_ok": p["criteria"]["separation"], "latency_ok": p["criteria"]["latency"],
+                "read_disturb_ok": p["criteria"]["read_disturb"],
+                "worst_case_separation_v": p["worst_case_separation_v"],
+                "stored1_highest_rbl_v": w1.get("v_rbl_sense_v"), "stored1_worst_sel_row": w1.get("sel_row"),
+                "stored1_worst_pattern_rows3210": w1.get("pattern_rows3210"),
+                "stored0_lowest_rbl_v": w0.get("v_rbl_sense_v"),
+                "latency_stored1_max_s": (p["latency_stored1_s"] or {}).get("max"),
+                "n_latency_missing_stored1": p["n_latency_missing_stored1"],
+                "read_disturb_sel_abs_max_v": p["read_disturb_sel_abs_max_v"],
+                "read_disturb_unsel_abs_max_v": p["read_disturb_unsel_abs_max_v"],
+                "v_sn1_after_write_min_v": lc.get("v_sn1_after_write_min_v"),
+                "v_sn1_preread_min_v": lc.get("v_sn1_preread_min_v"),
+                "v_sn1_at_sense_min_v": lc.get("v_sn1_at_sense_min_v"),
+            })
 
 
 def main(argv=None) -> int:
@@ -364,10 +445,7 @@ def main(argv=None) -> int:
         # companion rows replay that definition on the saved baseline waves.
         # Compare all fields at matched definitions and retain the diagnostic
         # comparison of the two different latency definitions separately.
-        repro["phase2_absolute_threshold_replay"] = reproduce(rr, ref) | {"run_id": a.variant_run_id}
-        if "baseline" in by_v:
-            fields = [field for field in MEASURED if field != "latency_s"]
-            repro["variant_harness_baseline"] = reproduce(by_v["baseline"], ref, fields=fields)
+        repro = forward_reproduction(rr, by_v.get("baseline"), ref, a.variant_run_id)
     else:
         if rr and phase2:
             repro["phase2_runner_rerun"] = reproduce(rr, ref) | {"run_id": rr[0]["run_id"]}
@@ -391,7 +469,11 @@ def main(argv=None) -> int:
     if a.min_separation_v is not None:
         gv = a.gate_variants or [v for v in ev if v not in NC_IDS]
         for vid in gv:
-            for p in ev.get(vid, {"points": []})["points"]:
+            if vid not in ev:
+                # A requested gate variant with no evaluated point is a gate failure.
+                gated.append([vid, None, None, None, "not evaluated"])
+                continue
+            for p in ev[vid]["points"]:
                 s = p["worst_case_separation_v"]
                 if s is None or s < a.min_separation_v:
                     gated.append([vid, p["corner"], p["temp_c"], p["age"], s])
@@ -417,7 +499,7 @@ def main(argv=None) -> int:
         summary["generation"] = {"pin": PDK_OPEN_PDKS_COMMIT, "phase2_run": FORWARD_PHASE2_RUN,
                                  "variant_run": a.variant_run_id}
         if not a.variants and not a.no_phase2:
-            legacy = json.loads((HERE / "results/summary_20261005T145658Z.json").read_bytes())
+            legacy = json.loads((HERE / "results" / LEGACY_SUMMARY).read_bytes())
             summary["legacy_comparison"] = compare_groups(legacy["variants"], ev)
     if a.generation == "forward" and "baseline" in by_v:
         summary["relative_vs_absolute_latency"] = reproduce(by_v["baseline"], ref, fields=["latency_s"])
@@ -428,37 +510,8 @@ def main(argv=None) -> int:
             print(f"ERROR: refusing to overwrite existing evidence {js}", file=sys.stderr)
             return 1
         write_summary_json(js, summary)
-        cols = ["variant_id", "class", "corner", "temp_c", "age", "PASS", "complete", "separation_ok",
-                "latency_ok", "read_disturb_ok", "worst_case_separation_v", "stored1_highest_rbl_v",
-                "stored1_worst_sel_row", "stored1_worst_pattern_rows3210", "stored0_lowest_rbl_v",
-                "latency_stored1_max_s", "n_latency_missing_stored1", "read_disturb_sel_abs_max_v",
-                "read_disturb_unsel_abs_max_v", "v_sn1_after_write_min_v", "v_sn1_preread_min_v",
-                "v_sn1_at_sense_min_v"]
         with pc.open("w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n")
-            w.writeheader()
-            for vid, e in ev.items():
-                for p in e["points"]:
-                    w1 = p["worst_patterns"]["stored1_highest_rbl"] or {}
-                    w0 = p["worst_patterns"]["stored0_lowest_rbl"] or {}
-                    lc = p["level_chain"] or {}
-                    w.writerow({
-                        "variant_id": vid, "class": e["class"], "corner": p["corner"], "temp_c": p["temp_c"],
-                        "age": p["age"], "PASS": p["PASS"], "complete": p["criteria"]["complete"],
-                        "separation_ok": p["criteria"]["separation"], "latency_ok": p["criteria"]["latency"],
-                        "read_disturb_ok": p["criteria"]["read_disturb"],
-                        "worst_case_separation_v": p["worst_case_separation_v"],
-                        "stored1_highest_rbl_v": w1.get("v_rbl_sense_v"), "stored1_worst_sel_row": w1.get("sel_row"),
-                        "stored1_worst_pattern_rows3210": w1.get("pattern_rows3210"),
-                        "stored0_lowest_rbl_v": w0.get("v_rbl_sense_v"),
-                        "latency_stored1_max_s": (p["latency_stored1_s"] or {}).get("max"),
-                        "n_latency_missing_stored1": p["n_latency_missing_stored1"],
-                        "read_disturb_sel_abs_max_v": p["read_disturb_sel_abs_max_v"],
-                        "read_disturb_unsel_abs_max_v": p["read_disturb_unsel_abs_max_v"],
-                        "v_sn1_after_write_min_v": lc.get("v_sn1_after_write_min_v"),
-                        "v_sn1_preread_min_v": lc.get("v_sn1_preread_min_v"),
-                        "v_sn1_at_sense_min_v": lc.get("v_sn1_at_sense_min_v"),
-                    })
+            write_pass_fail(fh, ev)
         print(f"wrote {js}\nwrote {pc}")
 
     for vid, e in ev.items():

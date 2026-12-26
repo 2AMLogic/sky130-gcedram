@@ -259,3 +259,30 @@ For replay, extract both into one PDK root, unpack the campaign inputs, and
 pass every request to `sim/pdk-closure-identity/check_closure_identity.py`
 with that root as `--root-a` and the forward installation as `--root-b`.
 [Full closure comparison](results/closure_20261220.json.gz) · [Campaign inputs](klt/grid.tar.gz)
+
+## G2b worker probes verified live, 2026-12-25 (append-only)
+
+The three fleet worker probes of issue #301 verified against the committed
+local preflight `20261220T232457Z`: the batch worker with klayout-tools
+0.10.0 and ngspice-47 at `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` returns
+the local waveforms byte for byte (16 cases x 145 vectors each) and every
+per-case field within the local control comparison. The fleet generation and
+its supersession remain pending; the qualified variant generation is still
+`20261005T135553Z` and `20261005T141748Z` on `c6d73a35f524070e85faff4a6a9eef49553ebc2b`.
+[Receipt](results/worker_probes_20261225T233454Z/receipt.json) ·
+[Procedure and findings](README.md#worker-probes-verified-live-issue-301-2026-12-25)
+
+| File | SHA-256 |
+|---|---|
+| `worker_probes_20261225T233454Z/receipt.json` | `db5435c0553e4e4793834513a7c42db8f1471b012f356e11c640e3b0e2fb9499` |
+| `worker_probes_20261225T233454Z/report_baseline_refresh_bound_sel0_ss_-40.json.gz` | `67be07c3111a413098552a69951da021f4bb4edd75a0e476fa9e47c3033ae253` |
+| `worker_probes_20261225T233454Z/report_attr_force_sn1_0p9_fresh_sel1_fs_-40.json.gz` | `8d3d60654e3a82cc8ecbf0fc31bf8c24796e23ff8cf5f95e0dac38f1bc4de145` |
+| `worker_probes_20261225T233454Z/report_rem_wr_lvt_fresh_sel0_ss_-40.json.gz` | `51413e41115642c02d425204b149471a14ab4d2e4092ee435b2181a3d4529775` |
+
+The receipt names each job (`klt-sim-3cf0ed0afec1`, `klt-sim-02b1dba8b1a8`,
+`klt-sim-1950087595c4`), its instance, versions, worker PDK stamp, and the
+waveform JSON and raw byte counts. The waveform JSON is compared by SHA-256;
+the raw files carry the run date in their header, so they are compared by
+byte count and, in the receipt, by the local stamp that reproduces the
+committed hash. `check_evidence_index.py` registers the receipt as
+`WORKER_PROBES` and re-runs the worker gate on each archived report.
