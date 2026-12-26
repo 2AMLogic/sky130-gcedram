@@ -507,14 +507,33 @@ python3 -I "$cold/submit_fleet_campaign.py" --work "$work" --workers 4 \
 ```
 
 It submits refresh-bound and larger requests first, with at most `--workers`
-requests in flight. Keep each request directory, including the client logs,
-`batch-receipt.json`, `report.json`, and waveform and raw artifacts. On
-restart the driver checks the native receipt's job ID, request fingerprint
-and deck hash, the exact corner units, the worker pins and the artifacts.
-Every job ID in the previous attempts must be accounted for before a new
-submission. If a status read or cancellation cannot establish a terminal
-state, the request stays open and `$work/events.jsonl` names the job. After
-`--cutoff` the driver counts verified returns without starting another submit.
+requests in flight. Stop the batch-set client before switching to the driver
+and keep `$work/results/set-manifest.json` with the per-request directories.
+The driver checks the manifest IDs, client logs and `batch-receipt.json` on
+restart. A pre-upload ID can be retried when klt confirms it is absent from
+the original job store. Keep the driver's `submit*.store` files with its logs
+and use the same fleet configuration on restart. For older pre-upload logs
+that lack a store stamp, supply `--legacy-job-store s3://bucket/prefix` only
+when you know the original store. A job with inconclusive
+status or cancellation keeps its request open and appears in
+`$work/events.jsonl`. After `--cutoff` the driver counts verified returns
+without starting another submit.
+
+A complete return needs the matching native receipt, worker pins, exact
+corner units, raw artifacts and full-sampling waveforms through the declared
+stop time. To recover a reported pass with an unusable artifact, collect the
+same job again using its original receipt and the verified request. The
+campaign accepts work directories outside the checkout using the worker's
+verified deck hash and the request fingerprint.
+
+Set `stem` to the affected request's directory name.
+
+```bash
+member="$work/results/$stem"
+job=$(jq -er '.job_id' "$member/batch-receipt.json")
+uvx --from klayout-tools==0.10.0 klt sim "$work/grid/$stem.json" --backend batch \
+    --attach "$job" -o "$member" --report-out "$member/report.json" --format json
+```
 
 Two scripts turn returned artifacts into registered evidence, and both exit
 non-zero rather than record anything incomplete:

@@ -76,8 +76,7 @@ def reduce_chunk(args):
     original = subset_jobs(jobs)
     try:
         rows = D.read_reports(paths, run_id, probes=False)
-        baseline = [p for p in paths
-                    if Path(json.loads(p.read_bytes())["netlist"]["path"]).name.startswith("baseline_")]
+        baseline = [p for p, job in zip(paths, jobs, strict=True) if job[0] == "baseline"]
         comparison = D.read_reports(baseline, run_id, probes=False, phase2_comparison=True) if baseline else []
     finally:
         Q.jobs = original
@@ -89,9 +88,9 @@ def file_facts(path: Path) -> dict:
     return {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def report_facts(path: Path, request: F.GridRequest) -> tuple[dict, dict[str, bytes]]:
+def report_facts(path: Path, request: F.GridRequest, *, validate_waveforms: bool = True) -> tuple[dict, dict[str, bytes]]:
     """What the receipt records about one returned request, and its native report."""
-    returned = F.read_return(path, request)
+    returned = F.read_return(path, request, validate_waveforms=validate_waveforms)
     report, submitted = returned.report, returned.submission
     env = report["environment"]
     remote = env["remote"]
@@ -101,7 +100,7 @@ def report_facts(path: Path, request: F.GridRequest) -> tuple[dict, dict[str, by
                 "artifacts": {k: file_facts(Path(c["artifacts"][k])) for k in ("waveform", "raw")}}
                for c in report["corners"]]
     facts = {
-        "request": path.parent.name, "netlist": Path(report["netlist"]["path"]).name,
+        "request": path.parent.name, "netlist": request.netlist,
         "request_sha256": request.request_sha256, "submitted_request_sha256": submitted["request_sha256"],
         "netlist_sha256": submitted["netlist_sha256"], "status": report["status"],
         "job_id": remote["job_id"], "region": remote.get("region"), "instance_id": remote.get("instance_id"),
@@ -233,7 +232,9 @@ def record(a) -> int:
     facts, archive = [], {}
     for i, (stem, job) in enumerate(sorted(declared.items())):
         path = report_path(a.reports, stem)
-        f, members = report_facts(path, requests[stem])
+        # The reducer below checks waveform contents using the same measurement
+        # path as resume. Only parse the full waveform once here.
+        f, members = report_facts(path, requests[stem], validate_waveforms=False)
         facts.append(f)
         archive.update(members)
         chunks[i % len(chunks)].append((path, job))

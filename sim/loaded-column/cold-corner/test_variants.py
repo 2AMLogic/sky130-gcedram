@@ -12,6 +12,7 @@ import gzip
 import hashlib
 import io
 import json
+import math
 import os
 import subprocess
 import sys
@@ -333,6 +334,21 @@ class Harness(unittest.TestCase):
                 real_rmdir(leftover)
 
 
+def synthetic_waveform(variant, age):
+    """A full transient with an independent sense scalar and current sentinels."""
+    names = ["time"] + [v for p in Q.G.PATTERNS for v in Q.vectors(p)]
+    corner = {"measurements": [
+        {"case": Q.G.tag(p), "name": f"rbl_sense_{Q.G.tag(p)}", "status": "pass", "value": 0.9}
+        for p in Q.G.PATTERNS]}
+    values = [x for p in Q.G.PATTERNS for x in (0, 0, 0, 0, 0.9, p, p + 1, p + 2, p + 3)]
+    params = Q.G.params(V.knobs(variant))
+    stop = Q.G.R.case_tstop(params, Q.G.read_time(params, age))
+    steps = math.ceil(stop / Q.G.TMAX_S)
+    wave = {"variables": [{"index": i, "name": name} for i, name in enumerate(names)],
+            "plotname": "Transient Analysis", "points": [[i * stop / steps, *values] for i in range(steps + 1)]}
+    return corner, wave
+
+
 class WaveformCampaign(unittest.TestCase):
     def test_sparse_grid_and_request_expansion(self):
         expected = {(v, c, t, age, s, p) for v in V.BY_ID for c, t, age in V.points(v)
@@ -352,14 +368,8 @@ class WaveformCampaign(unittest.TestCase):
         self.assertEqual(set(keys), expected)
 
     def setUp(self):
-        self.names = ["time"] + [v for p in Q.G.PATTERNS for v in Q.vectors(p)]
-        self.corner = {"measurements": [
-            {"case": Q.G.tag(p), "name": f"rbl_sense_{Q.G.tag(p)}", "status": "pass", "value": 0.9}
-            for p in Q.G.PATTERNS]}
-        # A constant waveform with independent row/pattern current sentinels.
-        vals = [x for p in Q.G.PATTERNS for x in [0, 0, 0, 0, 0.9, p, p+1, p+2, p+3]]
-        self.wave = {"variables": [{"index": i, "name": n} for i, n in enumerate(self.names)],
-                     "plotname": "Transient Analysis", "points": [[i * 0.5e-9, *vals] for i in range(271)]}
+        self.corner, self.wave = synthetic_waveform("baseline", "fresh")
+        self.names = [v["name"] for v in self.wave["variables"]]
 
     def measure(self):
         return D.measurements(self.corner, self.wave, V.knobs("baseline"), "fresh", 2)
@@ -444,6 +454,8 @@ class WaveformCampaign(unittest.TestCase):
                 member.mkdir()
                 job_id = facts_job(i)
                 report = worker_report(job_id, RV.PDK_OPEN_PDKS_COMMIT, request=request)
+                if i:
+                    report["netlist"] = {"path": None, "scope": "external"}
                 remote = report["environment"]["remote"]
                 remote.update(client_submitted_at=None if i else "2026-12-01T00:00:00Z",
                               client_status_terminal_at=f"2026-12-01T00:05:0{i}Z",
@@ -467,6 +479,8 @@ class WaveformCampaign(unittest.TestCase):
             self.assertEqual(receipt["requests"], 2)
             self.assertIsNone(receipt["submitted_first"])
             self.assertEqual(receipt["terminal_last"], "2026-12-01T00:05:01Z")
+            self.assertEqual({f["netlist"] for f in receipt["reports"]},
+                             {requests[stem].netlist for stem in jobs})
             self.assertEqual(receipt["instance_types"], ["example"])
             for name, info in receipt["rows"].items():
                 self.assertEqual(info, FR.W.file_record(output / name))
@@ -626,8 +640,6 @@ class EvidenceRegistration(unittest.TestCase):
     decompression."""
 
     RUN = "20990101T000000Z"
-    HEAD = ["run_id", "pdk_open_pdks_commit", "ngspice_version", "value", "variant_id", *X.KEY]
-
     def setUp(self):
         import check_evidence_index as C
         self.C = C
@@ -671,16 +683,7 @@ class EvidenceRegistration(unittest.TestCase):
                           "report": {"name": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}})
             members.append((name, zipped))
         (C.FORWARD_DIR / "reports.tar").write_bytes(tar_of(members))
-        forward = [[self.RUN, pin, "ngspice-47", f"{i}.0", *key]
-                   for i, key in enumerate(sorted(FR.expected_cases(Q.jobs())))]
-        comparison = [r for r in forward if r[4] == "baseline"]
-        legacy = [[rid, C.OPEN_PDKS, "ngspice-46", *forward[0][3:]] for rid in X.LEGACY_VARIANT_RUNS]
-        rows = {"variant-rows.csv": forward, "phase2-rows.csv": comparison,
-                "variant_results.csv": legacy[:1] + forward + legacy[1:],
-                "phase2_reproduction.csv": [[C.LEGACY_REPRO_RUN, *legacy[0][1:]]] + comparison}
-        for name, table in rows.items():
-            target = C.FORWARD_DIR if name in ("variant-rows.csv", "phase2-rows.csv") else self.res
-            (target / name).write_bytes(csv_bytes(self.HEAD, table))
+        self.campaign_analysis()
         receipt = {"backend": "batch", "run_id": self.RUN, "client_klt_version": "0.10.0",
                    "pdk_open_pdks_commit": pin, "capacity_wait_s": 600,
                    "grid_archive_sha256": C.sha(C.HERE / "klt/grid.tar.gz"), "harness_sha256": C.harness_hashes(),
@@ -692,15 +695,42 @@ class EvidenceRegistration(unittest.TestCase):
                             for name in ("variant-rows.csv", "phase2-rows.csv")},
                    "reports": facts}
         (C.FORWARD_DIR / "receipt.json").write_text(json.dumps(receipt))
-        # The October analysis already has the declared physical keys. A replay
-        # with identical outcomes has the same coverage and pass/fail table.
-        summary = json.loads((HERE / "results/summary_20261005T145658Z.json").read_bytes())
-        summary["generation"] = {"pin": C.FORWARD_OPEN_PDKS, "phase2_run": X.FORWARD_PHASE2_RUN, "variant_run": self.RUN}
-        replay = summary["reproduction"].pop("phase2_runner_rerun")
-        summary["reproduction"]["phase2_absolute_threshold_replay"] = dict(replay, run_id=self.RUN)
-        summary["legacy_comparison"] = X.compare_groups(summary["variants"], summary["variants"])
-        (self.res / C.FORWARD_SUMMARY).write_text(json.dumps(summary))
-        (self.res / C.FORWARD_PASS_FAIL).write_bytes((HERE / "results/pass_fail_20261005T145658Z.csv").read_bytes())
+
+    def campaign_analysis(self):
+        C = self.C
+        legacy = X.read_csv(X.VARIANT_CSV)
+        reference = {tuple(r[k] for k in X.KEY): r for r in X.read_csv(X.PHASE2_CSV)
+                     if r["run_id"] == X.FORWARD_PHASE2_RUN}
+        tagged = {"run_id": self.RUN, "pdk_open_pdks_commit": C.FORWARD_OPEN_PDKS, "ngspice_version": "ngspice-47"}
+        forward, comparison = [], []
+        for row in legacy:
+            updated = row | tagged
+            if row["variant_id"] == "baseline":
+                baseline = reference[tuple(row[k] for k in X.KEY)]
+                updated.update({field: baseline[field] for field in X.MEASURED})
+                comparison.append(baseline | tagged)
+            elif (row["variant_id"], row["corner"], row["temp_c"], row["age_label"]) == (
+                    "attr_vwl_2p0", "fs", "-40", "fresh"):
+                # Exercise numeric deltas, changed criteria and verdict flips.
+                updated["v_rbl_sense_v"] = "0.9"
+            forward.append(updated)
+        for raw_name, committed, rows in (("variant-rows.csv", X.VARIANT_CSV, forward),
+                                          ("phase2-rows.csv", X.REPRO_CSV, comparison)):
+            previous = X.read_csv(committed)
+            fields = list(previous[0])
+            record_fleet_campaign.write_csv(C.FORWARD_DIR / raw_name, fields, rows)
+            record_fleet_campaign.write_csv(self.res / committed.name, fields, previous + rows)
+        legacy_summary = HERE / "results" / X.LEGACY_SUMMARY
+        (self.res / X.LEGACY_SUMMARY).write_bytes(legacy_summary.read_bytes())
+        generated = self.res / "generated"
+        generated.mkdir()
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(X.main(["--generation", "forward", "--variant-run-id", self.RUN,
+                                     "--variant-csv", str(self.res / X.VARIANT_CSV.name),
+                                     "--repro-csv", str(self.res / X.REPRO_CSV.name),
+                                     "--summary-dir", str(generated)]), 0)
+        next(generated.glob("summary_*.json")).rename(self.res / C.FORWARD_SUMMARY)
+        next(generated.glob("pass_fail_*.csv")).rename(self.res / C.FORWARD_PASS_FAIL)
 
     def probes(self, waveform_sha=None):
         C = self.C
@@ -804,6 +834,42 @@ class EvidenceRegistration(unittest.TestCase):
                 path.write_bytes(csv_bytes(header, [changed, *table[1:]]))
                 self.checked(self.C.forward_campaign)
                 self.refused("pass/fail rows name the declared groups and agree")
+                self.C.fails.clear()
+
+    def test_analysis_must_come_from_the_registered_runs_even_if_relabelled(self):
+        self.campaign()
+        path = self.res / self.C.FORWARD_SUMMARY
+        forward = json.loads(path.read_bytes())
+        legacy = json.loads((self.res / X.LEGACY_SUMMARY).read_bytes())
+        for relabel in (False, True):
+            with self.subTest(relabel=relabel):
+                stale = copy.deepcopy(legacy["variants"])
+                if relabel:
+                    for vid, variant in stale.items():
+                        variant["run_id"] = X.FORWARD_PHASE2_RUN if vid == X.PHASE2_ID else self.RUN
+                altered = forward | {"variants": stale,
+                                     "legacy_comparison": X.compare_groups(legacy["variants"], stale)}
+                path.write_text(json.dumps(altered))
+                self.checked(self.C.forward_analysis)
+                self.refused("Phase 2 results reproduce from the registered runs")
+                self.C.fails.clear()
+
+    def test_comparison_requires_historical_verdicts_numeric_results_and_flips(self):
+        self.campaign()
+        path = self.res / self.C.FORWARD_SUMMARY
+        original = json.loads(path.read_bytes())
+        self.assertTrue(original["legacy_comparison"]["verdict_flips"])
+        for missing in ("legacy_pass", "numeric", "verdict_flips"):
+            with self.subTest(missing=missing):
+                summary = copy.deepcopy(original)
+                comparison = summary["legacy_comparison"]
+                if missing == "verdict_flips":
+                    comparison[missing] = []
+                else:
+                    del comparison["groups"][0][missing]
+                path.write_text(json.dumps(summary))
+                self.checked(self.C.forward_analysis)
+                self.refused("including deltas and flips")
                 self.C.fails.clear()
 
     def test_phase2_registration_requires_exact_counts_runs_and_pins_before_and_after_forward(self):
@@ -1039,11 +1105,22 @@ if "--job-status" in args or "--cancel" in args:
     if flag == "--cancel" and mode == "cancel-fails":
         sys.exit(1)
     state = (work / "state").read_text() if flag == "--job-status" else "cancelled"
+    if state in ("absent", "access-denied", "wrong-prefix", "wrong-bucket"):
+        prefix = "other-jobs" if state == "wrong-prefix" else "jobs"
+        bucket = "other-bucket" if state == "wrong-bucket" else "fixture-bucket"
+        code = "batch_job_not_found" if state != "access-denied" else "batch_transport_error"
+        message = f"no batch job {job!r} under {bucket}/{prefix}/"
+        print(json.dumps({"schema_version": 1, "error": {"command": "sim", "code": code, "message": message}}),
+              file=sys.stderr)
+        sys.exit(1)
     print(json.dumps({"job_id": job, "state": state}))
     sys.exit(0)
 job = "klt-sim-" + format(len(calls.read_text().splitlines()) + 1, "012x")
 with calls.open("a") as log:
     print("submit", job, file=log)
+if mode == "upload-fails":
+    print(f"klt: batch job {job} submitting to s3://<bucket>/jobs/{job}", file=sys.stderr)
+    sys.exit(1)
 print("klt sim: batch job " + job + ": submitted", file=sys.stderr)
 if mode in ("cancel-fails", "refuse-once"):
     if mode == "refuse-once":
@@ -1084,7 +1161,7 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.mode.write_text("pass")
         (self.home / "state").write_text("pending")
         self.lines = []
-        env = mock.patch.dict(os.environ, FAKE_KLT_HOME=str(self.home))
+        env = mock.patch.dict(os.environ, FAKE_KLT_HOME=str(self.home), KLT_BATCH_JOB_BUCKET="fixture-bucket")
         env.start()
         self.addCleanup(env.stop)
         self.klt = [sys.executable, str(client)]
@@ -1094,11 +1171,13 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.out = self.campaign.results / self.stem
         self.out.mkdir(parents=True)
         report = worker_report("template", RV.PDK_OPEN_PDKS_COMMIT, request=self.request)
+        diagnostics, wave = synthetic_waveform(self.request.variant, self.request.age)
+        wave_bytes = json.dumps(wave).encode()
         for c in report["corners"]:
-            c["artifacts"] = {}
-            for kind in ("raw", "waveform"):
-                path = self.out / (c["process"] + kind)
-                path.write_bytes(b"artifact")
+            c.update(diagnostics, artifacts={})
+            for kind, data in (("raw", b"artifact"), ("waveform", wave_bytes)):
+                path = self.out / f"{c['process']}_{c['temperature_c']}_{kind}"
+                path.write_bytes(data)
                 c["artifacts"][kind] = str(path)
         (self.home / "report-template.json").write_text(json.dumps(report))
         (self.home / "receipt-template.json").write_text(json.dumps({
@@ -1151,6 +1230,69 @@ class FleetCampaignSubmit(unittest.TestCase):
         (self.out / "submit1.stderr.log").write_text(f"klt sim: batch job {job}: submitted")
         self.assertEqual(self.drive(), [self.stem])
         self.assertEqual(self.calls.read_text().splitlines(), [f"--job-status {job}", f"--cancel {job}"])
+
+    def test_batch_set_ids_are_reconciled_before_replacement_or_completion(self):
+        self.mode.write_text("cancel-fails")
+        first, second, unrelated = (facts_job(i) for i in (24, 25, 26))
+        manifest = self.campaign.results / "set-manifest.json"
+        manifest.write_text(json.dumps({"schema_version": 1, "requests": [
+            {"index": 0, "dir": str(self.out), "request": str(self.campaign.grid / (self.stem + ".json")),
+             "status": "running", "attempts": 1, "job_id": first, "job_ids": [first, second]},
+            {"index": 1, "dir": "results/other", "request": "grid/other.json",
+             "status": "running", "attempts": 1, "job_id": unrelated, "job_ids": [unrelated]},
+        ]}))
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text().splitlines(),
+                         [f"--job-status {first}", f"--cancel {first}", f"--job-status {second}", f"--cancel {second}"])
+        self.mode.write_text("pass")
+        (self.home / "state").write_text("cancelled")
+        self.assertEqual(self.drive(), [])
+        # A usable local return still has to account for a new native ID.
+        entries = json.loads(manifest.read_bytes())
+        entries["requests"][0]["job_ids"].append(facts_job(27))
+        manifest.write_text(json.dumps(entries))
+        (self.home / "state").write_text("access-denied")
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text().count("submit "), 1)
+
+    def test_failed_upload_retries_only_after_absence_in_the_original_store(self):
+        state = self.home / "state"
+        self.mode.write_text("upload-fails")
+        state.write_text("access-denied")
+        self.assertEqual(self.drive(attempts=1), [self.stem])
+        self.mode.write_text("pass")
+        self.campaign = self.S.Campaign(self.home, self.klt, self.lines.append)
+        for wrong_store in ("wrong-prefix", "wrong-bucket"):
+            state.write_text(wrong_store)
+            self.assertEqual(self.drive(), [self.stem])
+        state.write_text("absent")
+        with mock.patch.dict(os.environ, KLT_BATCH_JOB_BUCKET="different-bucket"):
+            self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text().count("submit "), 1)
+        self.assertNotIn("--cancel", self.calls.read_text())
+        self.assertEqual(self.drive(), [])
+        self.assertEqual(self.calls.read_text().count("submit "), 2)
+        self.assertEqual((self.out / "settled-jobs" / facts_job(1)).read_text().strip(), "never-uploaded")
+
+    def test_external_work_directory_accepts_native_redacted_deck_path(self):
+        template = self.home / "report-template.json"
+        report = json.loads(template.read_bytes())
+        report["netlist"] = {"path": None, "scope": "external"}
+        template.write_text(json.dumps(report))
+        self.assertEqual(self.drive(), [])
+        facts, _ = record_fleet_campaign.report_facts(self.out / "report.json", self.request)
+        self.assertEqual(facts["netlist"], self.request.netlist)
+
+    def test_old_upload_log_requires_original_store_before_absence_counts(self):
+        job = facts_job(77)
+        (self.out / "submit1.stderr.log").write_text(f"klt: batch job {job} submitting to s3://<bucket>/jobs/{job}\n")
+        (self.home / "state").write_text("absent")
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertNotIn("submit ", self.calls.read_text())
+        self.campaign = self.S.Campaign(self.home, self.klt, self.lines.append,
+                                        legacy_store=(self.S.job_store_stamp(), "jobs"))
+        self.assertEqual(self.drive(), [])
+        self.assertEqual(self.calls.read_text().count("submit "), 1)
 
     def test_returned_request_still_reconciles_other_job_ids(self):
         self.assertEqual(self.drive(), [])
@@ -1206,6 +1348,27 @@ class FleetCampaignSubmit(unittest.TestCase):
             record_fleet_campaign.report_facts(self.out / "report.json", self.request)
         self.assertEqual(self.drive(), [self.stem])
         self.assertEqual(self.calls.read_text(), first)
+
+    def test_resume_checks_waveform_json_vectors_and_stop_time_before_counting_return(self):
+        self.assertEqual(self.drive(), [])
+        calls = self.calls.read_text()
+        report_path = self.out / "report.json"
+        report = json.loads(report_path.read_bytes())
+        waveform = Path(report["corners"][0]["artifacts"]["waveform"])
+        original = waveform.read_bytes()
+        parsed = json.loads(original)
+        for damaged in (b"{", json.dumps(parsed | {"variables": parsed["variables"][:-1]}).encode(),
+                        json.dumps(parsed | {"points": parsed["points"][:-10]}).encode()):
+            with self.subTest(size=len(damaged)):
+                waveform.write_bytes(damaged)
+                with self.assertRaisesRegex(ValueError, "unusable waveform"):
+                    record_fleet_campaign.report_facts(report_path, self.request)
+                self.assertEqual(self.drive(), [self.stem])
+                self.assertEqual(self.S.run(self.campaign, [self.stem], 1, 0, 1), [self.stem])
+                self.assertEqual(self.calls.read_text(), calls)
+        waveform.write_bytes(original)
+        self.assertEqual(self.drive(), [])
+        self.assertEqual(self.calls.read_text(), calls)
 
     def test_concurrent_driver_leaves_the_inflight_request_open(self):
         with (self.out / "submit.lock").open("a") as lock:

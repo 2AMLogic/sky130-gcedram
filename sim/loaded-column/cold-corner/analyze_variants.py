@@ -57,6 +57,7 @@ LEGACY_PIN = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 LEGACY_VARIANT_RUNS = ("20261005T135553Z", "20261005T141748Z")
 LEGACY_REPRO_RUN = "20261005T135350Z"
 FORWARD_PHASE2_RUN = "20261114T091445Z"
+LEGACY_SUMMARY = "summary_20261005T145658Z.json"
 PHASE2_ID = "phase2_baseline"
 NC_IDS = [v["id"] for v in V.VARIANTS if v["class"] == "negative_control"]
 PROVENANCE = A.PROVENANCE
@@ -189,6 +190,15 @@ def reproduce(rows, ref_by_key, rel_tol=REL_TOL, fields=MEASURED):
     ok = n > 0 and missing_ref == 0 and worst["rel_diff"] <= rel_tol
     return {"n_compared": n, "n_bit_identical": n_exact, "missing_reference": missing_ref,
             "rel_tol": rel_tol, "worst": worst, "ok": ok}
+
+
+def forward_reproduction(replay, baseline, reference, run_id):
+    """Compare the absolute-threshold replay and the other baseline measurements."""
+    results = {"phase2_absolute_threshold_replay": reproduce(replay, reference) | {"run_id": run_id}}
+    if baseline:
+        fields = [field for field in MEASURED if field != "latency_s"]
+        results["variant_harness_baseline"] = reproduce(baseline, reference, fields=fields)
+    return results
 
 
 def worst_patterns(rs):
@@ -334,7 +344,7 @@ def compare_groups(previous, current):
                                                                      and p["worst_case_separation_v"] < 0
                                                                      for p in record["points"])}
                              for side, record in (("legacy", previous[vid]), ("forward", current[vid]))}
-    return {"legacy_report": "summary_20261005T145658Z.json", "groups": comparisons,
+    return {"legacy_report": LEGACY_SUMMARY, "groups": comparisons,
             "verdict_flips": [r for r in comparisons if r["legacy_pass"] != r["forward_pass"]],
             "changed_criteria": [r for r in comparisons if r["changed_criteria"]],
             "negative_controls": controls,
@@ -399,10 +409,7 @@ def main(argv=None) -> int:
         # companion rows replay that definition on the saved baseline waves.
         # Compare all fields at matched definitions and retain the diagnostic
         # comparison of the two different latency definitions separately.
-        repro["phase2_absolute_threshold_replay"] = reproduce(rr, ref) | {"run_id": a.variant_run_id}
-        if "baseline" in by_v:
-            fields = [field for field in MEASURED if field != "latency_s"]
-            repro["variant_harness_baseline"] = reproduce(by_v["baseline"], ref, fields=fields)
+        repro = forward_reproduction(rr, by_v.get("baseline"), ref, a.variant_run_id)
     else:
         if rr and phase2:
             repro["phase2_runner_rerun"] = reproduce(rr, ref) | {"run_id": rr[0]["run_id"]}
@@ -456,7 +463,7 @@ def main(argv=None) -> int:
         summary["generation"] = {"pin": PDK_OPEN_PDKS_COMMIT, "phase2_run": FORWARD_PHASE2_RUN,
                                  "variant_run": a.variant_run_id}
         if not a.variants and not a.no_phase2:
-            legacy = json.loads((HERE / "results/summary_20261005T145658Z.json").read_bytes())
+            legacy = json.loads((HERE / "results" / LEGACY_SUMMARY).read_bytes())
             summary["legacy_comparison"] = compare_groups(legacy["variants"], ev)
     if a.generation == "forward" and "baseline" in by_v:
         summary["relative_vs_absolute_latency"] = reproduce(by_v["baseline"], ref, fields=["latency_s"])

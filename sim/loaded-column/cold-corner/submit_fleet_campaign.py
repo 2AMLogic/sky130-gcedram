@@ -14,9 +14,9 @@ the layout `record_fleet_campaign.py --reports <work>/results` reduces.
 
 Each request is one batch job submitted with `--wait-for-capacity 600`.
 The native submit receipt, report and artifacts together identify a returned
-request. The client logs persist job IDs across restarts. Every earlier job
-must have returned, reached a confirmed terminal state, or been cancelled
-before another submission. An unresolved job leaves its request open.
+request. Client logs and the native batch-set manifest preserve job IDs across
+restarts. Every earlier job must have returned, reached a confirmed terminal
+state, or been shown never to have uploaded before another submission.
 
 Exit 0 when every request has returned, 1 otherwise. `events.jsonl` in
 `<work>` records attempts and the reason a request remains open.
@@ -28,6 +28,7 @@ import concurrent.futures as cf
 import datetime as dt
 import fcntl
 import json
+import os
 import re
 import subprocess
 import sys
@@ -44,7 +45,11 @@ import verify_worker_probes as W  # noqa: E402
 ROOT = HERE.parents[2]
 CLIENT = ["uvx", "--from", f"klayout-tools=={W.CLIENT}", "klt"]
 JOB_ID = re.compile(r"\bklt-sim-[0-9a-f]{12}\b")
-ATTEMPT_LOG = re.compile(r"submit(\d+)\.(?:stderr\.log|stdout\.json)")
+ATTEMPT_LOG = re.compile(r"submit(\d+)\.(?:stderr\.log|stdout\.json|store)")
+UPLOADING = re.compile(r"klt: batch job (klt-sim-[0-9a-f]{12}) submitting to s3://<bucket>/(.+)/\1")
+TERMINAL = {"done", "failed", "timeout", "cancelled"}
+ACTIVE = {"pending", "running", "interrupted"}
+SETTLED = TERMINAL | {"never-uploaded"}
 LOCK = threading.Lock()
 
 
@@ -54,19 +59,83 @@ def request_stems() -> list[str]:
     return [F.request_stem(job) for job in jobs]
 
 
-def submitted_jobs(out: Path) -> set[str]:
-    """Stderr is flushed by klt before upload, including jobs refused before a receipt exists."""
-    jobs = {job for log in out.glob("submit*.stderr.log") for job in JOB_ID.findall(log.read_text())}
+def job_store_stamp(reported_bucket: str | None = None) -> str | None:
+    """Bind the store for a grid request with no batch overrides, without logging its bucket."""
+    keys = ("KLT_BATCH_JOB_BUCKET", "KLT_BATCH_REGION", "KLT_BATCH_PROFILE", "KLT_BATCH_PROVISION_SCRIPT",
+            "AWS_ENDPOINT_URL", "AWS_ENDPOINT_URL_S3", "AWS_IGNORE_CONFIGURED_ENDPOINT_URLS",
+            "AWS_REGION", "AWS_DEFAULT_REGION", "AWS_CONFIG_FILE")
+    route = {name: os.environ.get(name) for name in keys}
+    bucket = route["KLT_BATCH_JOB_BUCKET"]
+    if script := route["KLT_BATCH_PROVISION_SCRIPT"]:
+        script_path = Path(os.path.abspath(ROOT / Path(script).expanduser()))
+        config = script_path.parent / "batch-fleet.env"
+        if config.is_file():
+            data = config.read_bytes()
+            route["fleet_config"] = W.sha(data)
+            if not bucket:
+                # klt 0.10.0 takes the last literal assignment and skips interpolation.
+                for line in data.decode().splitlines():
+                    key, _, value = line.partition("=")
+                    value = value.strip().strip('"').strip("'")
+                    if key.strip() == "BATCH_JOB_BUCKET" and "$" not in value and "`" not in value:
+                        bucket = value
+    if not bucket or (reported_bucket is not None and reported_bucket != bucket):
+        return None
+    route["resolved_bucket"] = bucket
+    aws_config = ROOT / Path(route["AWS_CONFIG_FILE"] or "~/.aws/config").expanduser()
+    route["aws_config"] = W.sha(aws_config.read_bytes()) if aws_config.is_file() else None
+    return W.sha(json.dumps(route, sort_keys=True).encode())
+
+
+def submitted_jobs(out: Path, legacy_store: tuple[str, str] | None = None) -> dict[str, tuple[str, str] | None]:
+    """Map prior job IDs to the store stamp and prefix recorded before upload, if known."""
+    jobs = {}
+    for log in sorted(out.glob("submit*.stderr.log")):
+        attempt = ATTEMPT_LOG.fullmatch(log.name)
+        if attempt is None:
+            continue
+        route = out / f"submit{attempt[1]}.store"
+        stamp = route.read_text().strip() if route.is_file() else None
+        for line in log.read_text().splitlines():
+            if upload := UPLOADING.fullmatch(line):
+                job, prefix = upload.groups()
+                identity = (stamp, prefix) if stamp else None
+                if not route.exists() and legacy_store and legacy_store[1] == prefix:
+                    identity = legacy_store
+                jobs.setdefault(job, identity)
+            else:
+                for job in JOB_ID.findall(line):
+                    if f"{job} launched;" in line or f"{job} state=" in line:
+                        jobs[job] = None
+                    else:
+                        jobs.setdefault(job, None)
+
+    manifest = out.parent / "set-manifest.json"
+    if manifest.is_file():
+        native = json.loads(manifest.read_bytes())
+        if not isinstance(native, dict) or native.get("schema_version") != 1:
+            raise ValueError("unrecognized batch-set manifest schema")
+        for entry in native["requests"]:
+            request_name = Path(entry["request"]).name
+            if request_name == out.name + ".json" or Path(entry["dir"]).name == out.name:
+                if request_name != out.name + ".json" or not isinstance(entry["job_ids"], list):
+                    raise ValueError(f"invalid batch-set manifest entry for {out.name}")
+                jobs.update(dict.fromkeys(entry["job_ids"]))
+                if entry.get("job_id") is not None:
+                    jobs[entry["job_id"]] = None
     receipt_path = out / "batch-receipt.json"
     if receipt_path.exists():
-        jobs.add(json.loads(receipt_path.read_bytes())["job_id"])
+        jobs[json.loads(receipt_path.read_bytes())["job_id"]] = None
+    if any(not isinstance(job, str) or not JOB_ID.fullmatch(job) for job in jobs):
+        raise ValueError(f"invalid prior fleet job ID for {out.name}")
     return jobs
 
 
 class Campaign:
-    def __init__(self, work: Path, klt: list[str], log=print):
+    def __init__(self, work: Path, klt: list[str], log=print, *, legacy_store: tuple[str, str] | None = None):
         work = work.resolve()
         self.grid, self.results, self.klt, self.log = work / "grid", work / "results", klt, log
+        self.legacy_store = legacy_store
         self.requests = F.grid_requests()
 
     def submit(self, stem: str, cutoff: float = float("inf")) -> str:
@@ -81,8 +150,9 @@ class Campaign:
             self.log(json.dumps({"event": "blocked", "request": stem, "reason": str(exc)}))
             return "failed"
 
-    def job_state(self, request_path: Path, flag: str, job: str) -> str | None:
-        """Only a successful response identifying this job confirms its state."""
+    def job_state(self, request_path: Path, flag: str, job: str,
+                  uploading: tuple[str, str] | None = None) -> str | None:
+        """Read a state, or prove a pre-upload ID absent from its original store."""
         cmd = [*self.klt, "sim", str(request_path), flag, job, "--format", "json"]
         try:
             reply = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, timeout=300)
@@ -90,14 +160,26 @@ class Campaign:
             if reply.returncode == 0:
                 data = json.loads(reply.stdout)
                 if isinstance(data, dict) and data.get("job_id") == job:
-                    state = data.get("state")
+                    reported = data.get("state")
+                    if isinstance(reported, str) and reported in TERMINAL | ACTIVE:
+                        state = reported
+            elif flag == "--job-status" and reply.returncode == 1 and uploading:
+                stamp, prefix = uploading
+                data = json.loads(reply.stderr)
+                error = data["error"]
+                location = re.fullmatch(rf"no batch job '{job}' under ([^/]+)/{re.escape(prefix)}/",
+                                        error.get("message", ""))
+                if (data.get("schema_version") == 1 and error.get("command") == "sim"
+                        and error.get("code") == "batch_job_not_found" and location
+                        and stamp == job_store_stamp(location[1])):
+                    state = "never-uploaded"
             detail = {"rc": reply.returncode, "state": state}
-        except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+        except (OSError, KeyError, TypeError, ValueError, AttributeError, subprocess.TimeoutExpired) as exc:
             state, detail = None, {"reason": str(exc)}
         self.log(json.dumps({"event": flag[2:], "request": request_path.stem, "job": job, **detail}))
         return state
 
-    def reconcile(self, request: F.GridRequest, out: Path, *, collect_only: bool = False) -> bool:
+    def reconcile(self, request: F.GridRequest, out: Path, request_path: Path, *, collect_only: bool = False) -> bool:
         """Reconcile all attempts, including logs left before this driver restarted."""
         report = out / "report.json"
         returned = None
@@ -110,52 +192,53 @@ class Campaign:
 
         unresolved = []
         settled = out / "settled-jobs"
-        for job in sorted(submitted_jobs(out)):
-            if not JOB_ID.fullmatch(job):
-                raise ValueError(f"invalid job ID {job!r}")
-            if job == returned or (settled / job).is_file():
+        for job, uploading in sorted(submitted_jobs(out, self.legacy_store).items()):
+            marker = settled / job
+            if job == returned or (marker.is_file() and marker.read_text().strip() in SETTLED):
                 continue
             if collect_only:
                 return False
-            request_path = self.grid / (request.stem + ".json")
-            state = self.job_state(request_path, "--job-status", job)
-            if state not in ("done", "failed", "timeout", "cancelled"):
+            state = self.job_state(request_path, "--job-status", job, uploading)
+            if state in ACTIVE:
                 state = self.job_state(request_path, "--cancel", job)
-                if state != "cancelled":
-                    unresolved.append(job)
-                    continue
+            if state not in SETTLED:
+                unresolved.append(job)
+                continue
             settled.mkdir(exist_ok=True)
-            (settled / job).write_text(state + "\n")
+            marker.write_text(state + "\n")
         if unresolved:
             raise ValueError(f"unresolved fleet jobs for {request.stem}: {', '.join(unresolved)}")
         return returned is not None
 
     def attempt(self, request: F.GridRequest, out: Path, lock_fd: int, cutoff: float) -> str:
-        if self.reconcile(request, out, collect_only=time.time() > cutoff):
-            return "done"
-        if time.time() > cutoff:
-            return "failed"
-        # Submit the byte strings we checked. A later edit to the unpacked grid
-        # cannot change a queued client's input, and its deck stays inspectable.
+        # Use the checked bytes for remote lookups as well as dispatch. The
+        # unpacked grid must not redirect a lookup to another fleet store.
         inputs = out / "inputs"
         inputs.mkdir(exist_ok=True)
         for name, data in request.read_inputs(self.grid).items():
             (inputs / name).write_bytes(data)
+        request_path = inputs / (request.stem + ".json")
+        if self.reconcile(request, out, request_path, collect_only=time.time() > cutoff):
+            return "done"
+        if time.time() > cutoff:
+            return "failed"
         report = out / "report.json"
         # Never overwrite earlier evidence, including an interrupted client's logs.
         numbers = [int(m[1]) for p in out.iterdir() if (m := ATTEMPT_LOG.fullmatch(p.name))]
         n = max(numbers, default=0) + 1
         if report.exists():
             report.rename(out / f"report.not-pass{n - 1}.json")
+        if stamp := job_store_stamp():
+            (out / f"submit{n}.store").write_text(stamp + "\n")
         err, stdout = out / f"submit{n}.stderr.log", out / f"submit{n}.stdout.json"
-        cmd = [*self.klt, "sim", str(inputs / (request.stem + ".json")), "--backend", "batch",
+        cmd = [*self.klt, "sim", str(request_path), "--backend", "batch",
                "--wait-for-capacity", "600", "-o", str(out), "--report-out", str(report), "--format", "json"]
         with err.open("x") as fe, stdout.open("x") as fo:
             try:
                 rc = subprocess.run(cmd, cwd=ROOT, stderr=fe, stdout=fo, timeout=3000, pass_fds=(lock_fd,)).returncode
             except subprocess.TimeoutExpired:
                 rc = "timeout"
-        done = self.reconcile(request, out)
+        done = self.reconcile(request, out, request_path)
         stderr = err.read_text()
         event = {"event": "returned" if done else "failed", "request": request.stem,
                  "jobs": sorted(set(JOB_ID.findall(stderr))), "rc": rc}
@@ -197,6 +280,7 @@ def main(argv=None) -> int:
     ap.add_argument("--workers", type=int, default=4, help="requests in flight at once")
     ap.add_argument("--cutoff", required=True, help="UTC ISO time after which no attempt is started")
     ap.add_argument("--max-attempts", type=int, default=8, help="attempts per request per invocation")
+    ap.add_argument("--legacy-job-store", help="original s3://bucket/prefix for pre-upload logs without a store stamp")
     ap.add_argument("--klt", nargs="+", default=CLIENT, help="the pinned klt client command (argparse: prepend --)")
     a = ap.parse_args(argv)
     if not a.work.is_dir():
@@ -212,7 +296,13 @@ def main(argv=None) -> int:
     if a.workers < 1 or a.max_attempts < 1:
         ap.error("--workers and --max-attempts must be positive")
     try:
-        campaign = Campaign(a.work, a.klt, log)
+        legacy_store = None
+        if a.legacy_job_store:
+            location = re.fullmatch(r"s3://([^/]+)/(.+?)/*", a.legacy_job_store)
+            if location is None or not (stamp := job_store_stamp(location[1])):
+                ap.error("--legacy-job-store must name the original bucket and prefix and match the configured bucket")
+            legacy_store = stamp, location[2]
+        campaign = Campaign(a.work, a.klt, log, legacy_store=legacy_store)
         for request in campaign.requests.values():
             request.read_inputs(campaign.grid)
     except (OSError, ValueError) as exc:

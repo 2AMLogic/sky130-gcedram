@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 import gen_variant_requests as Q
+import reduce_variant_results as D
 import verify_worker_probes as W
 from _evidence_common import ngspice_version_problems
 
@@ -37,6 +38,9 @@ def case_key(row: dict, variant: str) -> tuple:
 class GridRequest:
     stem: str
     netlist: str
+    variant: str
+    age: str
+    selected_row: int
     points: tuple
     request_sha256: str
     netlist_sha256: str
@@ -60,7 +64,13 @@ class GridRequest:
                 or submitted["netlist_sha256"] != self.netlist_sha256):
             raise ValueError(f"{self.stem}: job or inputs differ from the native submission receipt")
         points = [(c["process"], c["temperature_c"]) for c in report["corners"]]
-        if (Path(report["netlist"]["path"]).name != self.netlist or env["netlist_sha256"] != self.netlist_sha256
+        deck = report["netlist"]
+        deck_path = deck["path"]
+        if deck_path is None:
+            valid_path = deck.get("scope") == "external"
+        else:
+            valid_path = Path(deck_path).name == self.netlist
+        if (not valid_path or env["netlist_sha256"] != self.netlist_sha256
                 or env["remote"].get("netlist_closure_verified_by") != "worker"
                 or env["remote"].get("runner_netlist_closure") != [{"sha256": self.netlist_sha256}]
                 or sorted(points) != sorted(self.points) or report["corner_count"] != len(points)):
@@ -77,6 +87,7 @@ def grid_requests() -> dict[str, GridRequest]:
     requests = {}
     for job in Q.jobs():
         stem = request_stem(job)
+        variant, age, selected_row, points = job
         raw = files[stem + ".json"]
         request = json.loads(raw)
         name = request["netlist"]
@@ -87,7 +98,8 @@ def grid_requests() -> dict[str, GridRequest]:
         request["measurements"] = [{k: v.replace("{case}", case) for k, v in template.items()} | {"case": case}
                                    for case in cases]
         canonical = json.dumps(request, sort_keys=True, separators=(",", ":")).encode()
-        requests[stem] = GridRequest(stem, name, tuple(job[3]), W.sha(raw), W.sha(files[name]), W.sha(canonical))
+        requests[stem] = GridRequest(stem, name, variant, age, selected_row, tuple(points),
+                                     W.sha(raw), W.sha(files[name]), W.sha(canonical))
     return requests
 
 
@@ -111,7 +123,7 @@ class ReturnedReport(NamedTuple):
     raw_submission: bytes
 
 
-def read_return(path: Path, request: GridRequest) -> ReturnedReport:
+def read_return(path: Path, request: GridRequest, *, validate_waveforms: bool = True) -> ReturnedReport:
     """Common readiness check for resume and recording, including attached reports."""
     raw = path.read_bytes()
     report = json.loads(raw)
@@ -130,4 +142,11 @@ def read_return(path: Path, request: GridRequest) -> ReturnedReport:
             size = artifact.stat().st_size if artifact.is_file() else 0
             if not size or (kind == "raw" and size != corner["artifacts"].get("raw_bytes", size)):
                 raise ValueError(f"{request.stem}: missing, empty or truncated {kind} artifact {artifact}")
+        if validate_waveforms:
+            waveform = Path(corner["artifacts"]["waveform"])
+            try:
+                D.measurements(corner, json.loads(waveform.read_bytes()), Q.V.knobs(request.variant),
+                               request.age, request.selected_row)
+            except (OSError, KeyError, TypeError, ValueError, RuntimeError) as exc:
+                raise ValueError(f"{submitted['job_id']}: unusable waveform {waveform}: {exc}") from exc
     return ReturnedReport(report, submitted, raw, submission)

@@ -48,17 +48,20 @@ DOCS = [
 OPEN_PDKS = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 # Forward pin (docs/pdk-pin.md, sim/_evidence_common.py), post re-pin #165.
 FORWARD_OPEN_PDKS = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+# The committed probe receipt predates external-path support in the reducer.
+PROBE_GENERATION = "worker_probes_20261225T233454Z"
+PROBE_REDUCER_SHA = "1ba1dd27a093f87a3fd48b4f2b250ce99dc7ed039b3188c9fa4567a7f65dc31b"
 HASHES = {
     "closure_20261220.json.gz": "1599129085c1b4c269d07482250fe93ca46685629d1505c36425d41baa1549cb",
     "preflight_20261220T232457Z/receipt.json": "4aa40af5836e729ac30abd1664b36038adb6bccc2f29ce7568ed00290c266d3d",
-    "summary_20261005T145658Z.json": "5c449e87c4b492d8a746a7e5edbdf1f247204b57e4ea87b10112570b85d15df4",
+    A.LEGACY_SUMMARY: "5c449e87c4b492d8a746a7e5edbdf1f247204b57e4ea87b10112570b85d15df4",
     "pass_fail_20261005T145658Z.csv": "42fc77a6d56f82822520ecbc5bd0d0fcb7905e88eeadcedd698885f0a202ae99",
-    "worker_probes_20261225T233454Z/receipt.json": "db5435c0553e4e4793834513a7c42db8f1471b012f356e11c640e3b0e2fb9499",
+    f"{PROBE_GENERATION}/receipt.json": "db5435c0553e4e4793834513a7c42db8f1471b012f356e11c640e3b0e2fb9499",
 }
 LIB_SHA = "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
 FORWARD_RUN = None
 FORWARD_SUMMARY_STAMP = None
-WORKER_PROBES = RES / "worker_probes_20261225T233454Z"
+WORKER_PROBES = RES / PROBE_GENERATION
 LEGACY_REPRO_RUN = "20261005T135350Z"
 FORWARD_ROWS = 10176
 FORWARD_PHASE2_COMPARISON_ROWS = 256
@@ -142,7 +145,10 @@ def worker_probes() -> None:
     rec = json.loads((WORKER_PROBES / "receipt.json").read_bytes())
     check(rec["backend"] == "batch" and rec["ok"] and rec["client_klt_version"] == "0.10.0"
           and rec["pdk_open_pdks_commit"] == FORWARD_OPEN_PDKS, "worker probe receipt is a qualified batch run")
-    check(rec["harness_sha256"] == harness_hashes(), "worker probes used the committed harness")
+    expected_harness = harness_hashes()
+    if WORKER_PROBES.name == PROBE_GENERATION:
+        expected_harness["reduce_variant_results.py"] = PROBE_REDUCER_SHA
+    check(rec["harness_sha256"] == expected_harness, "worker probes used the recorded probe harness")
     check(rec["local_receipt_sha256"] == sha(LOCAL_PREFLIGHT / "receipt.json"),
           "worker probes cite the committed local receipt")
     check(len(rec["probes"]) == 3 and len({p["job_id"] for p in rec["probes"]}) == 3
@@ -215,37 +221,46 @@ def forward_campaign() -> None:
 
 def forward_analysis() -> None:
     summary = json.loads((RES / FORWARD_SUMMARY).read_bytes())
-    variants = {*A.V.BY_ID, A.PHASE2_ID}
-    expected = {(vid, c, str(t), age) for vid in variants for c, t, age in A.expected_points(vid)}
+    try:
+        by_variant, phase2, replay = A.select_generation(
+            A.read_csv(RES / "variant_results.csv"), A.read_csv(A.PHASE2_CSV),
+            A.read_csv(RES / "phase2_reproduction.csv"), "forward", FORWARD_RUN)
+    except ValueError as exc:
+        check(False, f"cannot reproduce registered forward analysis: {exc}")
+        return
+    selected = {A.PHASE2_ID: phase2, **by_variant}
+    evaluated = {vid: A.evaluate_variant(vid, rows) for vid, rows in selected.items()}
+    reference = {tuple(row[k] for k in A.KEY): row for row in phase2}
+    expected_reproduction = A.forward_reproduction(replay, by_variant["baseline"], reference, FORWARD_RUN)
+    latency_diagnostic = A.reproduce(by_variant["baseline"], reference, fields=["latency_s"])
     coverage, reproduction, controls = summary["coverage"], summary["reproduction"], summary["negative_controls"]
     check(summary["generation"] == {"pin": FORWARD_OPEN_PDKS, "phase2_run": A.FORWARD_PHASE2_RUN, "variant_run": FORWARD_RUN}
-          and not summary["errors"] and set(coverage) == variants
-          and all(c.get("ok") is True and c.get("present_points") == c.get("expected_points")
-                  == len(A.expected_points(vid)) * 64 for vid, c in coverage.items())
-          and set(reproduction) == {"phase2_absolute_threshold_replay", "variant_harness_baseline"}
-          and all(v.get("ok") is True and v.get("n_compared") == FORWARD_PHASE2_COMPARISON_ROWS
-                  and v.get("missing_reference") == 0 for v in reproduction.values())
-          and reproduction["phase2_absolute_threshold_replay"].get("run_id") == FORWARD_RUN
+          and not summary["errors"] and coverage == {vid: A.coverage(vid, rows) for vid, rows in selected.items()}
+          and reproduction == expected_reproduction and all(r["ok"] for r in expected_reproduction.values())
+          and summary.get("relative_vs_absolute_latency") == latency_diagnostic
           and set(controls) == set(A.NC_IDS)
           and all(v.get("behaves_as_expected") is True and v.get("all_points_fail") is True
-                  and v.get("all_separations_negative") is True for v in controls.values()),
+                  and v.get("all_separations_negative") is True for v in controls.values())
+          and all(not p["PASS"] and p["worst_case_separation_v"] is not None
+                  and p["worst_case_separation_v"] < 0 for vid in A.NC_IDS for p in evaluated[vid]["points"]),
           "forward summary: complete coverage, matched-definition reproduction, negative controls fail")
+    check(summary.get("variants") == evaluated,
+          "forward variants and Phase 2 results reproduce from the registered runs")
+
+    legacy = RES / A.LEGACY_SUMMARY
+    check(sha(legacy) == HASHES[A.LEGACY_SUMMARY], "comparison uses the pinned October summary")
+    old = json.loads(legacy.read_bytes())["variants"]
+    expected_comparison = A.compare_groups(old, evaluated)
+    check(summary.get("legacy_comparison") == expected_comparison,
+          "forward summary compares every declared physical group with the October generation, including deltas and flips")
 
     def key(row):
         return row.get("variant_id"), row.get("corner"), str(row.get("temp_c")), row.get("age")
 
-    groups = summary["legacy_comparison"]["groups"]
-    verdicts = {key(g): g.get("forward_pass") for g in groups}
-    # Join against the evaluated points too, so two edited output tables
-    # cannot corroborate one another on a verdict the analysis never made.
-    points = [(key(dict(point, variant_id=vid)), point.get("PASS"))
-              for vid, record in summary.get("variants", {}).items() for point in record["points"]]
-    check(len(groups) == len(points) == len(expected) and set(verdicts) == expected
-          and all(isinstance(v, bool) for v in verdicts.values()) and dict(points) == verdicts,
-          "forward summary compares every declared physical group with the October generation")
+    verdicts = {key(g): g["forward_pass"] for g in expected_comparison["groups"]}
     with open(RES / FORWARD_PASS_FAIL, newline="") as fh:
         table = list(csv.DictReader(fh))
-    check(len(table) == len(expected) and {key(r) for r in table} == expected
+    check(len(table) == len(verdicts) and {key(r) for r in table} == set(verdicts)
           and all(r.get("PASS") == str(verdicts.get(key(r))) for r in table),
           "forward pass/fail rows name the declared groups and agree with their verdicts")
 

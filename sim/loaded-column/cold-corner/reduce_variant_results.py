@@ -108,7 +108,17 @@ def read_reports(paths, run_id, probes, phase2_comparison=False):
                     or prov["client_klt_version"] != "0.10.0" or prov["runner_klt_version"] == "unknown"
                     or prov["job_id"] == "unknown" or report["environment"]["engine_version"] != "47"):
                 raise ValueError("missing worker provenance or unexpected client/simulator version")
-            name = Path(report["netlist"]["path"]).name
+            netlist = report["netlist"]
+            if netlist["path"] is None and netlist.get("scope") == "external":
+                # klt omits paths outside the checkout. Resolve the generated
+                # deck by hash and still check each corner against its grid.
+                names = [name for name, deck in decks.items()
+                         if deck[3] == report["environment"]["netlist_sha256"]]
+                if len(names) != 1:
+                    raise ValueError("external report deck hash does not identify a unique generated deck")
+                name = names[0]
+            else:
+                name = Path(netlist["path"]).name
             vid, age, sel, sha = decks[name]
             if report["environment"]["netlist_sha256"] != sha:
                 raise ValueError(f"report deck differs from generated {name}")
