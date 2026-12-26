@@ -510,7 +510,12 @@ It submits refresh-bound and larger requests first, with at most `--workers`
 requests in flight. Stop the batch-set client before switching to the driver
 and keep `$work/results/set-manifest.json` with the per-request directories.
 The driver checks the manifest IDs, client logs and `batch-receipt.json` on
-restart. A pre-upload ID can be retried when klt confirms it is absent from
+restart. If batch-set retried a request, its earlier job IDs survive only in
+the aggregate report, `$work/campaign.json` (or `--batch-set-report`). Without
+it the request stays open; move `set-manifest.json` aside only after
+confirming in the fleet that those jobs have ended. A job with a matching
+submit receipt that is running or finished is re-attached and collected, not
+submitted again. A pre-upload ID can be retried when klt confirms it is absent from
 the original job store. Keep the driver's `submit*.store` files with its logs
 and use the same fleet configuration on restart. For older pre-upload logs
 that lack a store stamp, supply `--legacy-job-store s3://bucket/prefix` only

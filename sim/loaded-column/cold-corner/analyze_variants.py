@@ -351,6 +351,42 @@ def compare_groups(previous, current):
             "phase2_worst_stored1_after_write_v": lowest, "below_written_level_0p9_v": lowest < 0.9 if lowest is not None else None}
 
 
+PASS_FAIL_COLS = ["variant_id", "class", "corner", "temp_c", "age", "PASS", "complete", "separation_ok",
+                  "latency_ok", "read_disturb_ok", "worst_case_separation_v", "stored1_highest_rbl_v",
+                  "stored1_worst_sel_row", "stored1_worst_pattern_rows3210", "stored0_lowest_rbl_v",
+                  "latency_stored1_max_s", "n_latency_missing_stored1", "read_disturb_sel_abs_max_v",
+                  "read_disturb_unsel_abs_max_v", "v_sn1_after_write_min_v", "v_sn1_preread_min_v",
+                  "v_sn1_at_sense_min_v"]
+
+
+def write_pass_fail(fh, ev) -> None:
+    """The pass/fail table of evaluated variants; also what the evidence gate expects."""
+    w = csv.DictWriter(fh, fieldnames=PASS_FAIL_COLS, lineterminator="\n")
+    w.writeheader()
+    for vid, e in ev.items():
+        for p in e["points"]:
+            w1 = p["worst_patterns"]["stored1_highest_rbl"] or {}
+            w0 = p["worst_patterns"]["stored0_lowest_rbl"] or {}
+            lc = p["level_chain"] or {}
+            w.writerow({
+                "variant_id": vid, "class": e["class"], "corner": p["corner"], "temp_c": p["temp_c"],
+                "age": p["age"], "PASS": p["PASS"], "complete": p["criteria"]["complete"],
+                "separation_ok": p["criteria"]["separation"], "latency_ok": p["criteria"]["latency"],
+                "read_disturb_ok": p["criteria"]["read_disturb"],
+                "worst_case_separation_v": p["worst_case_separation_v"],
+                "stored1_highest_rbl_v": w1.get("v_rbl_sense_v"), "stored1_worst_sel_row": w1.get("sel_row"),
+                "stored1_worst_pattern_rows3210": w1.get("pattern_rows3210"),
+                "stored0_lowest_rbl_v": w0.get("v_rbl_sense_v"),
+                "latency_stored1_max_s": (p["latency_stored1_s"] or {}).get("max"),
+                "n_latency_missing_stored1": p["n_latency_missing_stored1"],
+                "read_disturb_sel_abs_max_v": p["read_disturb_sel_abs_max_v"],
+                "read_disturb_unsel_abs_max_v": p["read_disturb_unsel_abs_max_v"],
+                "v_sn1_after_write_min_v": lc.get("v_sn1_after_write_min_v"),
+                "v_sn1_preread_min_v": lc.get("v_sn1_preread_min_v"),
+                "v_sn1_at_sense_min_v": lc.get("v_sn1_at_sense_min_v"),
+            })
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--variant-csv", default=str(VARIANT_CSV))
@@ -474,37 +510,8 @@ def main(argv=None) -> int:
             print(f"ERROR: refusing to overwrite existing evidence {js}", file=sys.stderr)
             return 1
         write_summary_json(js, summary)
-        cols = ["variant_id", "class", "corner", "temp_c", "age", "PASS", "complete", "separation_ok",
-                "latency_ok", "read_disturb_ok", "worst_case_separation_v", "stored1_highest_rbl_v",
-                "stored1_worst_sel_row", "stored1_worst_pattern_rows3210", "stored0_lowest_rbl_v",
-                "latency_stored1_max_s", "n_latency_missing_stored1", "read_disturb_sel_abs_max_v",
-                "read_disturb_unsel_abs_max_v", "v_sn1_after_write_min_v", "v_sn1_preread_min_v",
-                "v_sn1_at_sense_min_v"]
         with pc.open("w", newline="") as fh:
-            w = csv.DictWriter(fh, fieldnames=cols, lineterminator="\n")
-            w.writeheader()
-            for vid, e in ev.items():
-                for p in e["points"]:
-                    w1 = p["worst_patterns"]["stored1_highest_rbl"] or {}
-                    w0 = p["worst_patterns"]["stored0_lowest_rbl"] or {}
-                    lc = p["level_chain"] or {}
-                    w.writerow({
-                        "variant_id": vid, "class": e["class"], "corner": p["corner"], "temp_c": p["temp_c"],
-                        "age": p["age"], "PASS": p["PASS"], "complete": p["criteria"]["complete"],
-                        "separation_ok": p["criteria"]["separation"], "latency_ok": p["criteria"]["latency"],
-                        "read_disturb_ok": p["criteria"]["read_disturb"],
-                        "worst_case_separation_v": p["worst_case_separation_v"],
-                        "stored1_highest_rbl_v": w1.get("v_rbl_sense_v"), "stored1_worst_sel_row": w1.get("sel_row"),
-                        "stored1_worst_pattern_rows3210": w1.get("pattern_rows3210"),
-                        "stored0_lowest_rbl_v": w0.get("v_rbl_sense_v"),
-                        "latency_stored1_max_s": (p["latency_stored1_s"] or {}).get("max"),
-                        "n_latency_missing_stored1": p["n_latency_missing_stored1"],
-                        "read_disturb_sel_abs_max_v": p["read_disturb_sel_abs_max_v"],
-                        "read_disturb_unsel_abs_max_v": p["read_disturb_unsel_abs_max_v"],
-                        "v_sn1_after_write_min_v": lc.get("v_sn1_after_write_min_v"),
-                        "v_sn1_preread_min_v": lc.get("v_sn1_preread_min_v"),
-                        "v_sn1_at_sense_min_v": lc.get("v_sn1_at_sense_min_v"),
-                    })
+            write_pass_fail(fh, ev)
         print(f"wrote {js}\nwrote {pc}")
 
     for vid, e in ev.items():

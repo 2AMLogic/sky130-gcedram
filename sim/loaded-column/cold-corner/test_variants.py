@@ -587,6 +587,9 @@ class Committed(unittest.TestCase):
         self.assertTrue(rep["ok"], rep)  # equal to the last written digit
 
 
+FIXTURE_WAVE = "b" * 64
+
+
 def worker_report(job, pin, status="pass", request=None):
     """The native fields used to bind a job to its worker, inputs and corner units."""
     points = request.points if request else [("ss", -40)]
@@ -663,9 +666,12 @@ class EvidenceRegistration(unittest.TestCase):
         pin = pin or C.FORWARD_OPEN_PDKS
         C.FORWARD_DIR.mkdir()
         facts, members = [], []
+        native = self.campaign_analysis()
         for i, (stem, request) in enumerate(FR.grid_requests().items()):
             job, name = facts_job(i), f"{stem}/report.json.gz"
             report = worker_report(job, pin, request=request)
+            for c in report["corners"]:
+                c["measurements"] = native[stem, c["process"], c["temperature_c"]]
             if change_report:
                 change_report(report)
             raw, zipped = gzipped(report)
@@ -678,12 +684,15 @@ class EvidenceRegistration(unittest.TestCase):
             facts.append({"request": stem, "job_id": job, "netlist": request.netlist,
                           "submission": {"name": receipt_name, "bytes": len(receipt), "sha256": FR.W.sha(receipt)},
                           "request_sha256": request.request_sha256, "submitted_request_sha256": request.canonical_sha256,
-                          "netlist_sha256": request.netlist_sha256, "corners": report["corners"],
+                          "netlist_sha256": request.netlist_sha256,
+                          "corners": [{k: c[k] for k in ("corner_id", "process", "temperature_c", "status")}
+                                      | {"artifacts": {kind: {"bytes": 8, "sha256": FIXTURE_WAVE}
+                                                       for kind in ("waveform", "raw")}}
+                                      for c in report["corners"]],
                           "runner_models_lib_sha256": FR.W.MODELS_LIB_SHA256, "models_lib_comparison": "match",
                           "report": {"name": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}})
             members.append((name, zipped))
         (C.FORWARD_DIR / "reports.tar").write_bytes(tar_of(members))
-        self.campaign_analysis()
         receipt = {"backend": "batch", "run_id": self.RUN, "client_klt_version": "0.10.0",
                    "pdk_open_pdks_commit": pin, "capacity_wait_s": 600,
                    "grid_archive_sha256": C.sha(C.HERE / "klt/grid.tar.gz"), "harness_sha256": C.harness_hashes(),
@@ -714,6 +723,18 @@ class EvidenceRegistration(unittest.TestCase):
                 # Exercise numeric deltas, changed criteria and verdict flips.
                 updated["v_rbl_sense_v"] = "0.9"
             forward.append(updated)
+        units, native = {}, {}
+        for i, (stem, request) in enumerate(FR.grid_requests().items()):
+            for c, t in request.points:
+                units[request.variant, c, str(t), request.age, str(request.selected_row)] = (i, stem, request, c, t)
+        for row in forward + comparison:
+            variant = row.get("variant_id") or "baseline"
+            i, stem, request, c, t = units[variant, row["corner"], row["temp_c"], row["age_label"], row["sel_row"]]
+            row["notes"] = (f"klt batch {facts_job(i)}, client 0.10.0; {request.netlist} sha256:{request.netlist_sha256}; "
+                            f"{c}/novdd/{t}C waveform sha256:{FIXTURE_WAVE}; fixture")
+            tag = Q.G.tag(int(row["pattern_rows3210"], 2))
+            native.setdefault((stem, c, t), {})[tag] = {"name": f"rbl_sense_{tag}", "case": tag, "status": "pass",
+                                                       "value": float(row["v_rbl_sense_v"])}
         for raw_name, committed, rows in (("variant-rows.csv", X.VARIANT_CSV, forward),
                                           ("phase2-rows.csv", X.REPRO_CSV, comparison)):
             previous = X.read_csv(committed)
@@ -731,6 +752,7 @@ class EvidenceRegistration(unittest.TestCase):
                                      "--summary-dir", str(generated)]), 0)
         next(generated.glob("summary_*.json")).rename(self.res / C.FORWARD_SUMMARY)
         next(generated.glob("pass_fail_*.csv")).rename(self.res / C.FORWARD_PASS_FAIL)
+        return {key: list(cases.values()) for key, cases in native.items()}
 
     def probes(self, waveform_sha=None):
         C = self.C
@@ -885,6 +907,47 @@ class EvidenceRegistration(unittest.TestCase):
                     self.checked(C.phase2_registration)
                     self.assertEqual(not C.fails, accepted)
                     C.fails.clear()
+
+    def test_rows_must_carry_the_archived_sense_measurement(self):
+        def other_probe(report):
+            for c in report["corners"]:
+                for m in c.get("measurements", []):
+                    m["value"] += 0.25
+        self.campaign(change_report=other_probe)
+        self.checked(self.C.forward_campaign)
+        self.refused("variant-rows.csv row matches its archived job")
+        self.refused("phase2-rows.csv row matches its archived job")
+
+    def test_each_corner_needs_its_replay_artifacts(self):
+        self.campaign()
+        path = self.C.FORWARD_DIR / "receipt.json"
+        original = path.read_text()
+        for change in (lambda c: c.pop("artifacts"), lambda c: c["artifacts"]["waveform"].update(sha256="0" * 64)):
+            rec = json.loads(original)
+            change(rec["reports"][0]["corners"][0])
+            path.write_text(json.dumps(rec))
+            self.checked(self.C.forward_campaign)
+            self.refused("variant-rows.csv row matches its archived job")
+            self.C.fails.clear()
+
+    def test_pass_fail_criteria_values_and_locators_are_verified(self):
+        self.campaign()
+        path = self.res / self.C.FORWARD_PASS_FAIL
+        with path.open() as fh:
+            header, *table = csv.reader(fh)
+        for field, bad in (("separation_ok", "False" if table[0][header.index("separation_ok")] == "True" else "True"),
+                           ("worst_case_separation_v", "-0.5"), ("stored1_worst_sel_row", "nine")):
+            with self.subTest(field=field):
+                changed = [*table[0]]
+                changed[header.index(field)] = bad
+                path.write_bytes(csv_bytes(header, [changed, *table[1:]]))
+                self.checked(self.C.forward_analysis)
+                self.refused("values and locators")
+                self.C.fails.clear()
+        kept = [header.index(f) for f in ("variant_id", "corner", "temp_c", "age", "PASS")]
+        path.write_bytes(csv_bytes([header[i] for i in kept], [[row[i] for i in kept] for row in table]))
+        self.checked(self.C.forward_analysis)
+        self.refused("values and locators")
 
     def test_missing_report_is_refused(self):
         self.campaign()
@@ -1115,13 +1178,23 @@ if "--job-status" in args or "--cancel" in args:
         sys.exit(1)
     print(json.dumps({"job_id": job, "state": state}))
     sys.exit(0)
+if "--attach" in args:
+    job = args[args.index("--attach") + 1]
+    with calls.open("a") as log:
+        print("--attach", job, file=log)
+    if mode == "attach-fails":
+        sys.exit(1)
+    report = json.loads((work / "report-template.json").read_text())
+    report["environment"]["remote"]["job_id"] = job
+    Path(args[args.index("--report-out") + 1]).write_text(json.dumps(report))
+    sys.exit(0)
 job = "klt-sim-" + format(len(calls.read_text().splitlines()) + 1, "012x")
 with calls.open("a") as log:
     print("submit", job, file=log)
 if mode == "upload-fails":
     print(f"klt: batch job {job} submitting to s3://<bucket>/jobs/{job}", file=sys.stderr)
     sys.exit(1)
-print("klt sim: batch job " + job + ": submitted", file=sys.stderr)
+print(f"klt: batch job {job} submitting to s3://<bucket>/jobs/{job}", file=sys.stderr)
 if mode in ("cancel-fails", "refuse-once"):
     if mode == "refuse-once":
         (work / "mode").write_text("pass")
@@ -1136,6 +1209,10 @@ if mode == "error-once":
     report["status"] = "error"
 out.write_text(json.dumps(report))
 """
+
+
+def uploading(job):
+    return f"klt: batch job {job} submitting to s3://<bucket>/jobs/{job}"
 
 
 class FleetCampaignSubmit(unittest.TestCase):
@@ -1227,7 +1304,7 @@ class FleetCampaignSubmit(unittest.TestCase):
     def test_existing_submitted_log_is_reconciled_before_first_submit(self):
         self.mode.write_text("cancel-fails")
         job = facts_job(24)
-        (self.out / "submit1.stderr.log").write_text(f"klt sim: batch job {job}: submitted")
+        (self.out / "submit1.stderr.log").write_text(uploading(job))
         self.assertEqual(self.drive(), [self.stem])
         self.assertEqual(self.calls.read_text().splitlines(), [f"--job-status {job}", f"--cancel {job}"])
 
@@ -1298,7 +1375,7 @@ class FleetCampaignSubmit(unittest.TestCase):
         self.assertEqual(self.drive(), [])
         self.mode.write_text("cancel-fails")
         earlier = [facts_job(80), facts_job(81)]
-        (self.out / "submit0.stderr.log").write_text("\n".join(f"klt sim: batch job {j}: submitted" for j in earlier))
+        (self.out / "submit0.stderr.log").write_text("\n".join(map(uploading, earlier)))
         self.assertEqual(self.drive(), [self.stem])
         calls = self.calls.read_text().splitlines()
         self.assertEqual([line for line in calls if line.startswith("--cancel")], [f"--cancel {j}" for j in earlier])
@@ -1369,6 +1446,73 @@ class FleetCampaignSubmit(unittest.TestCase):
         waveform.write_bytes(original)
         self.assertEqual(self.drive(), [])
         self.assertEqual(self.calls.read_text(), calls)
+
+    def interrupted_after_launch(self):
+        """A native receipt for a launched job, with nothing collected yet."""
+        job = facts_job(50)
+        receipt = json.loads((self.home / "receipt-template.json").read_text()) | {"job_id": job}
+        (self.out / "batch-receipt.json").write_text(json.dumps(receipt))
+        return job
+
+    def test_admitted_job_is_reattached_not_cancelled_or_resubmitted(self):
+        for state in ("running", "pending", "done"):
+            with self.subTest(state=state):
+                job = self.interrupted_after_launch()
+                (self.home / "state").write_text(state)
+                self.calls.write_text("")
+                self.assertEqual(self.drive(), [])
+                self.assertEqual(self.calls.read_text().splitlines(), [f"--job-status {job}", f"--attach {job}"])
+                (self.out / "report.json").unlink()
+
+    def test_failed_collection_keeps_the_receipt_and_blocks_resubmission(self):
+        job = self.interrupted_after_launch()
+        receipt = (self.out / "batch-receipt.json").read_bytes()
+        (self.home / "state").write_text("done")
+        self.mode.write_text("attach-fails")
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertNotIn("submit ", self.calls.read_text())
+        self.assertNotIn("--cancel", self.calls.read_text())
+        self.assertEqual((self.out / "batch-receipt.json").read_bytes(), receipt)
+        self.mode.write_text("pass")
+        self.assertEqual(self.drive(), [])
+        self.assertNotIn("submit ", self.calls.read_text())
+        self.assertEqual(json.loads((self.out / "report.json").read_bytes())["environment"]["remote"]["job_id"], job)
+
+    def test_failed_admitted_job_is_replaced_and_its_receipt_kept(self):
+        job = self.interrupted_after_launch()
+        (self.home / "state").write_text("failed")
+        self.assertEqual(self.drive(), [])
+        self.assertEqual(self.calls.read_text().count("submit "), 1)
+        self.assertEqual(json.loads((self.out / f"receipt.{job}.json").read_bytes())["job_id"], job)
+
+    def test_batch_set_retry_history_comes_from_the_aggregate_and_is_kept(self):
+        self.mode.write_text("cancel-fails")
+        first, second = facts_job(30), facts_job(31)
+        manifest = self.campaign.results / "set-manifest.json"
+        entry = {"index": 0, "dir": str(self.out), "request": str(self.campaign.grid / (self.stem + ".json")),
+                 "status": "pass", "attempts": 2, "job_id": second, "job_ids": [second]}
+        manifest.write_text(json.dumps({"schema_version": 1, "requests": [entry]}))
+        # Without the aggregate the earlier retry is unknown: nothing is launched.
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text(), "")
+        aggregate = self.home / "campaign.json"
+        aggregate.write_text(json.dumps({"requests": [
+            entry | {"shards": [{"job_id": first, "last_state": "pending"}, {"job_id": second, "last_state": "done"}]}]}))
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertIn(f"--cancel {first}", self.calls.read_text())
+        self.assertNotIn("submit ", self.calls.read_text())
+        # The IDs outlive both batch-set records.
+        aggregate.unlink()
+        manifest.unlink()
+        self.calls.write_text("")
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertIn(f"--cancel {first}", self.calls.read_text())
+
+    def test_ids_in_diagnostic_text_are_not_owned(self):
+        other = facts_job(60)
+        (self.out / "submit1.stderr.log").write_text(f"error: quota held by {other}; see batch job {other} state=done\n")
+        self.assertEqual(self.drive(), [])
+        self.assertNotIn(other, self.calls.read_text())
 
     def test_concurrent_driver_leaves_the_inflight_request_open(self):
         with (self.out / "submit.lock").open("a") as lock:

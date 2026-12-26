@@ -122,6 +122,58 @@ def archived_report(data: bytes, facts: dict, request: F.GridRequest | None = No
         return False
 
 
+ROW_NOTE = re.compile(r"klt batch (\S+), .*?; (\S+\.spice) sha256:([0-9a-f]{64}); "
+                      r"(\S+) waveform sha256:([0-9a-f]{64});")
+
+
+def replayable(corner: dict, native: dict) -> bool:
+    """The receipt names the waveform and raw bytes that replay this corner."""
+    for kind in ("waveform", "raw"):
+        f = corner["artifacts"][kind]
+        if not (isinstance(f["bytes"], int) and f["bytes"] > 0 and re.fullmatch(r"[0-9a-f]{64}", f["sha256"])):
+            return False
+    return corner["artifacts"]["raw"]["bytes"] == native.get("artifacts", {}).get(
+        "raw_bytes", corner["artifacts"]["raw"]["bytes"])
+
+
+def native_units(request: F.GridRequest, facts: dict, report: dict) -> dict:
+    """{(variant, corner, temp, age, sel, pattern): what the archived worker report says about that row}."""
+    out = {}
+    for corner, native in zip(facts["corners"], report["corners"], strict=True):
+        if not replayable(corner, native):
+            raise ValueError(f"{request.stem}: {corner['corner_id']} lacks a replayable artifact identity")
+        values = {m["case"]: m for m in native["measurements"]}
+        if len(native["measurements"]) != len(F.Q.G.PATTERNS) or len(values) != len(F.Q.G.PATTERNS):
+            raise ValueError(f"{request.stem}: missing or duplicate sense measurements")
+        for p in F.Q.G.PATTERNS:
+            m = values[F.Q.G.tag(p)]
+            if m["name"] != f"rbl_sense_{m['case']}" or m["status"] != "pass":
+                raise ValueError(f"{request.stem}: invalid sense measurement {m['case']}")
+            key = (request.variant, native["process"], str(native["temperature_c"]), request.age,
+                   str(request.selected_row), f"{p:04b}")
+            out[key] = (facts["job_id"], request.netlist, request.netlist_sha256, native["corner_id"],
+                        corner["artifacts"]["waveform"]["sha256"], float(m["value"]))
+    return out
+
+
+def unsupported_rows(rows: list, units: dict, variant: str | None = None) -> list:
+    """Rows that do not carry their archived job, deck, corner, waveform and sense value."""
+    bad = []
+    for row in rows:
+        key = F.case_key(row, variant or row["variant_id"])
+        note = ROW_NOTE.search(row.get("notes") or "")
+        unit = units.get(key)
+        try:
+            # CSV values carry seven significant digits ("%.6e").
+            ok = (unit is not None and note is not None and note.groups() == unit[:5]
+                  and abs(float(row["v_rbl_sense_v"]) - unit[5]) <= 5e-7 * abs(unit[5]) + 1e-9)
+        except (KeyError, TypeError, ValueError):
+            ok = False
+        if not ok:
+            bad.append(key)
+    return bad
+
+
 def unregistered_runs(rows: list) -> set:
     """Run ids held by evidence rows but registered by no generation (issue #301)."""
     return {r["run_id"] for r in rows} - set(RUN_IDS)
@@ -185,11 +237,12 @@ def forward_campaign() -> None:
           and len(rec["ngspice_versions"]) == 1 and "ngspice-47" in rec["ngspice_versions"][0],
           "one client, runner, worker PDK stamp and simulator across the campaign")
     expected = F.expected_cases(F.Q.jobs())
+    appended_rows = {}
     for name, csv_name in (("variant-rows.csv", "variant_results.csv"), ("phase2-rows.csv", "phase2_reproduction.csv")):
         data = appended(csv_name, FORWARD_RUN)
         check(hashlib.sha256(data).hexdigest() == rec["rows"][name]["sha256"] == sha(FORWARD_DIR / name),
               f"appended {csv_name} forward rows are byte-identical to the reduced {name}")
-        rows = list(csv.DictReader(io.StringIO(data.decode())))
+        rows = appended_rows[name] = list(csv.DictReader(io.StringIO(data.decode())))
         if name == "phase2-rows.csv":
             wanted = {k for k in expected if k[0] == "baseline"}
             keys = {F.case_key(row, "baseline") for row in rows}
@@ -202,7 +255,7 @@ def forward_campaign() -> None:
         members = [m.name for m in tar if m.isfile()]
         stems = [f["request"] for f in rec["reports"]]
         expected_members = [f"{stem}/{name}" for stem in declared for name in ("report.json.gz", "batch-receipt.json.gz")]
-        bad = []
+        bad, units = [], {}
         for facts in rec["reports"]:
             stem = facts["request"]
             name = f"{stem}/report.json.gz"
@@ -212,10 +265,20 @@ def forward_campaign() -> None:
                     or not archived_report(tar.extractfile(name).read(), facts, declared[stem],
                                            tar.extractfile(submission).read())):
                 bad.append(stem)
+                continue
+            try:
+                report = archived_json(tar.extractfile(name).read(), facts["report"])
+                units.update(native_units(declared[stem], facts, report))
+            except (OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
+                bad.append(f"{stem}: {exc}")
         check(not bad and sorted(stems) == sorted(declared) and sorted(members) == sorted(expected_members)
               and len({f["job_id"] for f in rec["reports"]}) == len(declared),
               "every native campaign report is archived, hash-pinned and passes the worker gate for its grid units"
               + (f" ({bad[:3]})" if bad else ""))
+    for name, rows in appended_rows.items():
+        wrong = unsupported_rows(rows, units, "baseline" if name == "phase2-rows.csv" else None)
+        check(not wrong, f"every {name} row matches its archived job, deck, corner, waveform and sense measurement"
+              + (f" ({len(wrong)} differ, first {wrong[0]})" if wrong else ""))
     forward_analysis()
 
 
@@ -254,15 +317,15 @@ def forward_analysis() -> None:
     check(summary.get("legacy_comparison") == expected_comparison,
           "forward summary compares every declared physical group with the October generation, including deltas and flips")
 
-    def key(row):
-        return row.get("variant_id"), row.get("corner"), str(row.get("temp_c")), row.get("age")
-
-    verdicts = {key(g): g["forward_pass"] for g in expected_comparison["groups"]}
+    # Every column (criteria, values, locators), as the analyzer writes it from
+    # the verified rows. Row order is not evidence.
+    out = io.StringIO()
+    A.write_pass_fail(out, evaluated)
+    expected_table = sorted(csv.reader(io.StringIO(out.getvalue())))
     with open(RES / FORWARD_PASS_FAIL, newline="") as fh:
-        table = list(csv.DictReader(fh))
-    check(len(table) == len(verdicts) and {key(r) for r in table} == set(verdicts)
-          and all(r.get("PASS") == str(verdicts.get(key(r))) for r in table),
-          "forward pass/fail rows name the declared groups and agree with their verdicts")
+        table = sorted(csv.reader(fh))
+    check(table == expected_table and len(table) == len(expected_comparison["groups"]) + 1,
+          "forward pass/fail rows name the declared groups and agree with their verdicts, values and locators")
 
 
 DOC_LINE = "V_DS = 0 to 1.95V   V_GS = 0 to 1.95V   V_BS = +0.3 to -1.95V"
