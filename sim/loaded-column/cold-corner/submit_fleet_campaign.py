@@ -209,7 +209,11 @@ class Campaign:
             marker.write_text(state + "\n")
         if unresolved:
             raise ValueError(f"unresolved fleet jobs for {request.stem}: {', '.join(unresolved)}")
-        return returned is not None
+        if returned is None:
+            return False
+        launch = attempts.capacity_evidence(out, request, returned, self.aggregate)
+        attempts.verified_wait(launch, request, returned)
+        return True
 
     def attempt(self, request: F.GridRequest, out: Path, lock_fds: tuple[int, ...], cutoff: float) -> str:
         # Use the checked bytes for remote lookups as well as dispatch. The
@@ -234,9 +238,12 @@ class Campaign:
         if stamp := job_store_stamp():
             (out / f"submit{n}.store").write_text(stamp + "\n")
         err, stdout = out / f"submit{n}.stderr.log", out / f"submit{n}.stdout.json"
+        settings = attempts.settings(request, attempts.CAPACITY_WAIT_S)
         cmd = [*self.klt, "sim", str(request_path), "--backend", "batch",
-               "--wait-for-capacity", "600", "-o", str(out), "--report-out", str(report), "--format", "json"]
+               "--wait-for-capacity", str(settings["capacity_wait_s"]), "-o", str(out),
+               "--report-out", str(report), "--format", "json"]
         with err.open("x") as fe, stdout.open("x") as fo:
+            print(attempts.SUBMIT_HEADER + json.dumps(settings), file=fe, flush=True)
             try:
                 rc = subprocess.run(cmd, cwd=ROOT, stderr=fe, stdout=fo, timeout=3000, pass_fds=lock_fds).returncode
             except subprocess.TimeoutExpired:

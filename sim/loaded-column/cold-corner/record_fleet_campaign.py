@@ -108,7 +108,10 @@ def report_facts(path: Path, request: F.GridRequest, *, validate_waveforms: bool
     remote = env["remote"]
     worker = remote["worker_environment"]
     out = path.parent
-    states = attempts.dispositions(out, request, aggregate or out.parent.parent / "campaign.json", submitted["job_id"])
+    aggregate = aggregate or out.parent.parent / "campaign.json"
+    states = attempts.dispositions(out, request, aggregate, submitted["job_id"])
+    launch = attempts.capacity_evidence(out, request, submitted["job_id"], aggregate)
+    wait = attempts.verified_wait(launch, request, submitted["job_id"])
     facts = {
         "request": path.parent.name, "netlist": request.netlist,
         "request_sha256": request.request_sha256, "submitted_request_sha256": submitted["request_sha256"],
@@ -124,7 +127,7 @@ def report_facts(path: Path, request: F.GridRequest, *, validate_waveforms: bool
         "worker_pdk_stamp": (worker.get("pdk") or {}).get("stamp_text"),
         "pdk_stamp_comparison": (worker.get("pdk_stamp_comparison") or {}).get("status"),
         "worker_cpu": worker.get("cpu_model"), "corners": [corner_facts(c) for c in report["corners"]],
-        "attempts": states,
+        "attempts": states, "capacity_wait_s": wait,
     }
     archive = {f"{request.stem}/settled-jobs/{job}": (out / "settled-jobs" / job).read_bytes()
                for job in states if job != submitted["job_id"]}
@@ -136,6 +139,7 @@ def report_facts(path: Path, request: F.GridRequest, *, validate_waveforms: bool
 
     facts["report"] = archive_record("report.json", returned.raw_report)
     facts["submission"] = archive_record("batch-receipt.json", returned.raw_submission)
+    facts["capacity_evidence"] = archive_record("capacity.json", json.dumps(launch).encode())
     facts["prior_records"] = [archive_record(p.name, p.read_bytes())
                               for p in sorted([*out.glob("receipt.*.json"), *out.glob("report.not-pass*.json")])]
     return facts, archive
@@ -197,11 +201,12 @@ def time_bound(facts: list, field: str, bound):
 
 def write_receipt(out: Path, run_id: str, rows: list, facts: list) -> dict:
     corners = [c for f in facts for c in f["corners"]]
+    wait, = {f["capacity_wait_s"] for f in facts}
     receipt = {
         "run_id": run_id, "backend": "batch", "generated_utc": datetime.datetime.now(
             datetime.timezone.utc).isoformat(timespec="seconds"),
         "repo_git_sha": RV.repo_git_sha(G.REPO), "pdk_open_pdks_commit": RV.PDK_OPEN_PDKS_COMMIT,
-        "client_klt_version": F.CLIENT, "capacity_wait_s": 600, "grid_archive_sha256": F.GRID_SHA256,
+        "client_klt_version": F.CLIENT, "capacity_wait_s": wait, "grid_archive_sha256": F.GRID_SHA256,
         "harness_sha256": W.harness_hashes(),
         "runner_klt_versions": sorted({f["runner_klt_version"] for f in facts}),
         "ngspice_versions": sorted({r["ngspice_version"] for r in rows}),

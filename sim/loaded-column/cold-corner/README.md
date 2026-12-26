@@ -474,9 +474,7 @@ waveforms per request. The archive can also be regenerated with
 
 ```bash
 tar -xzf "$cold/klt/grid.tar.gz" -C "$work/grid"
-uvx --from klayout-tools==0.10.0 klt sim --batch-set "$work"/grid/request*.json \
-    --max-in-flight 4 --wait-for-capacity 600 --capacity-retries 2 \
-    -o "$work/results" --format json > "$work/campaign.json"
+python3 -I "$cold/submit_fleet_set.py" --work "$work" --workers 4
 mapfile -t reports < <(jq -er '.requests[].report // error("missing campaign report")' "$work/campaign.json")
 run_id=$(date -u +%Y%m%dT%H%M%SZ)
 python3 -I "$cold/reduce_variant_results.py" --run-id "$run_id" \
@@ -496,10 +494,22 @@ the legacy Phase 2 reference and its original 256-point harness check.
 
 ### Recording a returned campaign
 
+For a native batch-set launch, `submit_fleet_set.py` checks the grid and
+runs the pinned klt CLI with four requests in flight by default, two capacity
+retries and a 600-second capacity wait. Start it with an empty or absent
+`results/` and a fresh `campaign.json` destination. Before starting klt it
+writes the wait, request and deck hashes, output directory and exact input
+path to each member's `batch-set-submission.json`. The input path goes
+through a unique `results/grid-<id>` symlink to the checked grid. klt repeats
+that path in both native set records, even when an attempt fails before it
+has a job ID. Keep the symlink and submission files with the native records.
+
 The driver checks the unpacked requests and SPICE decks against the committed
 grid archive before dispatch. For each job it keeps the verified input bytes
 under `$work/results/<stem>/inputs/` and passes that request to klt with
-`--backend batch --wait-for-capacity 600`.
+`--backend batch --wait-for-capacity 600`. The first line in its submit log
+records the input hashes and wait passed to that invocation. klt prints
+the job ID in the same log before upload.
 
 ```bash
 python3 -I "$cold/submit_fleet_campaign.py" --work "$work" --workers 4 \
@@ -534,13 +544,16 @@ and known IDs across restarts.
 klt names a job only after its upload is acknowledged, so a failed attempt can
 leave a published job with no recorded ID. Each batch-set attempt therefore
 needs a named job before the driver submits again or the recorder publishes.
-The one exception is a final attempt that the aggregate reports as
-`outdir_locked`, which stops before upload. The driver then reconciles the
-named jobs and resumes. Any other unnamed attempt keeps its request held. The
-batch-set client's stderr prints each ID before uploading, which locates the job
-in the store, but the driver has no option to import that ID and release the
-hold. Do not rerun batch-set into a work directory with held requests,
-because it overwrites the manifest that records them.
+Two final errors establish that an attempt stopped before publishing
+`job.json`. The client can refuse the output directory lock, or its
+recursive input copy can fail. The driver joins that error to the local
+manifest by the captured invocation path. For an older retry, a prior job ID
+present in both native records also identifies the set. The driver reconciles
+all named jobs before a replacement. An error writing `job.json` keeps an
+unnamed job on hold because the store may have accepted it. An older
+unnamed failure with only a relative path and an attempt count also stays
+held. Preserve its original logs and store evidence for recovery. Rerunning
+raw batch-set in that directory would overwrite the manifest.
 
 The driver reattaches to a running or finished job with a matching submission
 receipt. A pre-upload ID can be retried when klt confirms it is absent from
@@ -592,7 +605,12 @@ non-zero rather than record anything incomplete:
    Each request's `attempts` table in the receipt names the accepted job
    and the disposition of every earlier job. `reports.tar` retains the native
    reports and submission receipts from the accepted and earlier attempts,
-   along with their settlement records. Keep the original submission receipt
+   along with their settlement records. Each accepted job also has a
+   `capacity.json.gz` member with the submission settings and the native
+   record or upload line identifying its job. The recorder and evidence
+   index check this evidence for every accepted job. klt's native request
+   fingerprint omits the wait, so a legacy return without submission-time
+   evidence of the setting cannot qualify. Keep the original submission receipt
    with any report recovered through `--attach`. If such a job lacks a client
    timestamp, the corresponding campaign time bound is `null`. The output
    directory appears only after both CSVs, the archive and the receipt are

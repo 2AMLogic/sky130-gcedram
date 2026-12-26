@@ -221,7 +221,14 @@ def archived_attempts(tar: tarfile.TarFile, request: F.GridRequest, facts: dict)
     returned = facts["job_id"]
     if states.get(returned) != "returned":
         raise ValueError(f"{returned}: missing returned attempt")
-    members = []
+    capacity = f"{request.stem}/capacity.json.gz"
+    record = facts["capacity_evidence"]
+    if record["name"] != capacity:
+        raise ValueError(f"{returned}: unexpected capacity evidence path")
+    evidence = archived_json(tar.extractfile(capacity).read(), record)
+    if attempts.verified_wait(evidence, request, returned) != facts["capacity_wait_s"]:
+        raise ValueError(f"{returned}: capacity wait differs from archived submission")
+    members = [capacity]
     for job, state in states.items():
         if job == returned:
             continue

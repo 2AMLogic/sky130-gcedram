@@ -16,9 +16,30 @@ OWNED = re.compile(r"klt(?: sim)?: batch job (klt-sim-[0-9a-f]{12}) (?:launched;
 TERMINAL = {"done", "failed", "timeout", "cancelled"}
 ACTIVE = {"pending", "running", "interrupted"}
 SETTLED = TERMINAL | {"never-uploaded"}
-# klt 0.10.0 error codes raised before a submission can upload anything. Any
-# other failed attempt may have published a job, even one it never named.
-PRE_UPLOAD = {"outdir_locked"}
+CAPACITY_WAIT_S = 600
+SET_CAPTURE = "batch-set-submission.json"
+SUBMIT_HEADER = "campaign submission: "
+# The pinned transport prefixes errors with the operation it ran. Only
+# match the prefix, since stderr appended by the transport is arbitrary.
+INPUT_COPY_ERROR = re.compile(
+    r"^batch backend failed: aws s3 cp \([1-9]\d* input\(s\)\) "
+    r"(?:failed \(exit -?\d+\):|timed out after \d+(?:\.\d+)?s$|could not be spawned:)"
+)
+
+
+def settings(request: F.GridRequest, wait: int) -> dict:
+    return {"request_sha256": request.request_sha256, "netlist_sha256": request.netlist_sha256,
+            "capacity_wait_s": wait}
+
+
+@contextmanager
+def directory_lock(path: Path, mode: int):
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        fcntl.flock(fd, mode | fcntl.LOCK_NB)
+        yield fd
+    finally:
+        os.close(fd)
 
 
 @contextmanager
@@ -29,13 +50,10 @@ def request_lock(out: Path, *, shared: bool = False):
     path = out / "submit.lock"
     mode = (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB
     with ExitStack() as held:
-        fds = []
+        fds = [held.enter_context(directory_lock(out.parent, fcntl.LOCK_SH))]
         directory_only = shared and not path.exists()
         if directory_only or not shared:
-            fd = os.open(out, os.O_RDONLY | os.O_DIRECTORY)
-            held.callback(os.close, fd)
-            fcntl.flock(fd, mode)
-            fds.append(fd)
+            fds.append(held.enter_context(directory_lock(out, mode)))
         if not directory_only:
             handle = held.enter_context(path.open("rb" if shared else "a"))
             fcntl.flock(handle, mode)
@@ -63,7 +81,7 @@ def batch_set_entry(path: Path, out: Path, *, manifest: bool) -> dict | None:
     if not manifest and not raw.strip():
         return None
     work = out.parent.parent.resolve()
-    expected = work / "grid" / (out.name + ".json")
+    expected = (work / "grid" / (out.name + ".json")).resolve()
     directory = out.resolve()
     report = directory / "report.json"
     try:
@@ -92,11 +110,81 @@ def batch_set_entry(path: Path, out: Path, *, manifest: bool) -> dict | None:
         raise ValueError(f"{out.name}: invalid batch-set history in {path}: {exc}") from exc
 
 
+def read_set_capture(out: Path, request: F.GridRequest) -> dict | None:
+    path = out / SET_CAPTURE
+    if not path.exists():
+        return None
+    record = json.loads(path.read_bytes())
+    source = Path(record["request"])
+    if (Path(record["dir"]) != out.resolve() or source.parent.parent != out.parent.resolve()
+            or not re.fullmatch(r"grid-[0-9a-f]{32}", source.parent.name)
+            or source.resolve() != (out.parent.parent / "grid" / (request.stem + ".json")).resolve()
+            or record["settings"] != settings(request, record["settings"]["capacity_wait_s"])):
+        raise ValueError(f"{out.name}: batch-set capture belongs to another request or output directory")
+    return record
+
+
+def capacity_evidence(out: Path, request: F.GridRequest, job: str, aggregate: Path) -> dict:
+    """Recover settings only from the submission that named this job."""
+    capture = read_set_capture(out, request)
+    if capture:
+        manifest = batch_set_entry(out.parent / "set-manifest.json", out, manifest=True)
+        member = manifest or batch_set_entry(aggregate, out, manifest=False)
+        if member and member["request"] == capture["request"] and job in member["job_ids"]:
+            return {"invocation": capture, "member": member}
+    for log in out.glob("submit*.stderr.log"):
+        with log.open() as lines:
+            first = lines.readline()
+            if not first.startswith(SUBMIT_HEADER):
+                continue
+            for line in lines:
+                upload = UPLOADING.fullmatch(line.rstrip())
+                if upload and upload[1] == job:
+                    return {"settings": json.loads(first[len(SUBMIT_HEADER):]), "upload": upload[0]}
+    raise ValueError(f"{request.stem}: missing submission-time capacity wait evidence for {job}")
+
+
+def verified_wait(evidence: dict, request: F.GridRequest, job: str) -> int:
+    if "invocation" in evidence:
+        capture, member = evidence["invocation"], evidence["member"]
+        source = Path(capture["request"])
+        recorded = capture["settings"]
+        matched = (isinstance(member["job_ids"], list) and job in member["job_ids"] and member["request"] == capture["request"]
+                   and source.name == request.stem + ".json" and re.fullmatch(r"grid-[0-9a-f]{32}", source.parent.name)
+                   and Path(capture["dir"]) == source.parent.parent / request.stem
+                   and member.get("dir", capture["dir"]) == capture["dir"])
+    else:
+        recorded = evidence["settings"]
+        upload = UPLOADING.fullmatch(evidence["upload"])
+        matched = upload and upload[1] == job
+    if recorded != settings(request, CAPACITY_WAIT_S):
+        raise ValueError(f"{request.stem}: wrong inputs or capacity wait in submission settings")
+    if not matched:
+        raise ValueError(f"{request.stem}: capacity wait evidence belongs to another job")
+    return recorded["capacity_wait_s"]
+
+
+def stopped_before_publication(entry: dict) -> bool:
+    """Only the last error is available. klt uploads inputs before job.json."""
+    error = entry["error"]
+    if not isinstance(error, dict):
+        raise ValueError("invalid batch-set member error")
+    if error.get("code") == "outdir_locked":
+        return True
+    return error.get("code") is None and INPUT_COPY_ERROR.match(error.get("message", "")) is not None
+
+
 def batch_set_jobs(out: Path, request: F.GridRequest, aggregate: Path, kept: dict,
                    receipts: set[str]) -> tuple[set[str], int]:
     """Reconcile the manifest, aggregate and previously verified history for one member."""
     manifest = batch_set_entry(out.parent / "set-manifest.json", out, manifest=True)
     entry = batch_set_entry(aggregate, out, manifest=False)
+    capture = read_set_capture(out, request)
+    if capture:
+        if not (manifest or entry):
+            raise ValueError(f"{out.name}: missing native records for the captured batch-set submission")
+        if any(member["request"] != capture["request"] for member in (manifest, entry) if member):
+            raise ValueError(f"{out.name}: batch-set member conflicts with the captured submission")
     if manifest or entry:
         # klt 0.10.0 records paths, not input digests, in both set files.
         request.read_inputs(out.parent.parent / "grid")
@@ -110,9 +198,8 @@ def batch_set_jobs(out: Path, request: F.GridRequest, aggregate: Path, kept: dic
         required = kept["batch_set_attempts"]
     # Only the final attempt's error is kept. klt retries capacity refusals
     # alone, and those follow a named upload.
-    error = (entry or {}).get("error") or {}
     failed = bool(entry) and entry["status"] == "error" and not entry.get("report")
-    unpublished = failed and error.get("code") in PRE_UPLOAD
+    shards = {shard["job_id"] for shard in (entry or {}).get("shards") or ()}
     if manifest:
         named = set(manifest["job_ids"])
         count = manifest["attempts"]
@@ -120,6 +207,10 @@ def batch_set_jobs(out: Path, request: F.GridRequest, aggregate: Path, kept: dic
             raise ValueError(f"{out.name}: invalid batch-set attempt count")
         if manifest["status"] == "pass" and not named <= receipts:
             raise ValueError(f"{out.name}: batch-set return has no matching submission receipt")
+        # A legacy retry can be joined by a prior random job ID present
+        # in both native records. Relative paths and counts alone cannot.
+        same_run = capture is not None or bool(shards & named)
+        unpublished = failed and same_run and stopped_before_publication(entry)
         # On a successful retry klt replaces the manifest IDs with just
         # the reported job. The earlier IDs survive in aggregate shards.
         # Every attempt needs a named job, unless the final one is known
@@ -132,18 +223,21 @@ def batch_set_jobs(out: Path, request: F.GridRequest, aggregate: Path, kept: dic
         return history, required
 
     reported = set(entry["job_ids"])
-    ids = reported | {shard["job_id"] for shard in entry.get("shards") or ()}
+    ids = reported | shards
     if manifest:
         # A pre-launch error has no report. Its submitted jobs are
         # recorded in the manifest and the aggregate's shards instead.
         expected = reported if entry.get("report") else ids
-        if (entry["index"] != manifest["index"] or entry["status"] != manifest["status"]
+        if (entry["request"] != manifest["request"] or entry["index"] != manifest["index"]
+                or entry["status"] != manifest["status"]
                 or named != expected or len(ids) > max(count, len(named))):
             raise ValueError(f"{out.name}: batch-set aggregate conflicts with the manifest")
+    elif required and not history and ids and not capture:
+        raise ValueError(f"{out.name}: no manifest or saved job identifies the unnamed batch-set attempt")
     elif ids - receipts - history and len(ids) > required:
         raise ValueError(f"{out.name}: batch-set aggregate has no matching manifest or saved retry count")
-    elif failed and not unpublished:
-        required = max(required, 1)
+    elif failed:
+        required = max(required, len(ids) + 1)
     if not history <= ids or (entry.get("report") and not reported <= receipts):
         raise ValueError(f"{out.name}: batch-set aggregate conflicts with local job history")
     return ids, required
@@ -184,7 +278,7 @@ def submitted_jobs(out: Path, request: F.GridRequest, aggregate: Path,
         jobs.setdefault(job, None)
     if any(not isinstance(job, str) or not F.JOB_ID.fullmatch(job) for job in jobs):
         raise ValueError(f"invalid prior fleet job ID for {out.name}")
-    if remember and (jobs or required):
+    if remember and (jobs or required or ledger.exists()):
         staged = out / "owned-jobs.json.tmp"
         inventory = {**identity, "jobs": sorted(jobs), "batch_set": sorted(history),
                      "batch_set_attempts": required}
@@ -192,8 +286,8 @@ def submitted_jobs(out: Path, request: F.GridRequest, aggregate: Path,
         staged.replace(ledger)
     if len(history) < required:
         raise ValueError(f"{out.name}: batch-set may have published earlier jobs that its records here do not name; "
-                         "pass its aggregate report with --batch-set-report. If that does not name them, the request "
-                         "stays held until they are identified in the job store")
+                         "retain its manifest, aggregate and captured submission. An unnamed attempt needs "
+                         "request-bound evidence that it stopped before publishing job.json")
     markers = {p.name for p in (out / "settled-jobs").glob("*")}
     if extra := markers - jobs.keys():
         raise ValueError(f"{out.name}: settlement without job ownership: {sorted(extra)}")

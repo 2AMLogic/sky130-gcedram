@@ -31,8 +31,10 @@ import reduce_variant_results as D
 import extract_vth as EV  # noqa: E402
 import run_variants as RV  # noqa: E402
 import verify_worker_probes as W
+import fleet_attempts as FA
 import fleet_reports as FR  # noqa: E402
 import record_fleet_campaign  # noqa: E402
+import submit_fleet_set
 import variants as V  # noqa: E402
 
 VID = "attr_crbl_5f"  # any declared cold_fresh variant works for synthetic data
@@ -468,6 +470,7 @@ class WaveformCampaign(unittest.TestCase):
                 (member / "batch-receipt.json").write_text(json.dumps({
                     "job_id": job_id, "request_sha256": request.canonical_sha256,
                     "netlist_sha256": request.netlist_sha256}))
+                write_submit_log(member, request, job_id)
             output = root / "record"
             args = ["--run-id", "test", "--reports", str(root), "--out", str(output)]
             with mock.patch.object(F, "write_receipt", side_effect=OSError("publication interrupted")), \
@@ -663,7 +666,7 @@ class EvidenceRegistration(unittest.TestCase):
         C.fails.clear()
         self.res = res
 
-    def campaign(self, pin=None, change_report=None, change_submission=None):
+    def campaign(self, pin=None, change_report=None, change_submission=None, wait=600):
         C = self.C
         pin = pin or C.FORWARD_OPEN_PDKS
         C.FORWARD_DIR.mkdir()
@@ -684,7 +687,12 @@ class EvidenceRegistration(unittest.TestCase):
             receipt, zipped_receipt = gzipped(submission)
             receipt_name = f"{stem}/batch-receipt.json.gz"
             members.append((receipt_name, zipped_receipt))
+            capacity_name = f"{stem}/capacity.json.gz"
+            capacity, compressed = gzipped({"settings": FA.settings(request, wait), "upload": uploading(job)})
+            members.append((capacity_name, compressed))
             facts.append({"request": stem, "job_id": job, "netlist": request.netlist,
+                          "capacity_wait_s": 600, "capacity_evidence": {
+                              "name": capacity_name, "bytes": len(capacity), "sha256": FR.sha(capacity)},
                           "attempts": {job: "returned"}, "prior_records": [],
                           "submission": {"name": receipt_name, "bytes": len(receipt), "sha256": FR.sha(receipt)},
                           "request_sha256": request.request_sha256, "submitted_request_sha256": request.canonical_sha256,
@@ -829,6 +837,11 @@ class EvidenceRegistration(unittest.TestCase):
         self.campaign(change_submission=lambda s: s.update(request_sha256="0" * 64))
         self.checked(self.C.forward_campaign)
         self.refused("passes the worker gate for its grid units")
+
+    def test_receipt_wait_must_agree_with_archived_submission(self):
+        self.campaign(wait=0)
+        self.checked(self.C.forward_campaign)
+        self.refused("capacity wait")
 
     def test_relabelled_request_digest_is_refused(self):
         self.campaign()
@@ -1265,6 +1278,11 @@ def uploading(job):
     return f"klt: batch job {job} submitting to s3://<bucket>/jobs/{job}"
 
 
+def write_submit_log(out, request, job, wait=600):
+    header = FA.SUBMIT_HEADER + json.dumps(FA.settings(request, wait))
+    (out / "submit1.stderr.log").write_text(header + "\n" + uploading(job) + "\n")
+
+
 class FleetCampaignSubmit(unittest.TestCase):
     """Exercise the blocking client, cancellation and restart against a local executable."""
 
@@ -1396,6 +1414,11 @@ class FleetCampaignSubmit(unittest.TestCase):
             (out / "report.json").write_text(json.dumps(report))
             (out / "batch-receipt.json").write_text(json.dumps(receipt))
         finished, _ = self.batch_set_return(job)
+        inputs = self.out.parent / ("grid-" + "1" * 32)
+        inputs.symlink_to(self.campaign.grid)
+        finished["request"] = str(inputs / (self.stem + ".json"))
+        (self.out / FA.SET_CAPTURE).write_text(json.dumps({
+            "settings": FA.settings(self.request, 600), "dir": str(self.out), "request": finished["request"]}))
         retry, _ = self.batch_set_return(retried, stem=other.stem, index=1, earlier=[facts_job(19)])
         manifest = self.write_manifest(finished, retry)
         self.campaign.aggregate.touch()
@@ -1417,6 +1440,101 @@ class FleetCampaignSubmit(unittest.TestCase):
         entry.update(job_ids=[], report=None, shards=[{"job_id": j} for j in jobs],
                      error={"message": "fixture", "code": code})
         return manifest, entry
+
+    def captured_set(self, manifest, member, wait=600):
+        # Emulate the pinned CLI's files at the process boundary. Derive the
+        # observed wait from argv, independently of the evidence writer.
+        artifacts = self.home / "template-artifacts"
+        self.out.rename(artifacts)
+
+        def native(cmd, *, stdout, pass_fds):
+            self.assertEqual(int(cmd[cmd.index("--wait-for-capacity") + 1]), wait)
+            source = cmd[cmd.index("--batch-set") + 1]
+            self.assertEqual(Path(source).resolve(), Path(manifest["request"]))
+            self.assertEqual(Path(cmd[cmd.index("-o") + 1]), self.out.parent)
+            self.write_manifest(manifest | {"request": source})
+            stdout.write(json.dumps({"schema_version": 1, "requests": [member | {"request": source}]}).encode())
+            return subprocess.CompletedProcess(cmd, 0 if member["status"] == "pass" else 1)
+        with mock.patch.object(FA, "CAPACITY_WAIT_S", wait), mock.patch.object(subprocess, "run", side_effect=native):
+            rc = submit_fleet_set.submit_set(self.home, {self.stem: self.request}, self.klt, 1)
+        for path in artifacts.iterdir():
+            path.rename(self.out / path.name)
+        return rc
+
+    def test_foreign_relative_lock_error_cannot_release_an_unnamed_upload(self):
+        manifest, ambiguous = self.failed_member(attempts=1, jobs=[], code=None)
+        manifest["request"] = ambiguous["request"] = "grid/" + self.stem + ".json"
+        manifest["dir"] = "results/" + self.stem
+        self.write_manifest(manifest)
+        other = self.home / "another-run"
+        other.mkdir()
+        self.campaign.aggregate = other / "campaign.json"
+        locked = ambiguous | {"error": {"code": "outdir_locked", "message": f"output directory '{other}' is owned"}}
+        self.campaign.aggregate.write_text(json.dumps({"schema_version": 1, "requests": [locked]}))
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text(), "")
+        # Even a subsequent valid return cannot cover the unaccounted attempt.
+        job = facts_job(71)
+        report, receipt = self.native_return(self.request, job)
+        (self.out / "report.json").write_text(json.dumps(report))
+        (self.out / "batch-receipt.json").write_text(json.dumps(receipt))
+        write_submit_log(self.out, self.request, job)
+        with self.assertRaisesRegex(ValueError, "earlier jobs"):
+            record_fleet_campaign.report_facts(self.out / "report.json", self.request, aggregate=self.campaign.aggregate)
+        # The saved count alone cannot join an unrelated passing aggregate
+        # to the unnamed attempt if the manifest is later unavailable.
+        (self.out.parent / "set-manifest.json").unlink()
+        _, passed = self.batch_set_return(job)
+        self.campaign.aggregate.write_text(json.dumps({"schema_version": 1, "requests": [passed]}))
+        self.assertEqual(self.drive(), [self.stem])
+        with self.assertRaises(ValueError):
+            record_fleet_campaign.report_facts(self.out / "report.json", self.request, aggregate=self.campaign.aggregate)
+
+    def test_captured_input_copy_failure_allows_one_replacement(self):
+        manifest, entry = self.failed_member(attempts=1, jobs=[], code=None)
+        entry["error"]["message"] = "batch backend failed: aws s3 cp (3 input(s)) failed (exit 1): transfer interrupted"
+        self.assertEqual(self.captured_set(manifest, entry), 1)
+        self.assertEqual(self.drive(), [])
+        self.assertEqual(self.drive(), [])
+        self.assertEqual(self.calls.read_text().count("submit "), 1)
+        facts, _ = record_fleet_campaign.report_facts(self.out / "report.json", self.request)
+        self.assertEqual(facts["capacity_wait_s"], 600)
+
+    def test_captured_lost_job_ack_is_held_even_with_an_input_copy_diagnostic(self):
+        manifest, entry = self.failed_member(attempts=1, jobs=[], code=None)
+        entry["error"]["message"] = ("batch backend failed: aws s3 cp (job.json) failed (exit 1): "
+                                     "batch backend failed: aws s3 cp (3 input(s)) failed (exit 1): timeout")
+        self.assertEqual(self.captured_set(manifest, entry), 1)
+        self.assertEqual(self.drive(), [self.stem])
+        # Substitute another completed run's aggregate, for the same request.
+        foreign = entry | {"error": {"code": "outdir_locked", "message": "locked"}}
+        self.campaign.aggregate.write_text(json.dumps({"schema_version": 1, "requests": [foreign]}))
+        self.assertEqual(self.drive(), [self.stem])
+        self.assertEqual(self.calls.read_text(), "")
+
+    def test_zero_wait_set_return_and_missing_settings_cannot_be_published(self):
+        job = facts_job(70)
+        manifest, entry = self.batch_set_return(job)
+        self.assertEqual(self.captured_set(manifest, entry, wait=0), 0)
+        report, receipt = self.native_return(self.request, job)
+        (self.out / "report.json").write_text(json.dumps(report))
+        (self.out / "batch-receipt.json").write_text(json.dumps(receipt))
+        for missing in (False, True):
+            if missing:
+                (self.out / FA.SET_CAPTURE).unlink()
+                write_submit_log(self.out, self.request, facts_job(99))  # another invocation's 600s
+                (self.out / "settled-jobs").mkdir(exist_ok=True)
+                (self.out / "settled-jobs" / facts_job(99)).write_text("failed\n")
+            self.assertEqual(self.drive(), [self.stem])
+            output = self.home / "record"
+            jobs = {self.stem: record_fleet_campaign.jobs_by_request()[self.stem]}
+            with mock.patch.object(record_fleet_campaign, "jobs_by_request", return_value=jobs), \
+                    contextlib.redirect_stderr(io.StringIO()) as err:
+                args = ["--run-id", "test", "--reports", str(self.out.parent), "--out", str(output)]
+                self.assertEqual(record_fleet_campaign.main(args), 1)
+                self.assertIn("capacity wait", err.getvalue())
+            self.assertFalse(output.exists())
+            self.assertEqual(self.calls.read_text(), "")
 
     def test_unacknowledged_batch_set_upload_is_held(self):
         manifest, entry = self.failed_member(attempts=1, jobs=[], code=None)
@@ -1685,6 +1803,7 @@ class FleetCampaignSubmit(unittest.TestCase):
         job = facts_job(50)
         receipt = json.loads((self.home / "receipt-template.json").read_text()) | {"job_id": job}
         (self.out / "batch-receipt.json").write_text(json.dumps(receipt))
+        write_submit_log(self.out, self.request, job)
         return job
 
     def test_conflicting_receipt_without_report_preserves_ownership_and_blocks_dispatch(self):
