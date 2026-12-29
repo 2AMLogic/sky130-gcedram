@@ -80,18 +80,11 @@ PDK_INSTALL_HINT = (
 # Canonical supply pair for every bench under sim/ -- the same
 # consolidation issue #37 did for the PDK pin, applied to the next
 # spec-derived constant of that class (out of what were previously 20
-# independently hand-maintained copies in five spellings). `VDD_V` quotes
-# spec/operating-range-decision-PROPOSED.md:130 ("Proposed interval:
-# junction temperature 27 C to 125 C at `VDD` = 1.8 V") and :148 ("the
-# grid is `VDD` = 1.8 V only"); both carried no ratified status until the
-# operating-range record's ratification, which this single edit point is
-# what kept from being twenty hand-maintained flips. `DELTA_V_V` is the retention-derivation
-# half-supply margin, ASSUMED exactly as the spec states it
-# (spec/operating-range-decision-PROPOSED.md:19: "`delta_V` = `VDD`/2 =
-# 0.9 V ASSUMED"; spec/retention-refresh-budget.md:266 keeps it an open
-# ASSUMPTION). Stored levels that merely coincide with 0.9 V (an aged
-# stored-'1' grid point, a refreshed-cell pre-read level) are deliberately
-# NOT derived from DELTA_V_V -- a level is not the threshold.
+# independently hand-maintained copies in five spellings). VDD_V is the
+# sole supply simulated in spec/operating-range-decision-PROPOSED.md §6.
+# DELTA_V_V is the allowable voltage drop assumed by the retention
+# derivation (spec/retention-refresh-budget.md §3). The absolute 0.9 V
+# stored-level check in the operating-range record is a separate quantity.
 VDD_V = 1.8
 DELTA_V_V = VDD_V / 2
 
@@ -475,17 +468,11 @@ def worker_pdk_stamp_problems(rep: dict, expected: str = PDK_OPEN_PDKS_COMMIT) -
 # Evidence-summary preamble (issue #292) -- the spec-derived status/scope
 # literals and the klt provenance envelope that the sim/*/analyze_*.py
 # summaries re-spelled inline, eight copies across two drift-grown spellings.
-# The operating-range decision record was ratified by the two-key process
-# (ratification/ee-key/, ratification/market-key/); the operator's merge of
-# the ratification PR is the act of ratification. The constants keep the
-# names issue #305 single-sourced (renaming them would churn every bench's
-# analyzer for zero emitted-byte change); their VALUES are what flipped --
-# freshly emitted evidence now carries the ratified status. The
-# HISTORICAL_* pair below is what every summary committed before the flip
-# carries forever (sim/ results are append-only) and what replay tests
-# inject to reproduce those summaries byte-for-byte. The emitted bytes are
-# pinned by each bench's committed summary (sim/check_append_only.py), so
-# key spellings and field order here are contract, not style.
+# PR #390 stages the defaults for new evidence on the operator's ratification
+# merge. Running an analyzer in the PR checkout previews those defaults.
+# Section 9 of spec/operating-range-decision-PROPOSED.md records key review.
+# The historical pair reproduces committed pre-ratification summaries
+# byte-for-byte (sim/check_append_only.py).
 # --------------------------------------------------------------------------
 
 PROPOSED_RANGE_STATUS = "OPERATING_RANGE_RATIFIED"

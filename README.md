@@ -40,7 +40,8 @@ The operator ruling on [#24](https://github.com/2AMLogic/sky130-gcedram/issues/2
 (2026-10-08, outcome C) is that the block carries a restricted
 operating-temperature range. The one canonical wording of that restriction is
 [`spec/operating-range-decision-PROPOSED.md`](spec/operating-range-decision-PROPOSED.md);
-it is **ratified**, and this README does not restate it. This
+its status changes from proposed to ratified only on the operator's merge
+of [PR #390](https://github.com/2AMLogic/sky130-gcedram/pull/390). This
 macro is not a drop-in SRAM replacement.
 
 **Built agent-native.** Every specification, decision record, testbench, and
@@ -92,7 +93,7 @@ chain and rationale: [`spec/retention-refresh-budget.md`](spec/retention-refresh
 | Refresh budget | Refresh interval ≤ **~5.03 µs** (worst case, 2x margin assumption); bandwidth-overhead formula ratified, numeric percentage pending array/periphery design. See [`spec/retention-refresh-budget.md`](spec/retention-refresh-budget.md) § 7. |
 | Supply | sky130 standard 1.8 V core; boosted wordline is a design decision to record |
 | Density vs SRAM | Must beat a 6T SRAM bitcell on area to justify existing. Comparison against public [OpenRAM](https://openram.org/)/sky130 SRAM cell data performed: see [`spec/density-vs-sram.md`](spec/density-vs-sram.md) (decision issue #100) |
-| Temperature range | **Restricted (outcome C, #24, 2026-10-08); not the full model-corner range.** Wording lives only in [`spec/operating-range-decision-PROPOSED.md`](spec/operating-range-decision-PROPOSED.md) — ratified. Evidence: [`sim/loaded-column/cold-corner/`](sim/loaded-column/cold-corner/README.md). Retention claims at worst case, never typical. |
+| Temperature range | **Restricted (outcome C, #24, 2026-10-08); not the full model-corner range.** The [operating-range record](spec/operating-range-decision-PROPOSED.md) gives the claim and its ratification status. Evidence: [`sim/loaded-column/cold-corner/`](sim/loaded-column/cold-corner/README.md). Retention claims at worst case, never typical. |
 
 Maturity ladder: retention study → spec ratified → bitcell + array simulated
 across PVT → sense/refresh periphery → layout DRC/LVS-clean → post-layout
@@ -100,7 +101,7 @@ re-verification → shuttle seat → measured silicon. **Current position: the
 bitcell is simulated across PVT (write/read/hold) and laid out DRC-clean
 with a matching LVS, but its loaded-column read does not hold over the full
 temperature range, so any operating-range claim is restricted as described
-in the ratified
+in the
 [operating-range record](spec/operating-range-decision-PROPOSED.md). The open
 frontier is the macro: array, sense amplifier and refresh-controller design
 ([#24](https://github.com/2AMLogic/sky130-gcedram/issues/24)), then

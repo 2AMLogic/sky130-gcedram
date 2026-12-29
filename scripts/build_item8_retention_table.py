@@ -27,7 +27,6 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 from _evidence_common import (
-    HISTORICAL_PROPOSED_RANGE_STATUS,
     PROPOSED_RANGE_STATUS,
     NGSPICE_VERSION_PIN,
     PDK_OPEN_PDKS_COMMIT,
@@ -1365,7 +1364,7 @@ def build_evidence(repo: Path) -> dict[str, Any]:
                 "category": "pattern_corner_and_mismatch_coverage",
                 "summary": (
                     "-40 C is untested in both aged-read and closed-loop-refresh (confined to the "
-                    f"{RANGE_LABEL} 27/125 C restricted range in spec/operating-range-decision-PROPOSED.md). Aged-read stops at "
+                    "27/125 C endpoints in spec/operating-range-decision-PROPOSED.md). Aged-read stops at "
                     "12 us with no failure boundary observed, has a degenerate selected-row axis under lumped C_RBL, "
                     "and covers only 4 starting neighbour patterns. Closed-loop-refresh covers 8 patterns over a finite "
                     "10-cycle horizon and already fails 6/32 main rows at cycle 1 at sf/125 C at the ratified 5.03 us "
@@ -1377,18 +1376,15 @@ def build_evidence(repo: Path) -> dict[str, Any]:
                 "category": "unratified_macro_pass_criteria",
                 "summary": (
                     "All macro-level thresholds in spec/macro-pass-conditions-PROPOSED.md (rows 2a-2e, 3a-3c, 6a-6d) "
-                    "remain PROPOSED, NOT RATIFIED; the operating-range restriction in "
-                    f"spec/operating-range-decision-PROPOSED.md is {RANGE_LABEL}. Restore threshold selection (0.90/0.95/0.98 of sn_ref for rows 3c/6c) "
+                    f"remain PROPOSED, NOT RATIFIED. This checkout labels new evidence {PROPOSED_RANGE_STATUS}. "
+                    "The operating-range decision takes effect on the operator's merge of #390 "
+                    "(spec/operating-range-decision-PROPOSED.md). Restore threshold selection (0.90/0.95/0.98 of sn_ref for rows 3c/6c) "
                     "is open in #578, row 2d sampling and macro pattern coverage (Q9) are open in #581, and full-macro "
                     "post-layout PVT signoff is tracked in #24."
                 ),
             },
         ],
     }
-
-
-# Label for spec/operating-range-decision-PROPOSED.md, following the single-sourced evidence status.
-RANGE_LABEL = "PROPOSED, NOT RATIFIED" if PROPOSED_RANGE_STATUS == HISTORICAL_PROPOSED_RANGE_STATUS else "RATIFIED"
 
 
 def _fmt_sci(val: float | None) -> str:
@@ -1414,8 +1410,9 @@ def render_markdown(data: dict[str, Any]) -> str:
         "> `scripts/build_item8_retention_table.py` (issue #603, part of tracker #13).",
         "> Read-only replay: **no new simulation was run, no spec decision was resolved, and no",
         "> signoff citation was added.** All thresholds in `spec/macro-pass-conditions-PROPOSED.md`",
-        "> remain **PROPOSED, NOT RATIFIED** (provisional). The operating-range restriction in",
-        f"> `spec/operating-range-decision-PROPOSED.md` is **{RANGE_LABEL}**.",
+        "> remain **PROPOSED, NOT RATIFIED** (provisional). The separate",
+        "> [operating-range decision](../spec/operating-range-decision-PROPOSED.md)",
+        "> takes effect only on the operator's ratification merge.",
         "",
         "**Core distinction:** A single-cell retention time cannot establish a working refresh interval",
         "for a macro. Isolated-cell decay, single-shot loaded-column aged reads, and repeated closed-loop",
@@ -1619,7 +1616,7 @@ def render_markdown(data: dict[str, Any]) -> str:
             f"- Loading & circuit: 4-row column (ASSUMPTION), `C_RBL = {col['loading']['c_rbl_ff']:.6f}` fF (extracted 4-row worst total), `C_SN = {col['loading']['c_sn_ff_array_min_wiring']:.6f}` fF (extracted array-min wiring), `VRBL = {col['loading']['vrbl_v']}` V, `VREF = {col['loading']['vrbl_v'] - col['loading']['dvref_v']:.1f}` V (`dVref = {col['loading']['dvref_v']}` V ASSUMPTION), ideal drivers and 100 ohm precharge switch, no mismatch. Selected rows `0..3` ({col['loading']['selected_row_axis_note']}); neighbour patterns `{', '.join(col['loading']['neighbour_patterns'])}`; tested ages `{col['loading']['ages_ns']}` ns.",
             f"- Read criterion: {col['criterion']}.",
             f"- Controls: zero-hold (5 ns) ok all corners = `{col['zero_hold_control_ok_all_corners']}`; weak-write negative control (`wl = 0.55` V, 2 pts/corner) detected all corners = `{col['negative_control_detected_all_corners']}`.",
-            f"- **Untested conditions:** `-40` C (0 points tested; sits outside the 27/125 C range of `spec/operating-range-decision-PROPOSED.md`, {RANGE_LABEL}) and hold ages `> 12000` ns (no failure boundary observed on the tested grid).",
+            "- **Untested conditions:** `-40` C (0 points tested, outside the 27/125 C endpoints of `spec/operating-range-decision-PROPOSED.md`) and hold ages `> 12000` ns (no failure boundary observed on the tested grid).",
             "",
             "| Corner | Temp (C) | Main pts | Written `V(sn)` min `'1'` (V) | Pre-read `V(sn)` min `<= 5.03` us (V) | Max droop `<= 5.03` us (V) | Pre-read `V(sn)` min at 12 us (V) | Max droop at 12 us (V) | Worst stored-`'1'` `din` / `dend` (V) | Sampled `last_resolving_age` (ns) | Sampled `first_failing_age` (ns) | Failing pts (`<= 5.03` us / total) | Weak-write control detected |",
             "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- | ---: | --- | --- | --- |",
