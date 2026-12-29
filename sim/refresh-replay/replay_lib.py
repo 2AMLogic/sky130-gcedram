@@ -11,6 +11,10 @@
 * mutations (negative controls): drop or shorten the write-back strobes
 * failure_reason(): the single source of the committed failure-verdict vocabulary shared by the two
   refresh-replay analyzers (analyze_init_control's ``outcome`` field, analyze_rwl_driver_sweep's ``failure_reason``)
+* inst_lines() / ic_tokens() / split_inst_lines() + SRC_PREFIXES / SRC_NODE_MAP: deck-instance parsing of the
+  declared-change-only verifiers (gen_init_control, gen_rwl_driver_sweep)
+* pattern_key(), compare_prior_results() and open_run() / write_points_csv() / write_summary_json(): the per-pattern
+  key, the prior-run reproduction comparison and the run-directory I/O shared by the three analyzers (issue #459)
 
 Conventions (ASSUMPTIONS, declared): one cycle = 1 ns; an edge at time T starts a TEDGE (0.1 ns) linear
 ramp at T (same convention as sim/refresh-op, so the baseline is matched); edges at exactly t = 0 set the
@@ -18,6 +22,7 @@ initial PWL value (no ramp).
 """
 from __future__ import annotations
 
+import argparse
 import re
 import sys
 from pathlib import Path
@@ -28,7 +33,9 @@ from pathlib import Path
 # setup, so it resolves sim/ on sys.path here rather than assuming the
 # importer did it (test_*.py put only this directory on the path).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from _evidence_common import VDD_V  # noqa: E402
+from _evidence_common import VDD_V, load_json  # noqa: E402
+from _evidence_common import check_new_outputs, write_summary_json  # noqa: E402
+from _evidence_common import write_dict_csv as write_points_csv  # noqa: E402
 
 T_EDGE_NS = 0.1
 SIGNALS = ["pre_en", "rwl_sel", "sense_en", "wwl_en", "bl_drive", "busy", "done"]
@@ -279,6 +286,12 @@ def digital_duration(trace: dict) -> dict:
 
 
 # ---- deck-instance parsing shared by the declared-change-only verifiers (gen_init_control, gen_rwl_driver_sweep) ----
+# the six PWL control sources every instance carries (gen_refresh_replay.build_netlist) and the circuit node each one drives;
+# venb_ is the latch-header half of the enable (the exact complement of ven_), so it has no node of its own in PIN_MAP
+SRC_PREFIXES = ("vctl_", "vrs_", "ven_", "venb_", "vww_", "vwc_")
+SRC_NODE_MAP = {"vctl_": "ctl", "vrs_": "rwls", "ven_": "en", "vww_": "wwl", "vwc_": "wbc"}
+
+
 def inst_lines(deck: str, name: str) -> list[str]:
     rx = re.compile(r"(?<=_)" + re.escape(name) + r"(?:_\d+)?(?![A-Za-z0-9_])")
     return [ln.replace(name, "@") for ln in deck.splitlines() if rx.search(ln) and not ln.startswith(("*", ".ic"))]
@@ -295,6 +308,24 @@ def ic_tokens(deck: str, name: str) -> dict:
                 if nrx.search(node):
                     out[node.replace(name, "@")] = val
     return out
+
+
+def split_inst_lines(lines: list[str], extra_prefixes=()) -> tuple[dict[str, str], dict[str, str], list[str]]:
+    """Split an instance's deck lines by name prefix -> ``(sources, extra, other)``.
+
+    ``sources``: the control-source line per ``SRC_PREFIXES``; ``extra``: the line per ``extra_prefixes`` (the init-control
+    preparation driver's ``vpw_`` / ``vpc_`` / ``spw_``); ``other``: every remaining line, deck order kept.
+    """
+    src, extra, other = {}, {}, []
+    for ln in lines:
+        pre = ln.split("_", 1)[0] + "_"
+        if pre in SRC_PREFIXES:
+            src[pre] = ln
+        elif pre in extra_prefixes:
+            extra[pre] = ln
+        else:
+            other.append(ln)
+    return src, extra, other
 
 
 # ---- failure-verdict classifier shared by the refresh-replay analyzers (analyze_init_control, analyze_rwl_driver_sweep) ----
@@ -316,3 +347,96 @@ def failure_reason(sim_ok: bool, sense: bool, r1_ok: bool, r0_ok: bool) -> str:
     if not r0_ok:
         return "stored0_above_50mV"
     return "pass"
+
+
+# ---- analyzer helpers shared by analyze_refresh_replay / analyze_init_control / analyze_rwl_driver_sweep (issue #459) ----
+def pattern_key(kind: str, sn: float) -> str:
+    """Key of every per-pattern dict in the analyzers' results and ``points.csv`` (``op1_0.9``, ``op1_1``, ``op0_-0.1``): a
+    committed summary-key spelling, so the three benches cannot drift apart on it."""
+    return f"{kind}_{sn:g}"
+
+
+# recorded runs the reproduction checks compare a fresh analysis against (committed; append-only)
+PRIOR_131_SUMMARY = Path(__file__).resolve().parent / "results" / "20261010T130000Z" / "summary.json"
+PRIOR_134_SUMMARY = Path(__file__).resolve().parent / "driver_sweep_results" / "20261010T141816Z" / "summary.json"
+
+
+def _max_abs_diff(cur: float, now: dict, recorded: dict) -> float:
+    """Largest |recorded - now| over the keys both pattern dicts carry as a value (None on either side is not comparable)."""
+    for k, v in now.items():
+        pv = recorded.get(k)
+        if pv is not None and v is not None:
+            cur = max(cur, abs(pv - v))
+    return cur
+
+
+def compare_prior_results(results: list[dict], prior_results: list[dict], *, select, prior_variant: dict | None = None,
+                          verdict_keys=(), flag_only_keys=(), optional_keys=(), missing: str = "missing",
+                          extra_diff: tuple[str, str] | None = None, extra_when=None) -> dict:
+    """Ingredients of a prior-run reproduction check: this run's ``results`` against a recorded run's ``results``.
+
+    Every record with ``select(r)`` is looked up in ``prior_results`` by (corner, temp_c, variant) -- the variant mapped
+    through ``prior_variant`` when the recorded run named it differently. A record without a counterpart is one
+    ``what=missing`` mismatch. For a matched pair, in this order: each ``verdict_keys`` entry that differs is a mismatch
+    carrying ``now`` / ``recorded``; each ``flag_only_keys`` entry that differs is a mismatch naming the key only; each
+    ``optional_keys`` entry the RECORDED record carries that differs is a key-only mismatch too. Then the largest
+    |now - recorded| over the patterns of ``snend_by_pattern_v``, and -- over the records where ``extra_when(r)`` holds --
+    the same for ``extra_diff = (now key, recorded key)``.
+
+    Returns the unrounded ingredients ``compared``, ``mismatches``, ``max_abs_snend_diff_v``, ``extra_max_abs_diff_v``; each
+    analyzer rounds, applies its own tolerance and emits its own committed summary keys and ``missing`` spelling.
+    """
+    prior = {(r["corner"], r["temp_c"], r["variant"]): r for r in prior_results}
+    mism: list[dict] = []
+    md = mp = 0.0
+    n = 0
+    for r in results:
+        if not select(r):
+            continue
+        p = prior.get((r["corner"], r["temp_c"], prior_variant[r["variant"]] if prior_variant else r["variant"]))
+        n += 1
+        where = dict(corner=f"{r['corner']}/{r['temp_c']}", variant=r["variant"])
+        if p is None:
+            mism.append(dict(where, what=missing))
+            continue
+        for w in verdict_keys:
+            if r[w] != p[w]:
+                mism.append(dict(where, what=w, now=r[w], recorded=p[w]))
+        for w in flag_only_keys:
+            if r[w] != p[w]:
+                mism.append(dict(where, what=w))
+        for w in optional_keys:
+            if w in p and r.get(w) != p[w]:
+                mism.append(dict(where, what=w))
+        md = _max_abs_diff(md, r["snend_by_pattern_v"], p["snend_by_pattern_v"])
+        if extra_diff and extra_when(r):
+            mp = _max_abs_diff(mp, r[extra_diff[0]], p[extra_diff[1]])
+    return dict(compared=n, mismatches=mism, max_abs_snend_diff_v=md, extra_max_abs_diff_v=mp)
+
+
+# ---- run-directory I/O shared by the analyzers' main() (append-only: an existing points.csv / summary.json is never overwritten) ----
+def open_run(argv: list[str] | None = None, description: str = "", *, out_dir_help: str | None = None):
+    """Shared analyzer prologue -> ``(manifest, consistency_check, report, points_csv, summary_json)``, or None when refused.
+
+    Parses ``run_dir`` and ``--report`` (default ``<run_dir>/klt_report.json.gz``). ``--out-dir`` is offered only when its
+    ``out_dir_help`` is given: that analyzer writes into ``--out-dir`` or the run directory and creates it if absent; the
+    analyzer without it writes into the run directory and never creates one. Both refuse to overwrite an existing
+    ``points.csv`` / ``summary.json`` in the output directory -- None is returned after the refusal is printed on stderr,
+    so the caller exits 2 -- then the run's ``manifest.json``, ``consistency_check.json`` and report are loaded.
+    """
+    ap = argparse.ArgumentParser(description=description)
+    ap.add_argument("run_dir", type=Path)
+    ap.add_argument("--report", type=Path, default=None, help="default: <run_dir>/klt_report.json.gz")
+    if out_dir_help is not None:
+        ap.add_argument("--out-dir", type=Path, default=None, help=out_dir_help)
+    a = ap.parse_args(argv)
+    rd = a.run_dir
+    out = rd
+    if out_dir_help is not None:
+        out = a.out_dir or rd
+        out.mkdir(parents=True, exist_ok=True)
+    pts, summ = out / "points.csv", out / "summary.json"
+    if not check_new_outputs(pts, summ):
+        return None
+    man, check, rep = load_json(rd / "manifest.json"), load_json(rd / "consistency_check.json"), load_json(a.report or rd / "klt_report.json.gz")
+    return man, check, rep, pts, summ

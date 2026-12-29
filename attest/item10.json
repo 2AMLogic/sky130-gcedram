@@ -2,7 +2,7 @@
   "schema_version": 1,
   "kind": "t1-attestation-inventory",
   "t1_item": 10,
-  "description": "Repo hygiene for both partitions: README, LICENSE, the spec index and PDK pin, the evidence-checks.yml and signoff.yml commands (stdlib checks and klt DRC/LVS freshness), and the digital regression entry points (digital-regressions.yml, run_digital_regressions.sh, digital/ci/README.md) inventoried by content hash only; the ~17 min digital run is not a graded command.",
+  "description": "Repo hygiene for both partitions: README, LICENSE, the spec index and PDK pin, the commands of evidence-checks.yml (every test_*.py suite scripts/run_evidence_checks.py discovers plus its standalone checks, kept complete by scripts/tests/test_item10_inventory.py) and of signoff.yml (klt DRC/LVS freshness), and the digital regression entry points (digital-regressions.yml, run_digital_regressions.sh, digital/ci/README.md) inventoried by content hash only; the ~17 min digital run is not a graded command.",
   "hygiene": [
     "README.md",
     "LICENSE",
@@ -50,11 +50,51 @@
       ]
     },
     {
+      "name": "Cold-read variant campaign tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-read/test_cold_read.py"
+      ]
+    },
+    {
+      "name": "Row 2c latch-decision grade at the cold-read vwl_2p0 levels tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-stage/cold-latch/test_cold_latch.py"
+      ]
+    },
+    {
+      "name": "Boosted write-wordline rail-cost probe and estimate tests",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/cold-read/rail-cost/test_rail_cost.py"
+      ]
+    },
+    {
       "name": "Sense-stage checks",
       "argv": [
         "python3",
         "-I",
         "sim/sense-stage/test_sense_stage.py"
+      ]
+    },
+    {
+      "name": "Row 2e design-variant campaign (issue #507) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
+      ]
+    },
+    {
+      "name": "Refresh-overhead reduction study (issue #618) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/refresh-reduction/test_study.py"
       ]
     },
     {
@@ -127,6 +167,14 @@
         "python3",
         "-I",
         "sim/sense-mismatch/test_sense_mismatch.py"
+      ]
+    },
+    {
+      "name": "Operating-point-start sense re-run (issue #501) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/sense-opstart/test_sense_opstart.py"
       ]
     },
     {
@@ -283,6 +331,86 @@
       ]
     },
     {
+      "name": "Aged-read (issue #94) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/aged-read/test_aged_read.py"
+      ]
+    },
+    {
+      "name": "Bitcell-transient generator / reducer (issue #182) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/bitcell-transient/test_gen_bitcell_transient.py"
+      ]
+    },
+    {
+      "name": "Closed-loop-refresh (issue #147) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/closed-loop-refresh/test_closed_loop.py"
+      ]
+    },
+    {
+      "name": "Extracted-CRBL column (issue #88) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/extracted-crbl/test_column_klt.py"
+      ]
+    },
+    {
+      "name": "Loaded-column compare_pins equivalence (issue #400) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/loaded-column/test_compare_pins.py"
+      ]
+    },
+    {
+      "name": "Item-10 inventory completeness (every evidence-runner command graded, issue #414)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_item10_inventory.py"
+      ]
+    },
+    {
+      "name": "Evidence-runner scratch-git-repo fixture suite (issue #415)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_run_evidence_checks.py"
+      ]
+    },
+    {
+      "name": "PEX schematic-vs-extracted retention (issue #383) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "sim/pex_bitcell_array/test_pex_bitcell_array.py"
+      ]
+    },
+    {
+      "name": "Item-8 retention evidence table reducer and fixture checks (issue #603)",
+      "argv": [
+        "python3",
+        "-I",
+        "scripts/tests/test_item8_retention_table.py"
+      ]
+    },
+    {
+      "name": "Routed controller netlist has a passing gate-level replay (issue #619)",
+      "argv": [
+        "python3",
+        "-I",
+        "digital/control-integration/test_routed_replay.py"
+      ]
+    },
+    {
       "name": "klt drc --check gain_cell_2t.drc.result.json",
       "argv": [
         "klt",
@@ -321,6 +449,36 @@
         "gain_cell_2t_array.lvs.result.json"
       ],
       "cwd": "layout"
+    },
+    {
+      "name": "klt drc --check sense_latch.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "sense_latch.drc.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt lvs --check sense_latch.lvs.result.json",
+      "argv": [
+        "klt",
+        "lvs",
+        "--check",
+        "sense_latch.lvs.result.json"
+      ],
+      "cwd": "layout"
+    },
+    {
+      "name": "klt drc --check gc_ctrl_top.drc.result.json",
+      "argv": [
+        "klt",
+        "drc",
+        "--check",
+        "gc_ctrl_top.drc.result.json"
+      ],
+      "cwd": "digital/control-integration/pnr"
     }
   ]
 }

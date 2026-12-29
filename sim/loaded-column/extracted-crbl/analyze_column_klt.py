@@ -42,7 +42,9 @@ LC_DIR = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(LC_DIR))
 sys.path.insert(0, str(LC_DIR / "cold-corner"))
+sys.path.insert(0, str(LC_DIR.parent))
 import analyze_variants as AV  # noqa: E402  (cold-corner criteria + evaluate_point)
+from _evidence_common import check_new_outputs, load_json, sha256_hex, write_summary_json  # noqa: E402
 import gen_column_klt as G  # noqa: E402
 import run_loaded_column as R  # noqa: E402
 import variants as VV  # noqa: E402
@@ -114,7 +116,7 @@ def detect_era(reports: list[dict]) -> str:
         for rep in reports:
             vid, age = report_name(rep)
             deck = G.era_decks(era) / f"{vid}_{age}.spice"
-            ok = ok and deck.is_file() and sha256(deck) == rep.get("environment", {}).get("netlist_sha256")
+            ok = ok and deck.is_file() and sha256_hex(deck) == rep.get("environment", {}).get("netlist_sha256")
         if ok:
             return era
     return "p244"
@@ -148,7 +150,7 @@ def case_rows(rep: dict, run_id: str, era: str = "p244") -> list[dict]:
                 "sel_row": str(sel), "stored_value": str(bits[sel]),
                 "pattern_rows3210": "".join(str(bits[r]) for r in reversed(range(G.N_ROWS))),
                 "other_rows_pattern": "".join(str(bits[r]) for r in reversed(range(G.N_ROWS)) if r != sel),
-                "c_sn_ff": "0.605354", "c_rbl_ff_ASSUMPTION": f"{V['c_rbl_f'] * 1e15:.6f}",
+                "c_sn_ff": f"{G.c_sn_ff(vid, era):.6f}", "c_rbl_ff_ASSUMPTION": f"{V['c_rbl_f'] * 1e15:.6f}",
                 "vdd_v": R.VDD, "vrbl_precharge_v": P["VRBL"], "t_read_s": f"{tr:.9e}",
                 "t_sense_s_ASSUMPTION": G.T_SENSE_S, "dv_latency_v_ASSUMPTION": G.DV_LATENCY_V,
                 "sel_row_age_at_read_s": f"{tr - (P['TW0'] + sel * P['TWSTEP'] + P['TWPULSE']):.6e}",
@@ -307,23 +309,16 @@ def comparison(ev: dict) -> dict:
     return {"per_point": table, "per_variant": verdict}
 
 
-def sha256(p: Path) -> str:
-    import hashlib
-    return hashlib.sha256(p.read_bytes()).hexdigest()
-
-
 def analyze(run_dir: Path) -> int:
     run_id = run_dir.name
     out_csv, out_json = run_dir / "cases.csv.gz", run_dir / "summary.json"
-    for p in (out_csv, out_json):
-        if p.exists():
-            print(f"refusing to overwrite existing evidence file {p}", file=sys.stderr)
-            return 2
+    if not check_new_outputs(out_csv, out_json):
+        return 2
     reports = sorted(run_dir.glob("klt_report_*.json.gz"))
-    era = detect_era([json.loads(read_gz(p)) for p in reports])
+    era = detect_era([load_json(p) for p in reports])
     rows, jobs, errors = [], {}, []
     for p in reports:
-        rep = json.loads(read_gz(p))
+        rep = load_json(p)
         vid, age = report_name(rep)
         remote = rep.get("environment", {}).get("remote") or {}
         jobs[f"{vid}_{age}"] = {"file": p.name, "klt_status": rep.get("status"),
@@ -334,7 +329,7 @@ def analyze(run_dir: Path) -> int:
                                 "engine_version": rep.get("environment", {}).get("engine_version"),
                                 "klt_version": rep.get("provenance", {}).get("klt_version")}
         deck = G.era_decks(era) / f"{vid}_{age}.spice"
-        if not deck.is_file() or sha256(deck) != jobs[f"{vid}_{age}"]["netlist_sha256"]:
+        if not deck.is_file() or sha256_hex(deck) != jobs[f"{vid}_{age}"]["netlist_sha256"]:
             errors.append(f"{vid}_{age}: report netlist_sha256 does not match committed {deck.parent.name}/{deck.name}")
         rows += case_rows(rep, run_id, era)
     want = {f"{v}_{a}" for (v, a, _s) in G.REQUESTS}
@@ -384,7 +379,7 @@ def analyze(run_dir: Path) -> int:
         summary["c_sn_note"] = ("extracted C_SN changed with the regenerated layout (0.605354 -> 0.672741 fF); every "
                                 "deck uses the current value except ref_crbl_10f, which keeps the Phase 2 "
                                 "0.605354 fF so the reproduction gate against the committed Phase 2 rows is unchanged.")
-    out_json.write_text(json.dumps(summary, indent=1) + "\n")
+    write_summary_json(out_json, summary)
     print(f"wrote {out_csv.name} ({len(rows)} rows) and {out_json.name}")
     for vid, e in ev.items():
         print(f"  {vid:28s} {e['n_points_pass']:2d}/{e['n_points']:2d} PASS, min sep {e['min_point_separation_v']}")

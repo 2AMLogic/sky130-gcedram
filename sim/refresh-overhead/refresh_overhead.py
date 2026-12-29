@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -208,7 +209,6 @@ def main() -> int:
     args = ap.parse_args()
 
     print(header_banner())
-    from datetime import datetime, timezone
     ts = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     sha = common.repo_git_sha(HERE)
     keycols = ["retention_row_timestamp_utc", "retention_geometry",

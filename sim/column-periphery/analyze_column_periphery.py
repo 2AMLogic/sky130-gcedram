@@ -31,34 +31,32 @@ from __future__ import annotations
 
 import argparse
 import csv
-import json
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-from _evidence_common import load_clean_corners  # noqa: E402
+from _evidence_common import load_clean_corners, load_json  # noqa: E402
+from _evidence_common import report_run_id, write_summary_json  # noqa: E402
 # The contract gate and its thresholds live in _periphery_contract, so the
 # isolation study (issue #117) gates on this very function and not on a copy of
-# it -- see that module's docstring and issue #283.
+# it -- see that module's docstring and issue #283. T_PRE_MID_S / T_EN_MID_S stay
+# imported as those shared objects (the identity guard in test_column_periphery
+# checks them) although the offset arithmetic itself now lives there too (#468).
 from _periphery_contract import SETTLE_BUDGET_S, T_EN_MID_S, T_PRE_MID_S, compliance  # noqa: E402
+from _periphery_contract import decision_time, ensure_new_outputs, precharge_metrics, run_metadata  # noqa: E402
 import gen_column_periphery as G  # noqa: E402
 
 
 def load(report: Path) -> dict[tuple[str, int], dict[str, float | None]]:
-    return load_clean_corners(json.loads(report.read_text()))
+    return load_clean_corners(load_json(report))
 
 
 def derived(m: dict, n: str) -> dict:
-    tpre, tdec = m.get(f"tpre_{n}"), m.get(f"tdec_{n}")
-    d = dict(
-        settle_s=None if tpre is None else tpre - T_PRE_MID_S,
-        vrel_v=m.get(f"vrel_{n}"),
-    )
+    d = precharge_metrics(m, n)
     if f"sn_{n}" in m:
-        d.update(sn_v=m[f"sn_{n}"], din_v=m[f"din_{n}"], dend_v=m[f"dend_{n}"],
-                 tdec_s=None if tdec is None else tdec - T_EN_MID_S)
+        d.update(sn_v=m[f"sn_{n}"], din_v=m[f"din_{n}"], dend_v=m[f"dend_{n}"], tdec_s=decision_time(m, n))
     return d
 
 
@@ -96,24 +94,18 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("report", type=Path, help="results/klt_report_<RUN_ID>.json")
     a = ap.parse_args(argv)
-    run_id = a.report.stem.removeprefix("klt_report_")
-    rep = json.loads(a.report.read_text())
-    summ = summarize(load(a.report))
-    summ["run"] = dict(
-        run_id=run_id, netlist_sha256=rep["environment"].get("netlist_sha256"),
-        models_lib_sha256=rep["environment"].get("models_lib_sha256"),
-        remote_job_id=(rep["environment"].get("remote") or {}).get("job_id"),
-        klt_version=rep.get("provenance", {}).get("klt_version"),
-        scope="PROPOSED restricted range: 27/125 C, tt/ss/ff/sf/fs, VDD 1.8 V; global corners only, no mismatch")
+    run_id = report_run_id(a.report)
+    csv_path = a.report.with_name(f"periphery_points_{run_id}.csv")
+    sum_path = a.report.with_name(f"periphery_summary_{run_id}.json")
+    ensure_new_outputs(csv_path, sum_path)
+    rep = load_json(a.report)
+    summ = summarize(load_clean_corners(rep))
+    summ["run"] = run_metadata(rep, run_id, "PROPOSED restricted range: 27/125 C, tt/ss/ff/sf/fs, VDD 1.8 V; "
+                                             "global corners only, no mismatch")
     summ["assumptions"] = dict(
         C_RBL_F=G.C_RBL_F, C_WBL_F=G.C_WBL_F, VRBL_V=G.VRBL_V, DREF_V=G.DREF_V,
         vpre_rail="ideal 0.9 V source", settle_tol_v=G.SETTLE_V, settle_budget_s=SETTLE_BUDGET_S,
         reference_side="ideal precharge switch and matched dummy cap (not part of the slice)")
-    csv_path = a.report.with_name(f"periphery_points_{run_id}.csv")
-    sum_path = a.report.with_name(f"periphery_summary_{run_id}.json")
-    for p in (csv_path, sum_path):
-        if p.exists():
-            raise SystemExit(f"{p} exists; results are append-only -- use a new run id")
     with csv_path.open("w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["corner", "temp_c", "instance", "settle_s", "vrel_v", "sn_v", "din_v", "dend_v", "tdec_s"])
@@ -122,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
             for n, x in c["instances"].items():
                 w.writerow([proc, temp.rstrip("C"), n] + [x.get(h, "") for h in
                            ("settle_s", "vrel_v", "sn_v", "din_v", "dend_v", "tdec_s")])
-    sum_path.write_text(json.dumps(summ, indent=1) + "\n")
+    write_summary_json(sum_path, summ)
     print(f"wrote {csv_path.name}, {sum_path.name}; all_compliant={summ['aggregate']['all_compliant']}")
     return 0
 

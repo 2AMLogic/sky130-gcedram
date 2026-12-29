@@ -188,7 +188,7 @@ def node_capacitance(report_path: Path, data: dict, net: str) -> dict:
             raise ComparisonError(f"{net} coupled[{i}] has no far-terminal net name")
         cap = checked_cap(c.get("capacitance_ff"), f"{net} coupling to {other}", positive=False)
         coupled[other] = round(coupled.get(other, 0.0) + cap, 12)
-    total, prov = DR.load_extracted_c_sn(Path(report_path), net)
+    total, prov = DR.load_extracted_c_sn(Path(report_path), net, data=data)
     total = checked_cap(total, f"{net} total", positive=True)
     coupling = sum(coupled.values())
     if abs(prov["ground_c_ff"] - ground) > 1e-12 or abs(total - (ground + coupling)) > 1e-9:
@@ -510,23 +510,40 @@ def geometry_trace(array_data: dict, single_data: dict) -> dict:
 # ---------------------------------------------------------------------------
 # assemble
 # ---------------------------------------------------------------------------
-def build(array_report: Path = ARRAY_REPORT, retention_csv: Path = RETENTION_CSV,
-          single_source: dict | None = None, retention_as_of: str | None = None) -> dict:
+def load_single_and_baselines(retention_csv: Path = RETENTION_CSV, single_source: dict | None = None,
+                              retention_as_of: str | None = None) -> dict:
+    """Shared by compare_array_c_sn.build() and compare_compact_c_sn.build()
+    (issue #471): the isolated-cell extraction, loaded and reduced ONCE, and
+    the two retention baselines read against it -- the ratified pre-layout
+    (assumption-based) row and the isolated-cell EXTRACTED row."""
     single_source = single_source or DR.EXTRACTED_C_SN_SOURCES[SINGLE_GEOMETRY]
     single_path = Path(single_source["extract_json"])
     single_net = single_source["net"]
-
     single_data = load_report(single_path)
     single = node_capacitance(single_path, single_data, single_net)
     single_prov = report_provenance(single_path, single_data)
+    base = baseline_rows(retention_csv, single["total_ff"], single_prov["input_content_hash"], retention_as_of)
+    return {
+        "single_path": single_path,
+        "single_net": single_net,
+        "single_data": single_data,
+        "single": single,
+        "single_prov": single_prov,
+        "base": base,
+        "ratified": describe_row(retention_csv, base["ratified"]),
+        "isolated": describe_row(retention_csv, base["isolated"]),
+    }
+
+
+def build(array_report: Path = ARRAY_REPORT, retention_csv: Path = RETENTION_CSV,
+          single_source: dict | None = None, retention_as_of: str | None = None) -> dict:
+    sb = load_single_and_baselines(retention_csv, single_source, retention_as_of)
+    single, single_prov, single_net = sb["single"], sb["single_prov"], sb["single_net"]
+    single_data, ratified, isolated = sb["single_data"], sb["ratified"], sb["isolated"]
 
     array_data, nodes = reduce_array(array_report)
     dist = distribution(nodes)
 
-    base = baseline_rows(retention_csv, single["total_ff"], single_prov["input_content_hash"],
-                         retention_as_of)
-    ratified = describe_row(retention_csv, base["ratified"])
-    isolated = describe_row(retention_csv, base["isolated"])
     sens = sensitivity(single["total_ff"], isolated, nodes, dist)
 
     return {
@@ -579,8 +596,35 @@ def build(array_report: Path = ARRAY_REPORT, retention_csv: Path = RETENTION_CSV
     }
 
 
-def strip_volatile(doc: dict) -> dict:
-    return {k: v for k, v in doc.items() if k not in VOLATILE_KEYS}
+def strip_volatile(doc: dict, volatile_keys=VOLATILE_KEYS) -> dict:
+    return {k: v for k, v in doc.items() if k not in volatile_keys}
+
+
+def check_doc(path: Path | str, committed: dict, doc: dict, *, volatile_keys=VOLATILE_KEYS) -> int:
+    """`--check` of an append-only JSON result (shared by the three retention
+    comparison scripts, issue #471): `committed` (the file at `path`) must
+    equal `doc` (a recomputation from the committed inputs) once the
+    `volatile_keys` are stripped from both. Prints the verdict; exit status 1
+    on drift."""
+    if strip_volatile(committed, volatile_keys) != json.loads(json.dumps(strip_volatile(doc, volatile_keys))):
+        print(f"DRIFT: {path} does not match a recomputation from the committed inputs", file=sys.stderr)
+        return 1
+    print(f"OK: {path} reproduces from the committed inputs")
+    return 0
+
+
+def write_timestamped(results_dir: Path, prefix: str, doc: dict) -> int:
+    """`--write` of an append-only JSON result (issue #471): a NEW
+    `<results_dir>/<prefix><generated_utc>.json`; an existing file is never
+    overwritten (exit status 1)."""
+    stamp = doc["generated_utc"].replace("-", "").replace(":", "").replace("+0000", "Z")
+    out = Path(results_dir) / f"{prefix}{stamp}.json"
+    if out.exists():
+        print(f"ERROR: {out} exists; results are append-only", file=sys.stderr)
+        return 1
+    out.write_text(json.dumps(doc, indent=1) + "\n")
+    print(f"wrote {rel(out)}")
+    return 0
 
 
 def summary_lines(doc: dict) -> list[str]:
@@ -615,22 +659,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     if args.check:
-        if strip_volatile(committed) != json.loads(json.dumps(strip_volatile(doc))):
-            print(f"DRIFT: {args.check} does not match a recomputation from the committed inputs", file=sys.stderr)
-            return 1
-        print(f"OK: {args.check} reproduces from the committed inputs")
-        return 0
+        return check_doc(args.check, committed, doc)
 
     for line in summary_lines(doc):
         print(line)
     if args.write:
-        stamp = doc["generated_utc"].replace("-", "").replace(":", "").replace("+0000", "Z")
-        out = RESULTS_DIR / f"{OUTPUT_PREFIX}{stamp}.json"
-        if out.exists():
-            print(f"ERROR: {out} exists; results are append-only", file=sys.stderr)
-            return 1
-        out.write_text(json.dumps(doc, indent=1) + "\n")
-        print(f"wrote {rel(out)}")
+        return write_timestamped(RESULTS_DIR, OUTPUT_PREFIX, doc)
     return 0
 
 

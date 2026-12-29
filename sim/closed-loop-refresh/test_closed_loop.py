@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -139,6 +140,22 @@ class Generated(unittest.TestCase):
         self.assertEqual({k: x for k, x in a.items() if k != "rwls"}, {k: x for k, x in b.items() if k != "rwls"})
         self.assertNotEqual(a["rwls"], b["rwls"])
 
+    def test_shared_precharge_emitter_cards(self):
+        """#513: the precharge/load block of this deck and sim/refresh-op comes from the shared
+        gen_sense_stage.emit_bitline_precharge: two ideal switches on the deck's control node, the
+        bitline and matched-reference loads, and the previous-op rail initial conditions."""
+        lines, ics = [], []
+        G.S.emit_bitline_precharge(lines.append, ics, "x", "rbl_x", "ref_x", ctl="ctl_ana", rbl_ic=0.9, ref_ic=0.8)
+        self.assertEqual(lines, ["spa_x prea rbl_x ctl_ana 0 swpre", "spr_x pref ref_x ctl_ana 0 swpre",
+                                 "crbl_x rbl_x 0 {C_RBL}", "cref_x ref_x 0 {C_RBL}   $ ASSUMPTION: ideal matched dummy load"])
+        self.assertEqual(ics, ["v(rbl_x)=0.9", "v(ref_x)=0.8"])
+        body = NETLIST_DIAG.splitlines()
+        for card in lines[:4]:
+            self.assertIn(card.replace("_x", "_ana_1111"), body)
+        ic_tokens = [t for ln in body if ln.startswith(".ic ") for t in ln.split()[1:]]
+        for ic in ics:
+            self.assertIn(ic.replace("_x", "_ana_1111"), ic_tokens)
+
 
 class Analyzer(unittest.TestCase):
     V = G.variant("d5030")
@@ -170,11 +187,11 @@ class Analyzer(unittest.TestCase):
         self.assertTrue(b["all_reads_correct"])
         self.assertTrue(b["failures_detected"])
         self.assertEqual(set(b["first_unrestored_cycle_by_row"].values()), {1})
-        self.assertTrue(A.verdicts([s], self.V)["missing_writeback_control_detected_all_corners"])
+        self.assertTrue(A.verdicts([s])["missing_writeback_control_detected_all_corners"])
 
     def test_missing_writeback_control_not_detected_when_everything_looks_healthy(self):
         _, s = self.reduce()
-        self.assertFalse(A.verdicts([s], self.V)["missing_writeback_control_detected_all_corners"])
+        self.assertFalse(A.verdicts([s])["missing_writeback_control_detected_all_corners"])
 
     def test_restore_fraction_is_reported_with_voltage_and_sense(self):
         rows, _ = self.reduce()
@@ -198,9 +215,9 @@ class Analyzer(unittest.TestCase):
     def test_excessive_dwell_verdict(self):
         v = G.variant("d60000")
         ok, s_ok = A.reduce_corner(synthetic_corner(v), v)
-        self.assertFalse(A.verdicts([s_ok], v)["excessive_dwell_detected_any_corner"])
+        self.assertFalse(A.verdicts([s_ok])["excessive_dwell_detected_any_corner"])
         _, s_bad = A.reduce_corner(synthetic_corner(v, wrong_read={("ana_1111", 0): 1}), v)
-        self.assertTrue(A.verdicts([s_bad], v)["excessive_dwell_detected_any_corner"])
+        self.assertTrue(A.verdicts([s_bad])["excessive_dwell_detected_any_corner"])
 
     def test_refuses_to_overwrite_and_writes_csv_and_summary(self):
         v = self.V
@@ -416,7 +433,7 @@ class DiagnosticAnalyzer(unittest.TestCase):
         p = s["paired"]
         self.assertEqual(p["verdict"], "inconclusive")
         self.assertTrue(any("baseline" in x for x in p["limitations"]))
-        self.assertEqual(A.verdicts([s], self.V)["diagnostic_paired_verdict"], "inconclusive")
+        self.assertEqual(A.verdicts([s])["diagnostic_paired_verdict"], "inconclusive")
 
     def test_unclamped_node_shift_is_disclosed_not_silent(self):
         # The real run's floating-RBL coupling: the clamp arm's victim pre-read and row-3 npre sit lower.
@@ -434,6 +451,17 @@ class DiagnosticAnalyzer(unittest.TestCase):
         self.assertEqual(p["limitations"], [])
         self.assertEqual(p["unclamped_node_change_v"]["victim_pre_read"], 0.0)
         self.assertEqual(p["unclamped_node_change_v"]["neighbour_r3_pre_select"], 0.0)
+
+    def test_paired_block_reads_the_trace_once(self):
+        """#513: the rtl trace is loaded once per paired reduction and handed to both arms and the
+        clamp window, instead of once per consumer."""
+        corner = {"process": "sf", "temperature_c": 125, "status": "pass",
+                  "measurements": diag_measurements(self.V, row2_clamped_dec=-1.7)}
+        with mock.patch.object(G, "trace_waves", wraps=G.trace_waves) as tw:
+            p = A.paired_block(corner, self.V)
+        self.assertEqual(tw.call_count, 1)
+        self.assertEqual(p["verdict"], "supported")
+        self.assertEqual(p["clamp_window_ns"], list(G.clamp_window_ns(self.V, WAVES)))
 
 
 if __name__ == "__main__":

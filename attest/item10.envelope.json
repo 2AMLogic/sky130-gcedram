@@ -3,35 +3,35 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 48/48 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 67/67 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 48,
-    "passed_count": 48,
+    "check_count": 67,
+    "passed_count": 67,
     "checks": [
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/digital-regressions.yml",
         "passed": true,
-        "content_hash": "sha256:03cb1816a60eb89044db4322b52d32776ed4cda073e3373728b423a4709ddf0a"
+        "content_hash": "sha256:d5dfdf44c96491611822fa4d345aad16bda22a38c0fcd8e04f6074bba51b0e41"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/evidence-checks.yml",
         "passed": true,
-        "content_hash": "sha256:c1dbacf5829da11378e34b864a21bfa91054334925007f7e482db05c8b87f0b1"
+        "content_hash": "sha256:e5dafa518c229f880654b49e8a143cf5496a45ccadbacecf4fc4bc9761a3f967"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": ".github/workflows/signoff.yml",
         "passed": true,
-        "content_hash": "sha256:1b1b3930732b79bbf28ff4ccb6add641dfa45f1239b03aaa5b896a6d9f34f139"
+        "content_hash": "sha256:05289bdda9c39985174c59904a4b1e7bec105a37bd17055b935d6b5afa7383e7"
       },
       {
         "check": "present",
@@ -59,7 +59,7 @@
         "role": "hygiene",
         "path": "digital/ci/run_digital_regressions.sh",
         "passed": true,
-        "content_hash": "sha256:afefee7e73827e071167c47f74abff2391a02c43a9ab45c75b632f0f3216d885"
+        "content_hash": "sha256:1962e53836d18fd1ed7ca6fd3a542069a355f76c30346dd4aa48c79a3543f867"
       },
       {
         "check": "present",
@@ -80,14 +80,14 @@
         "role": "hygiene",
         "path": "sim/check_item9_inventory.py",
         "passed": true,
-        "content_hash": "sha256:81df9fe2de146429a0adf6be57d7d4e82ae55b3995be197269d061ab70a69f0c"
+        "content_hash": "sha256:01eb6739e03e26ab8c362c49314be239d3520b52ffdfa3109469308105a976c6"
       },
       {
         "check": "present",
         "role": "hygiene",
         "path": "spec/README.md",
         "passed": true,
-        "content_hash": "sha256:35f39b22027eb62f2cac957785af5814c8994dd50f296f3ad97c08985f2fcc75"
+        "content_hash": "sha256:165918c1aa4f3ff8ea74c3f6dd8c651b92943c48fb2a6efc35b728b6b6a995e7"
       },
       {
         "check": "command",
@@ -144,11 +144,76 @@
       {
         "check": "command",
         "role": "audit",
+        "name": "Cold-read variant campaign tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/loaded-column/cold-read/test_cold_read.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Row 2c latch-decision grade at the cold-read vwl_2p0 levels tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-stage/cold-latch/test_cold_latch.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Boosted write-wordline rail-cost probe and estimate tests",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/loaded-column/cold-read/rail-cost/test_rail_cost.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
         "name": "Sense-stage checks",
         "argv": [
           "python3",
           "-I",
           "sim/sense-stage/test_sense_stage.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Row 2e design-variant campaign (issue #507) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-mismatch/row2e-variant/test_row2e_variant.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Refresh-overhead reduction study (issue #618) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/refresh-reduction/test_study.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -266,6 +331,19 @@
           "python3",
           "-I",
           "sim/sense-mismatch/test_sense_mismatch.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Operating-point-start sense re-run (issue #501) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/sense-opstart/test_sense_opstart.py"
         ],
         "cwd": ".",
         "exit_status": 0,
@@ -522,6 +600,136 @@
       {
         "check": "command",
         "role": "audit",
+        "name": "Aged-read (issue #94) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/aged-read/test_aged_read.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Bitcell-transient generator / reducer (issue #182) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/bitcell-transient/test_gen_bitcell_transient.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Closed-loop-refresh (issue #147) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/closed-loop-refresh/test_closed_loop.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Extracted-CRBL column (issue #88) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/loaded-column/extracted-crbl/test_column_klt.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Loaded-column compare_pins equivalence (issue #400) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/loaded-column/test_compare_pins.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Item-10 inventory completeness (every evidence-runner command graded, issue #414)",
+        "argv": [
+          "python3",
+          "-I",
+          "scripts/tests/test_item10_inventory.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Evidence-runner scratch-git-repo fixture suite (issue #415)",
+        "argv": [
+          "python3",
+          "-I",
+          "scripts/tests/test_run_evidence_checks.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "PEX schematic-vs-extracted retention (issue #383) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "sim/pex_bitcell_array/test_pex_bitcell_array.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Item-8 retention evidence table reducer and fixture checks (issue #603)",
+        "argv": [
+          "python3",
+          "-I",
+          "scripts/tests/test_item8_retention_table.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "Routed controller netlist has a passing gate-level replay (issue #619)",
+        "argv": [
+          "python3",
+          "-I",
+          "digital/control-integration/test_routed_replay.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
         "name": "klt drc --check gain_cell_2t.drc.result.json",
         "argv": [
           "klt",
@@ -574,11 +782,53 @@
         "cwd": "layout",
         "exit_status": 0,
         "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "klt drc --check sense_latch.drc.result.json",
+        "argv": [
+          "klt",
+          "drc",
+          "--check",
+          "sense_latch.drc.result.json"
+        ],
+        "cwd": "layout",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "klt lvs --check sense_latch.lvs.result.json",
+        "argv": [
+          "klt",
+          "lvs",
+          "--check",
+          "sense_latch.lvs.result.json"
+        ],
+        "cwd": "layout",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "klt drc --check gc_ctrl_top.drc.result.json",
+        "argv": [
+          "klt",
+          "drc",
+          "--check",
+          "gc_ctrl_top.drc.result.json"
+        ],
+        "cwd": "digital/control-integration/pnr",
+        "exit_status": 0,
+        "passed": true
       }
     ]
   },
   "provenance": {
-    "klt_version": "0.9.1",
+    "klt_version": "0.9.2",
     "klayout_version": null,
     "pdk": null,
     "deck": null,
@@ -587,7 +837,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:a0b7003aece4a752e84426950667e2d290a79da22fbea8360c0842922debcdfa"
+      "content_hash": "sha256:620741ccc8231cb232c7be94284331c184360a18a0e435e36037c65806ce9346"
     }
   }
 }

@@ -253,6 +253,8 @@ PR #248 (issue #244) regenerated the layout, which moved two extracted values: `
 
 **Run.** Campaign [`20261029T203633Z`](results/20261029T203633Z/): 10 requests, 128 corners, all `pass`, 0 errored, ngspice 46, `uvx --from "klayout-tools==0.8.0" klt sim --backend batch --format json`, 8192 case rows. Every job went to the batch fleet; none was refused and nothing ran locally. (A first attempt to submit two requests at once was refused by klt's output-directory lock before any job launched; the requests were then submitted one at a time.) Reports have the bucket name redacted.
 
+**Known defect in `cases.csv.gz` (issue #462, noted 2026-11-30).** In [`results/20261029T203633Z/cases.csv.gz`](results/20261029T203633Z/cases.csv.gz) the `c_sn_ff` column is the constant 0.605354 for every variant (6272 of 8192 rows are wrong; the 1920 `ref_crbl_10f` rows are right): the analyzer wrote the Phase 2 value as a literal instead of the value each deck used. The committed file is evidence and is not edited. The decks in `decks_p244/` and the `summary.json` field `c_sn_note` are authoritative: `C_SN` is **0.672741 fF** for every variant of this run except `ref_crbl_10f` (0.605354 fF). So `ref_crbl_10f` and `crbl_ext4row` differ in `C_SN` as well as in `C_RBL`; read from this column alone they wrongly look alike. The analyzer now takes `c_sn_ff` from the same rule as the decks (`gen_column_klt.c_sn_ff`), and the test checks the regenerated column against each deck for both runs. The 2026-10-11 run is unaffected: 0.605354 fF is the value of every deck there.
+
 | Request | Job | Corners | Elapsed |
 |---|---|---:|---:|
 | `ref_crbl_10f` fresh / aged | `klt-sim-c9e5df985fe3` / `klt-sim-452a445dc38f` | 15 / 15 | 69 / 362 s |

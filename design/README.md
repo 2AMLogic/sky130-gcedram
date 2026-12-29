@@ -78,6 +78,13 @@ against (the same explicit-ASSUMPTION framing
 `C_SN`/`delta_V` assumptions). Read-path sizing is out of scope for this
 issue and expected to be revisited once that budget exists (epic #24).
 
+The first sizing experiment has since been measured (issue #507,
+2026-12-05): widening `M_RD` to 0.84 um does not make the row 2e
+sense-margin grade pass, lowers the binding stored-'0' margin by 1.3 to
+2.4 mV at the committed reference and doubles the selected-node read
+disturb. The minimum size stays, and the design source was not changed
+([`sim/sense-mismatch/row2e-variant/README.md`](../sim/sense-mismatch/row2e-variant/README.md)).
+
 ## Node naming
 
 Kept consistent with [`sim/leakage/README.md`](../sim/leakage/README.md)'s
@@ -184,8 +191,10 @@ frozen exactly as `sim/sense-stage/gen_sense_stage.py` instantiates them so
 provenance is fixed; this schematic makes no sizing claim, and a later
 sizing issue may change them. `python3 -I design/test_sense_latch.py`
 fails if the derived netlist and the sense-stage deck (names, model, W/L,
-nets) ever diverge. In the deck, per-instance nets carry an `_<instance>`
-suffix and ground is `0` (schematic `GND`); the test normalizes both.
+nets, and every geometry parameter: `nf`, `ad`/`as`, `pd`/`ps`, `nrd`/`nrs`,
+`sa`/`sb`/`sd`, `mult`, `m`) ever diverge. In the deck, per-instance nets
+carry an `_<instance>` suffix and ground is `0` (schematic `GND`); the test
+normalizes both.
 
 ## What's out of scope here
 

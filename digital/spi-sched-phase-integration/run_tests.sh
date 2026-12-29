@@ -77,7 +77,7 @@ if [ "${1:-}" != "--no-negative" ]; then
     fi
     out="$(LINES_MAX=6 run_one "$basis" huge 3700 130 3 1 1 1 0 0 0 0 7 2>&1)"; rc=$?
     echo "$out" | sed "s/^/[$basis huge bench] /"
-    if [ "$rc" -ne 0 ] && echo "$out" | grep -qE 'INFEASIBLE|CONFIG_REJECT: infeasible'; then
+    if [ "$rc" -ne 0 ] && grep -qE 'INFEASIBLE|CONFIG_REJECT: infeasible' <<<"$out"; then
       echo "[$basis huge bench] expected rejection observed"
     else
       echo "[$basis huge bench] INFEASIBLE COMBINATION WAS NOT REJECTED"; fail=1
@@ -105,14 +105,14 @@ if [ "${1:-}" != "--no-negative" ]; then
       # the underbudget / legacy-floor controls are caught by the pre-traffic gate when it is on
       out="$(LINES_MAX=6 run_one ratified "$nset" 3700 130 3 1 "$chk" 1 "$trx" "$tax" "$gx" "$nmut" "$nmutn" 2>&1)"; rc=$?
       if [ "$chk" = 1 ] && [ "$gate" = 0 ]; then
-        if [ "$rc" -ne 0 ] && echo "$out" | grep -q '^CONFIG_REJECT'; then
-          echo "[neg $nname gate=1] failed as required: $(echo "$out" | grep -m1 '^CONFIG_REJECT')"
+        if [ "$rc" -ne 0 ] && grep -q '^CONFIG_REJECT' <<<"$out"; then
+          echo "[neg $nname gate=1] failed as required: $(grep -m1 '^CONFIG_REJECT' <<<"$out")"
         else echo "[neg $nname gate=1] NEGATIVE CONTROL DID NOT FAIL AS REQUIRED"; echo "$out"; fail=1; fi
         continue
       fi
       [ "$chk" = 1 ] && [ "$gate" = 1 ] && continue    # injected faults have no gate variant
-      first="$(echo "$out" | grep -m1 '^FINDING')"
-      if [ "$rc" -ne 0 ] && echo "$first" | grep -qE "$want"; then
+      first="$(grep -m1 '^FINDING' <<<"$out")"
+      if [ "$rc" -ne 0 ] && grep -qE "$want" <<<"$first"; then
         echo "[neg $nname gate=$chk] failed as required: $first"
       else
         echo "[neg $nname gate=$chk] NEGATIVE CONTROL DID NOT FAIL FOR THE INTENDED REASON (wanted $want)"; echo "$out"; fail=1

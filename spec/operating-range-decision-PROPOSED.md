@@ -4,9 +4,9 @@
 > (`ratification/ee-key/`, `ratification/market-key/`): the operator's
 > merge of the PR that carries this flip is the act of ratification, and
 > that merge is the operator's. Ratification changed this status line,
-> the section 8 claim label, the `spec/README.md` row and the status
-> newly emitted evidence carries (`sim/_evidence_common.py`); it changed
-> no number, threshold, criterion or corner recorded below.
+> section 8 (label, and the bitline load its result depends on), the status
+> lines in both READMEs and on new evidence (`sim/_evidence_common.py`); no
+> threshold, criterion, corner or recorded result changed.
 
 Epic #24 (parent), issue #56. This is the "ratification-only increment" that
 [`supply-reliability-decision-PROPOSED.md`](supply-reliability-decision-PROPOSED.md)
@@ -20,7 +20,12 @@ From [`retention-refresh-budget.md`](retention-refresh-budget.md) (RATIFIED):
 1.106463 fF ASSUMED, `delta_V` = `VDD`/2 = 0.9 V ASSUMED, `I_leak`
 9.898880e-11 A measured); refresh-interval upper bound ~5.03 us (2x margin
 ASSUMPTION); refresh bandwidth formula. `delta_V` = `VDD`/2 remains an
-ASSUMPTION pending a sense amplifier. Restricting the temperature range
+ASSUMPTION pending a validated sense-margin budget: a schematic-level sense
+latch exists (`design/sense_latch.sch`, #109), characterized across corners
+and for input-referred offset, but it has no layout and its offset/yield is
+not validated (`offset_yield_validated: false`) — see
+[`sense-stage-premise-decision.md`](sense-stage-premise-decision.md).
+Restricting the temperature range
 relaxes none of them.
 
 ## 2. Operator ruling and what it does not adopt
@@ -203,7 +208,12 @@ This is a conservative interval that rests on **discrete simulated points**
 
 ## 7. What is not shown (stated limitations)
 
-* No sense amplifier exists. The summary `claims` field has
+* No validated sense-margin budget exists: a schematic-level sense latch
+  exists (`design/sense_latch.sch`, #109), characterized across corners and
+  for input-referred offset, but its sizes are provisional, it has no
+  layout, and its offset/yield is not validated — see
+  [`sense-stage-premise-decision.md`](sense-stage-premise-decision.md). The
+  summary `claims` field has
   `sense_decision_implemented: false`, `offset_yield_validated: false`,
   `all_corner_functional_pass: false`. "Separation >= 0.1 V" is read
   separation, **not** a validated sense decision, and not offset or yield.
@@ -227,10 +237,19 @@ This is a conservative interval that rests on **discrete simulated points**
 > shipped sky130 models with ideal drivers, the gain-cell storage and read
 > path hold the study's placeholder read-separation criterion at the five
 > global process corners at junction temperatures of 27 C and 125 C and
-> 1.8 V supply. The same path fails at -40 C in the fs corner and is
-> marginal in the ss corner, and was not simulated between -40 C and 27 C,
-> above 125 C, or at any other supply. No sense amplifier, mismatch, offset
-> or yield result exists. This block is a dynamic gain-cell memory with a
+> 1.8 V supply, with an assumed 10 fF read-bitline load. With that load the
+> same path fails at -40 C in the fs corner and is marginal in the ss
+> corner. The cold verdict depends on the load: the
+> [extracted-load re-run](../sim/loaded-column/cold-corner/EVIDENCE_INDEX.md#issue-261-addendum-88-re-run-on-the-post-244-layout-append-only)
+> (4-row extracted 0.955559 fF bitline and its extracted storage node)
+> passes fs/-40 C aged by only 2 mV, while a 2 fF bitline fails there, so no
+> cold operation is claimed. The path was not simulated between -40 C and 27 C,
+> above 125 C, or at any other supply. A schematic-level sense latch exists
+> (`design/sense_latch.sch`, #109), characterized across corners and for
+> input-referred offset, but it has no layout and its offset/yield is not
+> validated, so there is still no validated sense-margin budget (see
+> [`sense-stage-premise-decision.md`](sense-stage-premise-decision.md)).
+> This block is a dynamic gain-cell memory with a
 > refresh requirement; it is not full-range and is not a drop-in
 > replacement for SRAM.
 
@@ -385,3 +404,50 @@ the entry-point `sky130.lib.spice` (klt `sim.py:4451`, klt issue #2522) and
 is identical between these revisions despite their closures differing, so
 it must **not** be cited as PDK-revision evidence (same caveat as
 `sim/sense-stage/README.md`).
+
+## 12. Cold-read design work (issue #534, 2026-12-03): conditional recovery; -40 C stays not met
+
+Operator ruling 2026-12-03 (round 20261203-r24, r24-gcedram-cold, option 1):
+-40 C stays the target and the cold failures are design work. Section 5 item
+2 and the section 6 interval are unchanged, and **-40 C is recorded as not
+met, neither waived nor relaxed.**
+
+Dated evidence, with the conditions stated once: `VDD` = 1.8 V only (supply
+tolerance not studied); the write wordline boosted to 2.0 V (PROPOSED, NOT
+adopted); the 10 fF schematic read-bitline load; no extracted-load evidence
+for the boosted variant; no mismatch.
+
+* Rows 2a to 2d of
+  [`macro-pass-conditions-PROPOSED.md`](macro-pass-conditions-PROPOSED.md)
+  (its section 9) pass 30/30 groups on the 15-point grid x both ages with the
+  boost (runs `20261203T100915Z` and `20261203T122309Z`): minimum separation
+  432.3 mV, minimum pre-read stored '1' 1.0269 V, maximum stored-'1' latency
+  1.24 ns, and the latch decides every one of 1920 cases correctly within
+  0.32 ns. The two failures of section 5 item 2 (fs/-40 C, both ages) and the
+  ss/-40 C conflict of item 3 are thereby addressed **on the schematic deck
+  only**.
+  Row 2d tests the absolute 0.9 V stored-level floor at the sampled ages.
+  At sf/125 °C the achieved writes leave 0.3232 V baseline and 0.4835 V
+  boosted above that floor. The retention derivation separately assumes
+  0.9 V of allowable decay from 1.8 V.
+* Row 2e specifies bitline separation versus offset sigma. The separate
+  #507 per-decision diagnostic uses the fixed 0.825097 V reference. Across
+  the 30 boosted groups the latch-free stored-zero minima
+  (`V0_min − 0.825097 V`) span 73.61–74.02 mV. With the latch attached,
+  the group minima of stored-zero `V(rbl) − V(ref)` at enable span
+  74.19–94.02 mV. The 161.6 mV comparison uses six times the baseline
+  worst-corner offset sigma of 26.93 mV. Boosted mismatch remains ungraded.
+  [Baseline offset evidence](../sim/sense-mismatch/README.md)
+* The 2.0 V write-gate stress has no public reliability basis. Time-aligned
+  WL and SN samples at fs/-40 C reached 2.01426 V on the first write of zero
+  at the campaign timestep and 2.00004 V at a 10 ps maximum step. Both exceed
+  the 1.95 V documented model range.
+* The cold boundary is still not located (nothing between -40 C and 27 C was
+  simulated), the supply is still 1.8 V only, and the proposed 27 °C to 125 °C
+  junction-temperature interval rests on simulations at its two endpoints.
+
+The written finding for the operator, with the physical limit, the separate
+stress assessment and the area/power estimate of the boost, is
+[`sim/loaded-column/cold-read/COLD_READ_FINDING.md`](../sim/loaded-column/cold-read/COLD_READ_FINDING.md).
+The canonical claim wording of section 8 is unchanged by this note: it
+describes the baseline path, which still fails at -40 C in the fs corner.

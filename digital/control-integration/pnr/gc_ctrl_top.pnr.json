@@ -1,0 +1,28 @@
+{
+  "schema": "klt.place_and_route.request/1",
+  "engine": "openroad",
+  "netlist": "../synth/run/gc_ctrl_top_synth.v",
+  "hdl_toplevel": "gc_ctrl_top",
+  "pdk": {
+    "cell_library": "sky130_fd_sc_hd",
+    "corner": "ss_100C_1v60"
+  },
+  "floorplan": {
+    "method": "utilization",
+    "utilization_pct": 35,
+    "aspect_ratio": 1.0,
+    "core_margin_um": 4.0,
+    "site": "unithd"
+  },
+  "io": { "layer_h": "met3", "layer_v": "met2" },
+  "power": {
+    "power_net": "VDD",
+    "ground_net": "VSS",
+    "preset": "sky130hd"
+  },
+  "constraints": {},
+  "seed": 1,
+  "target_stage": "route",
+  "portable_paths": true,
+  "outputs": { "dir": "run" }
+}

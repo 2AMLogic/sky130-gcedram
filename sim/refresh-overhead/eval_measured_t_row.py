@@ -28,8 +28,6 @@ fixed-phase ASSUMPTIONs (see its README).
 from __future__ import annotations
 
 import argparse
-import csv
-import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,6 +41,8 @@ from _evidence_common import worker_pdk_stamp_problems  # noqa: E402
 
 MEASURED_CSV = HERE / "results" / "refresh_overhead_measured.csv"
 THRESHOLD_3C = 0.50            # ASSUMPTION (spec/macro-pass-conditions-PROPOSED.md row 3c)
+KEY_COLS = ["refresh_op_run_id", "sense_basis", "restore_fraction_ASSUMPTION", "retention_row_timestamp_utc",
+            "retention_geometry", "n_rows_ASSUMPTION"]   # identity of an appended record: rows with these already present are skipped
 FIELDS = [
     "timestamp_utc", "repo_git_sha", "refresh_op_run_id", "refresh_op_batch_job_id", "sense_basis",
     "restore_fraction_ASSUMPTION", "slowest_corner", "t_row_refresh_op_ns_MEASURED",
@@ -60,22 +60,15 @@ NOTE_HISTORICAL = (NOTE + "; historical comparison basis: ratified ASSUMED-C_SN 
                    + R.HISTORICAL_ASSUMED_2T_TS + ", superseded as current evidence by the extracted rows")
 
 
-def find_report(summary: Path) -> Path | None:
+def find_report(summary: Path, run_id: str | None = None) -> Path | None:
     """The klt report a summary was reduced from, if it sits next to it in
-    results/ (`klt_report_<run_id>.json[.gz]`). None when absent."""
-    rid = json.loads(summary.read_text())["run_id"]
+    results/ (`klt_report_<run_id>.json[.gz]`). None when absent. ``run_id``
+    defaults to the summary's own; pass it when the summary is already parsed."""
+    rid = common.load_json(summary)["run_id"] if run_id is None else run_id
     for cand in (summary.with_name(f"klt_report_{rid}.json.gz"), summary.with_name(f"klt_report_{rid}.json")):
         if cand.exists():
             return cand
     return None
-
-
-def keys(path: Path) -> set:
-    if not path.exists():
-        return set()
-    with path.open(newline="") as f:
-        return {(r["refresh_op_run_id"], r["sense_basis"], r["restore_fraction_ASSUMPTION"], r["retention_row_timestamp_utc"],
-                 r["retention_geometry"], r["n_rows_ASSUMPTION"]) for r in csv.DictReader(f)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -87,13 +80,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--retention-csv", type=Path, default=R.RETENTION_CSV)
     ap.add_argument("--measured-csv", type=Path, default=MEASURED_CSV)
     a = ap.parse_args(argv)
-    summ = json.loads(a.summary.read_text())
+    summ = common.load_json(a.summary)
     # G4 stamp gate (#171): a measured-overhead record is a qualified result, so
     # the refresh-op report it scales must come from a worker proven to have
     # executed the pinned open_pdks revision. Fails closed when the block is
     # missing (pre-#377 reports), mismatched, or not comparable -- the committed
     # 2026-11-15 refresh-op report is 'not_comparable' and is refused by this.
-    report = a.report if a.report is not None else find_report(a.summary)
+    report = a.report if a.report is not None else find_report(a.summary, summ["run_id"])
     if report is None:
         print("ERROR: no klt report found next to the summary and none given with --report; "
               "a measured-overhead record cannot be qualified without the report's worker "
@@ -112,7 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     ts = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     sha = common.repo_git_sha(HERE)
-    have = keys(a.measured_csv)
+    have = R.existing_keys(a.measured_csv, KEY_COLS)
     h, q = R.qualified_retention_rows(a.retention_csv)
     added = 0
     bases = (("min_searched_sense", summ["slowest_corner_t_row_refresh_op"]),

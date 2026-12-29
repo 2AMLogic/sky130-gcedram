@@ -57,7 +57,7 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gdsio import GdsError, gds_records  # noqa: E402
+from gdsio import GdsError, gds_records, gds_xy  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sim"))
 from _evidence_common import sha256_prefixed  # noqa: E402
 
@@ -154,8 +154,7 @@ def describe_element(elem: str) -> str:
         elif name in ("WIDTH",):
             parts.append(f"WIDTH={struct.unpack('>i', raw)[0]}")
         elif name == "XY":
-            v = struct.unpack(f">{len(raw) // 4}i", raw)
-            pts = [f"({v[k]},{v[k + 1]})" for k in range(0, len(v), 2)]
+            pts = [f"({x},{y})" for x, y in gds_xy(raw)]
             parts.append("XY=" + "".join(pts[:8]) + ("..." if len(pts) > 8 else ""))
         elif name in ("STRING", "SNAME", "PROPVALUE"):
             text = raw.rstrip(b"\x00").decode("latin-1")

@@ -1,0 +1,3360 @@
+{
+ "netlist": "latch_sf_27.spice",
+ "engine": "ngspice",
+ "backend": "batch",
+ "models": {
+  "pdk": "sky130A",
+  "lib": "libs.tech/combined/sky130.lib.spice"
+ },
+ "corners": {
+  "process": [
+   "sf"
+  ],
+  "temperature_c": [
+   27
+  ]
+ },
+ "analysis": {
+  "kind": "tran",
+  "args": "10p 40n 0 50p"
+ },
+ "measurements": [
+  {
+   "name": "din_fr_s0p00",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p00 FIND v(d_fr_s0p00) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p00",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p00 FIND v(d_fr_s0p00) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p00",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p00 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p00) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p00",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p00 FIND v(rbl_fr_s0p00) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p00",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p00 FIND v(sn_fr_s0p00_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p01",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p01 FIND v(d_fr_s0p01) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p01",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p01 FIND v(d_fr_s0p01) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p01",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p01 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p01) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p01",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p01 FIND v(rbl_fr_s0p01) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p01",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p01 FIND v(sn_fr_s0p01_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p02",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p02 FIND v(d_fr_s0p02) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p02",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p02 FIND v(d_fr_s0p02) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p02",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p02 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p02) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p02",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p02 FIND v(rbl_fr_s0p02) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p02",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p02 FIND v(sn_fr_s0p02_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p03",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p03 FIND v(d_fr_s0p03) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p03",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p03 FIND v(d_fr_s0p03) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p03",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p03 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p03) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p03",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p03 FIND v(rbl_fr_s0p03) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p03",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p03 FIND v(sn_fr_s0p03_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p04",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p04 FIND v(d_fr_s0p04) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p04",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p04 FIND v(d_fr_s0p04) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p04",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p04 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p04) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p04",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p04 FIND v(rbl_fr_s0p04) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p04",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p04 FIND v(sn_fr_s0p04_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p05",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p05 FIND v(d_fr_s0p05) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p05",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p05 FIND v(d_fr_s0p05) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p05",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p05 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p05) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p05",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p05 FIND v(rbl_fr_s0p05) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p05",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p05 FIND v(sn_fr_s0p05_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p06",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p06 FIND v(d_fr_s0p06) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p06",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p06 FIND v(d_fr_s0p06) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p06",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p06 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p06) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p06",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p06 FIND v(rbl_fr_s0p06) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p06",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p06 FIND v(sn_fr_s0p06_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p07",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p07 FIND v(d_fr_s0p07) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p07",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p07 FIND v(d_fr_s0p07) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p07",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p07 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p07) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p07",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p07 FIND v(rbl_fr_s0p07) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p07",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p07 FIND v(sn_fr_s0p07_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p08",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p08 FIND v(d_fr_s0p08) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p08",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p08 FIND v(d_fr_s0p08) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p08",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p08 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p08) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p08",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p08 FIND v(rbl_fr_s0p08) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p08",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p08 FIND v(sn_fr_s0p08_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p09",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p09 FIND v(d_fr_s0p09) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p09",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p09 FIND v(d_fr_s0p09) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p09",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p09 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p09) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p09",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p09 FIND v(rbl_fr_s0p09) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p09",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p09 FIND v(sn_fr_s0p09_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p10",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p10 FIND v(d_fr_s0p10) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p10",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p10 FIND v(d_fr_s0p10) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p10",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p10 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p10) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p10",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p10 FIND v(rbl_fr_s0p10) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p10",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p10 FIND v(sn_fr_s0p10_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p11",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p11 FIND v(d_fr_s0p11) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p11",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p11 FIND v(d_fr_s0p11) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p11",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p11 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p11) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p11",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p11 FIND v(rbl_fr_s0p11) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p11",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p11 FIND v(sn_fr_s0p11_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p12",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p12 FIND v(d_fr_s0p12) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p12",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p12 FIND v(d_fr_s0p12) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p12",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p12 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p12) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p12",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p12 FIND v(rbl_fr_s0p12) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p12",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p12 FIND v(sn_fr_s0p12_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p13",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p13 FIND v(d_fr_s0p13) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p13",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p13 FIND v(d_fr_s0p13) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p13",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p13 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p13) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p13",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p13 FIND v(rbl_fr_s0p13) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p13",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p13 FIND v(sn_fr_s0p13_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p14",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p14 FIND v(d_fr_s0p14) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p14",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p14 FIND v(d_fr_s0p14) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p14",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p14 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p14) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p14",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p14 FIND v(rbl_fr_s0p14) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p14",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p14 FIND v(sn_fr_s0p14_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s0p15",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s0p15 FIND v(d_fr_s0p15) AT=20n"
+  },
+  {
+   "name": "dend_fr_s0p15",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s0p15 FIND v(d_fr_s0p15) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s0p15",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s0p15 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s0p15) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s0p15",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s0p15 FIND v(rbl_fr_s0p15) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s0p15",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s0p15 FIND v(sn_fr_s0p15_0) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p00",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p00 FIND v(d_fr_s1p00) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p00",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p00 FIND v(d_fr_s1p00) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p00",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p00 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p00) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p00",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p00 FIND v(rbl_fr_s1p00) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p00",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p00 FIND v(sn_fr_s1p00_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p01",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p01 FIND v(d_fr_s1p01) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p01",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p01 FIND v(d_fr_s1p01) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p01",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p01 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p01) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p01",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p01 FIND v(rbl_fr_s1p01) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p01",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p01 FIND v(sn_fr_s1p01_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p02",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p02 FIND v(d_fr_s1p02) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p02",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p02 FIND v(d_fr_s1p02) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p02",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p02 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p02) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p02",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p02 FIND v(rbl_fr_s1p02) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p02",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p02 FIND v(sn_fr_s1p02_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p03",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p03 FIND v(d_fr_s1p03) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p03",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p03 FIND v(d_fr_s1p03) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p03",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p03 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p03) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p03",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p03 FIND v(rbl_fr_s1p03) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p03",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p03 FIND v(sn_fr_s1p03_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p04",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p04 FIND v(d_fr_s1p04) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p04",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p04 FIND v(d_fr_s1p04) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p04",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p04 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p04) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p04",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p04 FIND v(rbl_fr_s1p04) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p04",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p04 FIND v(sn_fr_s1p04_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p05",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p05 FIND v(d_fr_s1p05) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p05",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p05 FIND v(d_fr_s1p05) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p05",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p05 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p05) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p05",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p05 FIND v(rbl_fr_s1p05) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p05",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p05 FIND v(sn_fr_s1p05_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p06",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p06 FIND v(d_fr_s1p06) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p06",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p06 FIND v(d_fr_s1p06) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p06",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p06 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p06) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p06",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p06 FIND v(rbl_fr_s1p06) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p06",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p06 FIND v(sn_fr_s1p06_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p07",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p07 FIND v(d_fr_s1p07) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p07",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p07 FIND v(d_fr_s1p07) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p07",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p07 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p07) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p07",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p07 FIND v(rbl_fr_s1p07) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p07",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p07 FIND v(sn_fr_s1p07_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p08",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p08 FIND v(d_fr_s1p08) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p08",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p08 FIND v(d_fr_s1p08) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p08",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p08 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p08) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p08",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p08 FIND v(rbl_fr_s1p08) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p08",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p08 FIND v(sn_fr_s1p08_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p09",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p09 FIND v(d_fr_s1p09) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p09",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p09 FIND v(d_fr_s1p09) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p09",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p09 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p09) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p09",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p09 FIND v(rbl_fr_s1p09) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p09",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p09 FIND v(sn_fr_s1p09_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p10",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p10 FIND v(d_fr_s1p10) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p10",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p10 FIND v(d_fr_s1p10) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p10",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p10 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p10) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p10",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p10 FIND v(rbl_fr_s1p10) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p10",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p10 FIND v(sn_fr_s1p10_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p11",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p11 FIND v(d_fr_s1p11) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p11",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p11 FIND v(d_fr_s1p11) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p11",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p11 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p11) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p11",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p11 FIND v(rbl_fr_s1p11) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p11",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p11 FIND v(sn_fr_s1p11_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p12",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p12 FIND v(d_fr_s1p12) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p12",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p12 FIND v(d_fr_s1p12) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p12",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p12 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p12) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p12",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p12 FIND v(rbl_fr_s1p12) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p12",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p12 FIND v(sn_fr_s1p12_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p13",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p13 FIND v(d_fr_s1p13) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p13",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p13 FIND v(d_fr_s1p13) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p13",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p13 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p13) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p13",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p13 FIND v(rbl_fr_s1p13) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p13",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p13 FIND v(sn_fr_s1p13_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p14",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p14 FIND v(d_fr_s1p14) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p14",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p14 FIND v(d_fr_s1p14) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p14",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p14 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p14) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p14",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p14 FIND v(rbl_fr_s1p14) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p14",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p14 FIND v(sn_fr_s1p14_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s1p15",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s1p15 FIND v(d_fr_s1p15) AT=20n"
+  },
+  {
+   "name": "dend_fr_s1p15",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s1p15 FIND v(d_fr_s1p15) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s1p15",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s1p15 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s1p15) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s1p15",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s1p15 FIND v(rbl_fr_s1p15) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s1p15",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s1p15 FIND v(sn_fr_s1p15_1) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p00",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p00 FIND v(d_fr_s2p00) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p00",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p00 FIND v(d_fr_s2p00) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p00",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p00 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p00) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p00",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p00 FIND v(rbl_fr_s2p00) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p00",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p00 FIND v(sn_fr_s2p00_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p01",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p01 FIND v(d_fr_s2p01) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p01",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p01 FIND v(d_fr_s2p01) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p01",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p01 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p01) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p01",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p01 FIND v(rbl_fr_s2p01) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p01",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p01 FIND v(sn_fr_s2p01_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p02",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p02 FIND v(d_fr_s2p02) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p02",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p02 FIND v(d_fr_s2p02) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p02",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p02 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p02) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p02",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p02 FIND v(rbl_fr_s2p02) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p02",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p02 FIND v(sn_fr_s2p02_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p03",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p03 FIND v(d_fr_s2p03) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p03",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p03 FIND v(d_fr_s2p03) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p03",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p03 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p03) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p03",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p03 FIND v(rbl_fr_s2p03) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p03",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p03 FIND v(sn_fr_s2p03_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p04",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p04 FIND v(d_fr_s2p04) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p04",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p04 FIND v(d_fr_s2p04) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p04",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p04 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p04) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p04",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p04 FIND v(rbl_fr_s2p04) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p04",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p04 FIND v(sn_fr_s2p04_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p05",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p05 FIND v(d_fr_s2p05) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p05",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p05 FIND v(d_fr_s2p05) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p05",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p05 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p05) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p05",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p05 FIND v(rbl_fr_s2p05) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p05",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p05 FIND v(sn_fr_s2p05_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p06",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p06 FIND v(d_fr_s2p06) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p06",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p06 FIND v(d_fr_s2p06) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p06",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p06 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p06) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p06",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p06 FIND v(rbl_fr_s2p06) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p06",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p06 FIND v(sn_fr_s2p06_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p07",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p07 FIND v(d_fr_s2p07) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p07",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p07 FIND v(d_fr_s2p07) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p07",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p07 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p07) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p07",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p07 FIND v(rbl_fr_s2p07) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p07",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p07 FIND v(sn_fr_s2p07_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p08",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p08 FIND v(d_fr_s2p08) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p08",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p08 FIND v(d_fr_s2p08) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p08",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p08 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p08) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p08",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p08 FIND v(rbl_fr_s2p08) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p08",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p08 FIND v(sn_fr_s2p08_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p09",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p09 FIND v(d_fr_s2p09) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p09",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p09 FIND v(d_fr_s2p09) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p09",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p09 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p09) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p09",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p09 FIND v(rbl_fr_s2p09) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p09",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p09 FIND v(sn_fr_s2p09_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p10",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p10 FIND v(d_fr_s2p10) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p10",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p10 FIND v(d_fr_s2p10) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p10",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p10 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p10) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p10",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p10 FIND v(rbl_fr_s2p10) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p10",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p10 FIND v(sn_fr_s2p10_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p11",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p11 FIND v(d_fr_s2p11) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p11",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p11 FIND v(d_fr_s2p11) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p11",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p11 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p11) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p11",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p11 FIND v(rbl_fr_s2p11) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p11",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p11 FIND v(sn_fr_s2p11_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p12",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p12 FIND v(d_fr_s2p12) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p12",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p12 FIND v(d_fr_s2p12) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p12",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p12 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p12) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p12",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p12 FIND v(rbl_fr_s2p12) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p12",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p12 FIND v(sn_fr_s2p12_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p13",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p13 FIND v(d_fr_s2p13) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p13",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p13 FIND v(d_fr_s2p13) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p13",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p13 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p13) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p13",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p13 FIND v(rbl_fr_s2p13) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p13",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p13 FIND v(sn_fr_s2p13_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p14",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p14 FIND v(d_fr_s2p14) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p14",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p14 FIND v(d_fr_s2p14) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p14",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p14 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p14) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p14",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p14 FIND v(rbl_fr_s2p14) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p14",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p14 FIND v(sn_fr_s2p14_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s2p15",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s2p15 FIND v(d_fr_s2p15) AT=20n"
+  },
+  {
+   "name": "dend_fr_s2p15",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s2p15 FIND v(d_fr_s2p15) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s2p15",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s2p15 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s2p15) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s2p15",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s2p15 FIND v(rbl_fr_s2p15) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s2p15",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s2p15 FIND v(sn_fr_s2p15_2) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p00",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p00 FIND v(d_fr_s3p00) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p00",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p00 FIND v(d_fr_s3p00) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p00",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p00 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p00) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p00",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p00 FIND v(rbl_fr_s3p00) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p00",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p00 FIND v(sn_fr_s3p00_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p01",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p01 FIND v(d_fr_s3p01) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p01",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p01 FIND v(d_fr_s3p01) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p01",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p01 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p01) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p01",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p01 FIND v(rbl_fr_s3p01) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p01",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p01 FIND v(sn_fr_s3p01_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p02",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p02 FIND v(d_fr_s3p02) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p02",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p02 FIND v(d_fr_s3p02) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p02",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p02 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p02) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p02",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p02 FIND v(rbl_fr_s3p02) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p02",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p02 FIND v(sn_fr_s3p02_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p03",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p03 FIND v(d_fr_s3p03) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p03",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p03 FIND v(d_fr_s3p03) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p03",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p03 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p03) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p03",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p03 FIND v(rbl_fr_s3p03) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p03",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p03 FIND v(sn_fr_s3p03_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p04",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p04 FIND v(d_fr_s3p04) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p04",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p04 FIND v(d_fr_s3p04) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p04",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p04 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p04) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p04",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p04 FIND v(rbl_fr_s3p04) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p04",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p04 FIND v(sn_fr_s3p04_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p05",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p05 FIND v(d_fr_s3p05) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p05",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p05 FIND v(d_fr_s3p05) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p05",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p05 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p05) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p05",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p05 FIND v(rbl_fr_s3p05) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p05",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p05 FIND v(sn_fr_s3p05_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p06",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p06 FIND v(d_fr_s3p06) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p06",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p06 FIND v(d_fr_s3p06) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p06",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p06 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p06) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p06",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p06 FIND v(rbl_fr_s3p06) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p06",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p06 FIND v(sn_fr_s3p06_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p07",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p07 FIND v(d_fr_s3p07) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p07",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p07 FIND v(d_fr_s3p07) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p07",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p07 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p07) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p07",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p07 FIND v(rbl_fr_s3p07) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p07",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p07 FIND v(sn_fr_s3p07_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p08",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p08 FIND v(d_fr_s3p08) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p08",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p08 FIND v(d_fr_s3p08) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p08",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p08 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p08) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p08",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p08 FIND v(rbl_fr_s3p08) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p08",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p08 FIND v(sn_fr_s3p08_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p09",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p09 FIND v(d_fr_s3p09) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p09",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p09 FIND v(d_fr_s3p09) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p09",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p09 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p09) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p09",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p09 FIND v(rbl_fr_s3p09) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p09",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p09 FIND v(sn_fr_s3p09_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p10",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p10 FIND v(d_fr_s3p10) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p10",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p10 FIND v(d_fr_s3p10) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p10",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p10 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p10) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p10",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p10 FIND v(rbl_fr_s3p10) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p10",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p10 FIND v(sn_fr_s3p10_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p11",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p11 FIND v(d_fr_s3p11) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p11",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p11 FIND v(d_fr_s3p11) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p11",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p11 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p11) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p11",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p11 FIND v(rbl_fr_s3p11) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p11",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p11 FIND v(sn_fr_s3p11_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p12",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p12 FIND v(d_fr_s3p12) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p12",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p12 FIND v(d_fr_s3p12) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p12",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p12 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p12) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p12",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p12 FIND v(rbl_fr_s3p12) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p12",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p12 FIND v(sn_fr_s3p12_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p13",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p13 FIND v(d_fr_s3p13) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p13",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p13 FIND v(d_fr_s3p13) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p13",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p13 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p13) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p13",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p13 FIND v(rbl_fr_s3p13) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p13",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p13 FIND v(sn_fr_s3p13_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p14",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p14 FIND v(d_fr_s3p14) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p14",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p14 FIND v(d_fr_s3p14) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p14",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p14 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p14) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p14",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p14 FIND v(rbl_fr_s3p14) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p14",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p14 FIND v(sn_fr_s3p14_3) AT=20n"
+  },
+  {
+   "name": "din_fr_s3p15",
+   "unit": "V",
+   "spice": ".meas tran din_fr_s3p15 FIND v(d_fr_s3p15) AT=20n"
+  },
+  {
+   "name": "dend_fr_s3p15",
+   "unit": "V",
+   "spice": ".meas tran dend_fr_s3p15 FIND v(d_fr_s3p15) AT=40n"
+  },
+  {
+   "name": "tdec_fr_s3p15",
+   "unit": "s",
+   "spice": ".meas tran tdec_fr_s3p15 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_fr_s3p15) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_fr_s3p15",
+   "unit": "V",
+   "spice": ".meas tran vrbl_fr_s3p15 FIND v(rbl_fr_s3p15) AT=20n"
+  },
+  {
+   "name": "vsn_fr_s3p15",
+   "unit": "V",
+   "spice": ".meas tran vsn_fr_s3p15 FIND v(sn_fr_s3p15_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p00",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p00 FIND v(d_rb_s0p00) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p00",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p00 FIND v(d_rb_s0p00) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p00",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p00 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p00) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p00",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p00 FIND v(rbl_rb_s0p00) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p00",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p00 FIND v(sn_rb_s0p00_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p01",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p01 FIND v(d_rb_s0p01) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p01",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p01 FIND v(d_rb_s0p01) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p01",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p01 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p01) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p01",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p01 FIND v(rbl_rb_s0p01) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p01",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p01 FIND v(sn_rb_s0p01_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p02",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p02 FIND v(d_rb_s0p02) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p02",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p02 FIND v(d_rb_s0p02) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p02",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p02 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p02) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p02",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p02 FIND v(rbl_rb_s0p02) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p02",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p02 FIND v(sn_rb_s0p02_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p03",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p03 FIND v(d_rb_s0p03) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p03",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p03 FIND v(d_rb_s0p03) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p03",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p03 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p03) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p03",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p03 FIND v(rbl_rb_s0p03) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p03",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p03 FIND v(sn_rb_s0p03_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p04",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p04 FIND v(d_rb_s0p04) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p04",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p04 FIND v(d_rb_s0p04) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p04",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p04 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p04) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p04",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p04 FIND v(rbl_rb_s0p04) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p04",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p04 FIND v(sn_rb_s0p04_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p05",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p05 FIND v(d_rb_s0p05) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p05",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p05 FIND v(d_rb_s0p05) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p05",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p05 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p05) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p05",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p05 FIND v(rbl_rb_s0p05) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p05",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p05 FIND v(sn_rb_s0p05_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p06",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p06 FIND v(d_rb_s0p06) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p06",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p06 FIND v(d_rb_s0p06) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p06",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p06 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p06) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p06",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p06 FIND v(rbl_rb_s0p06) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p06",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p06 FIND v(sn_rb_s0p06_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p07",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p07 FIND v(d_rb_s0p07) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p07",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p07 FIND v(d_rb_s0p07) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p07",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p07 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p07) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p07",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p07 FIND v(rbl_rb_s0p07) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p07",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p07 FIND v(sn_rb_s0p07_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p08",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p08 FIND v(d_rb_s0p08) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p08",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p08 FIND v(d_rb_s0p08) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p08",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p08 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p08) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p08",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p08 FIND v(rbl_rb_s0p08) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p08",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p08 FIND v(sn_rb_s0p08_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p09",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p09 FIND v(d_rb_s0p09) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p09",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p09 FIND v(d_rb_s0p09) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p09",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p09 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p09) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p09",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p09 FIND v(rbl_rb_s0p09) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p09",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p09 FIND v(sn_rb_s0p09_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p10",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p10 FIND v(d_rb_s0p10) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p10",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p10 FIND v(d_rb_s0p10) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p10",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p10 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p10) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p10",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p10 FIND v(rbl_rb_s0p10) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p10",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p10 FIND v(sn_rb_s0p10_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p11",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p11 FIND v(d_rb_s0p11) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p11",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p11 FIND v(d_rb_s0p11) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p11",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p11 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p11) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p11",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p11 FIND v(rbl_rb_s0p11) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p11",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p11 FIND v(sn_rb_s0p11_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p12",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p12 FIND v(d_rb_s0p12) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p12",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p12 FIND v(d_rb_s0p12) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p12",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p12 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p12) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p12",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p12 FIND v(rbl_rb_s0p12) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p12",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p12 FIND v(sn_rb_s0p12_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p13",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p13 FIND v(d_rb_s0p13) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p13",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p13 FIND v(d_rb_s0p13) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p13",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p13 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p13) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p13",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p13 FIND v(rbl_rb_s0p13) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p13",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p13 FIND v(sn_rb_s0p13_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p14",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p14 FIND v(d_rb_s0p14) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p14",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p14 FIND v(d_rb_s0p14) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p14",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p14 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p14) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p14",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p14 FIND v(rbl_rb_s0p14) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p14",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p14 FIND v(sn_rb_s0p14_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s0p15",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s0p15 FIND v(d_rb_s0p15) AT=20n"
+  },
+  {
+   "name": "dend_rb_s0p15",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s0p15 FIND v(d_rb_s0p15) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s0p15",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s0p15 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s0p15) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s0p15",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s0p15 FIND v(rbl_rb_s0p15) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s0p15",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s0p15 FIND v(sn_rb_s0p15_0) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p00",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p00 FIND v(d_rb_s1p00) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p00",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p00 FIND v(d_rb_s1p00) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p00",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p00 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p00) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p00",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p00 FIND v(rbl_rb_s1p00) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p00",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p00 FIND v(sn_rb_s1p00_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p01",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p01 FIND v(d_rb_s1p01) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p01",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p01 FIND v(d_rb_s1p01) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p01",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p01 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p01) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p01",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p01 FIND v(rbl_rb_s1p01) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p01",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p01 FIND v(sn_rb_s1p01_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p02",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p02 FIND v(d_rb_s1p02) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p02",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p02 FIND v(d_rb_s1p02) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p02",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p02 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p02) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p02",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p02 FIND v(rbl_rb_s1p02) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p02",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p02 FIND v(sn_rb_s1p02_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p03",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p03 FIND v(d_rb_s1p03) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p03",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p03 FIND v(d_rb_s1p03) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p03",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p03 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p03) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p03",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p03 FIND v(rbl_rb_s1p03) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p03",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p03 FIND v(sn_rb_s1p03_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p04",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p04 FIND v(d_rb_s1p04) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p04",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p04 FIND v(d_rb_s1p04) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p04",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p04 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p04) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p04",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p04 FIND v(rbl_rb_s1p04) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p04",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p04 FIND v(sn_rb_s1p04_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p05",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p05 FIND v(d_rb_s1p05) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p05",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p05 FIND v(d_rb_s1p05) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p05",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p05 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p05) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p05",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p05 FIND v(rbl_rb_s1p05) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p05",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p05 FIND v(sn_rb_s1p05_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p06",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p06 FIND v(d_rb_s1p06) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p06",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p06 FIND v(d_rb_s1p06) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p06",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p06 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p06) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p06",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p06 FIND v(rbl_rb_s1p06) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p06",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p06 FIND v(sn_rb_s1p06_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p07",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p07 FIND v(d_rb_s1p07) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p07",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p07 FIND v(d_rb_s1p07) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p07",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p07 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p07) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p07",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p07 FIND v(rbl_rb_s1p07) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p07",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p07 FIND v(sn_rb_s1p07_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p08",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p08 FIND v(d_rb_s1p08) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p08",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p08 FIND v(d_rb_s1p08) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p08",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p08 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p08) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p08",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p08 FIND v(rbl_rb_s1p08) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p08",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p08 FIND v(sn_rb_s1p08_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p09",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p09 FIND v(d_rb_s1p09) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p09",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p09 FIND v(d_rb_s1p09) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p09",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p09 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p09) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p09",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p09 FIND v(rbl_rb_s1p09) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p09",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p09 FIND v(sn_rb_s1p09_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p10",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p10 FIND v(d_rb_s1p10) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p10",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p10 FIND v(d_rb_s1p10) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p10",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p10 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p10) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p10",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p10 FIND v(rbl_rb_s1p10) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p10",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p10 FIND v(sn_rb_s1p10_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p11",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p11 FIND v(d_rb_s1p11) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p11",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p11 FIND v(d_rb_s1p11) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p11",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p11 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p11) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p11",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p11 FIND v(rbl_rb_s1p11) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p11",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p11 FIND v(sn_rb_s1p11_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p12",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p12 FIND v(d_rb_s1p12) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p12",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p12 FIND v(d_rb_s1p12) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p12",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p12 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p12) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p12",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p12 FIND v(rbl_rb_s1p12) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p12",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p12 FIND v(sn_rb_s1p12_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p13",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p13 FIND v(d_rb_s1p13) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p13",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p13 FIND v(d_rb_s1p13) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p13",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p13 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p13) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p13",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p13 FIND v(rbl_rb_s1p13) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p13",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p13 FIND v(sn_rb_s1p13_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p14",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p14 FIND v(d_rb_s1p14) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p14",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p14 FIND v(d_rb_s1p14) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p14",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p14 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p14) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p14",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p14 FIND v(rbl_rb_s1p14) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p14",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p14 FIND v(sn_rb_s1p14_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s1p15",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s1p15 FIND v(d_rb_s1p15) AT=20n"
+  },
+  {
+   "name": "dend_rb_s1p15",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s1p15 FIND v(d_rb_s1p15) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s1p15",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s1p15 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s1p15) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s1p15",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s1p15 FIND v(rbl_rb_s1p15) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s1p15",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s1p15 FIND v(sn_rb_s1p15_1) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p00",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p00 FIND v(d_rb_s2p00) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p00",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p00 FIND v(d_rb_s2p00) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p00",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p00 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p00) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p00",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p00 FIND v(rbl_rb_s2p00) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p00",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p00 FIND v(sn_rb_s2p00_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p01",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p01 FIND v(d_rb_s2p01) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p01",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p01 FIND v(d_rb_s2p01) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p01",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p01 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p01) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p01",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p01 FIND v(rbl_rb_s2p01) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p01",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p01 FIND v(sn_rb_s2p01_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p02",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p02 FIND v(d_rb_s2p02) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p02",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p02 FIND v(d_rb_s2p02) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p02",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p02 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p02) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p02",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p02 FIND v(rbl_rb_s2p02) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p02",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p02 FIND v(sn_rb_s2p02_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p03",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p03 FIND v(d_rb_s2p03) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p03",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p03 FIND v(d_rb_s2p03) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p03",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p03 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p03) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p03",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p03 FIND v(rbl_rb_s2p03) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p03",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p03 FIND v(sn_rb_s2p03_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p04",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p04 FIND v(d_rb_s2p04) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p04",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p04 FIND v(d_rb_s2p04) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p04",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p04 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p04) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p04",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p04 FIND v(rbl_rb_s2p04) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p04",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p04 FIND v(sn_rb_s2p04_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p05",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p05 FIND v(d_rb_s2p05) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p05",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p05 FIND v(d_rb_s2p05) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p05",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p05 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p05) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p05",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p05 FIND v(rbl_rb_s2p05) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p05",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p05 FIND v(sn_rb_s2p05_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p06",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p06 FIND v(d_rb_s2p06) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p06",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p06 FIND v(d_rb_s2p06) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p06",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p06 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p06) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p06",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p06 FIND v(rbl_rb_s2p06) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p06",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p06 FIND v(sn_rb_s2p06_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p07",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p07 FIND v(d_rb_s2p07) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p07",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p07 FIND v(d_rb_s2p07) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p07",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p07 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p07) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p07",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p07 FIND v(rbl_rb_s2p07) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p07",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p07 FIND v(sn_rb_s2p07_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p08",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p08 FIND v(d_rb_s2p08) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p08",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p08 FIND v(d_rb_s2p08) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p08",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p08 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p08) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p08",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p08 FIND v(rbl_rb_s2p08) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p08",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p08 FIND v(sn_rb_s2p08_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p09",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p09 FIND v(d_rb_s2p09) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p09",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p09 FIND v(d_rb_s2p09) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p09",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p09 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p09) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p09",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p09 FIND v(rbl_rb_s2p09) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p09",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p09 FIND v(sn_rb_s2p09_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p10",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p10 FIND v(d_rb_s2p10) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p10",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p10 FIND v(d_rb_s2p10) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p10",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p10 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p10) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p10",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p10 FIND v(rbl_rb_s2p10) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p10",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p10 FIND v(sn_rb_s2p10_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p11",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p11 FIND v(d_rb_s2p11) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p11",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p11 FIND v(d_rb_s2p11) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p11",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p11 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p11) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p11",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p11 FIND v(rbl_rb_s2p11) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p11",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p11 FIND v(sn_rb_s2p11_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p12",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p12 FIND v(d_rb_s2p12) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p12",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p12 FIND v(d_rb_s2p12) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p12",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p12 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p12) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p12",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p12 FIND v(rbl_rb_s2p12) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p12",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p12 FIND v(sn_rb_s2p12_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p13",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p13 FIND v(d_rb_s2p13) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p13",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p13 FIND v(d_rb_s2p13) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p13",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p13 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p13) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p13",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p13 FIND v(rbl_rb_s2p13) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p13",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p13 FIND v(sn_rb_s2p13_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p14",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p14 FIND v(d_rb_s2p14) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p14",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p14 FIND v(d_rb_s2p14) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p14",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p14 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p14) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p14",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p14 FIND v(rbl_rb_s2p14) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p14",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p14 FIND v(sn_rb_s2p14_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s2p15",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s2p15 FIND v(d_rb_s2p15) AT=20n"
+  },
+  {
+   "name": "dend_rb_s2p15",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s2p15 FIND v(d_rb_s2p15) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s2p15",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s2p15 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s2p15) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s2p15",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s2p15 FIND v(rbl_rb_s2p15) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s2p15",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s2p15 FIND v(sn_rb_s2p15_2) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p00",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p00 FIND v(d_rb_s3p00) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p00",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p00 FIND v(d_rb_s3p00) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p00",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p00 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p00) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p00",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p00 FIND v(rbl_rb_s3p00) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p00",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p00 FIND v(sn_rb_s3p00_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p01",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p01 FIND v(d_rb_s3p01) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p01",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p01 FIND v(d_rb_s3p01) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p01",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p01 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p01) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p01",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p01 FIND v(rbl_rb_s3p01) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p01",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p01 FIND v(sn_rb_s3p01_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p02",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p02 FIND v(d_rb_s3p02) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p02",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p02 FIND v(d_rb_s3p02) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p02",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p02 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p02) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p02",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p02 FIND v(rbl_rb_s3p02) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p02",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p02 FIND v(sn_rb_s3p02_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p03",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p03 FIND v(d_rb_s3p03) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p03",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p03 FIND v(d_rb_s3p03) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p03",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p03 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p03) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p03",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p03 FIND v(rbl_rb_s3p03) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p03",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p03 FIND v(sn_rb_s3p03_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p04",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p04 FIND v(d_rb_s3p04) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p04",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p04 FIND v(d_rb_s3p04) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p04",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p04 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p04) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p04",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p04 FIND v(rbl_rb_s3p04) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p04",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p04 FIND v(sn_rb_s3p04_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p05",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p05 FIND v(d_rb_s3p05) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p05",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p05 FIND v(d_rb_s3p05) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p05",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p05 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p05) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p05",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p05 FIND v(rbl_rb_s3p05) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p05",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p05 FIND v(sn_rb_s3p05_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p06",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p06 FIND v(d_rb_s3p06) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p06",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p06 FIND v(d_rb_s3p06) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p06",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p06 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p06) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p06",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p06 FIND v(rbl_rb_s3p06) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p06",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p06 FIND v(sn_rb_s3p06_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p07",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p07 FIND v(d_rb_s3p07) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p07",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p07 FIND v(d_rb_s3p07) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p07",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p07 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p07) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p07",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p07 FIND v(rbl_rb_s3p07) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p07",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p07 FIND v(sn_rb_s3p07_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p08",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p08 FIND v(d_rb_s3p08) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p08",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p08 FIND v(d_rb_s3p08) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p08",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p08 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p08) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p08",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p08 FIND v(rbl_rb_s3p08) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p08",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p08 FIND v(sn_rb_s3p08_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p09",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p09 FIND v(d_rb_s3p09) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p09",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p09 FIND v(d_rb_s3p09) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p09",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p09 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p09) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p09",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p09 FIND v(rbl_rb_s3p09) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p09",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p09 FIND v(sn_rb_s3p09_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p10",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p10 FIND v(d_rb_s3p10) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p10",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p10 FIND v(d_rb_s3p10) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p10",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p10 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p10) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p10",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p10 FIND v(rbl_rb_s3p10) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p10",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p10 FIND v(sn_rb_s3p10_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p11",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p11 FIND v(d_rb_s3p11) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p11",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p11 FIND v(d_rb_s3p11) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p11",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p11 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p11) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p11",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p11 FIND v(rbl_rb_s3p11) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p11",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p11 FIND v(sn_rb_s3p11_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p12",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p12 FIND v(d_rb_s3p12) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p12",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p12 FIND v(d_rb_s3p12) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p12",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p12 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p12) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p12",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p12 FIND v(rbl_rb_s3p12) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p12",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p12 FIND v(sn_rb_s3p12_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p13",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p13 FIND v(d_rb_s3p13) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p13",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p13 FIND v(d_rb_s3p13) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p13",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p13 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p13) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p13",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p13 FIND v(rbl_rb_s3p13) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p13",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p13 FIND v(sn_rb_s3p13_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p14",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p14 FIND v(d_rb_s3p14) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p14",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p14 FIND v(d_rb_s3p14) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p14",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p14 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p14) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p14",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p14 FIND v(rbl_rb_s3p14) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p14",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p14 FIND v(sn_rb_s3p14_3) AT=20n"
+  },
+  {
+   "name": "din_rb_s3p15",
+   "unit": "V",
+   "spice": ".meas tran din_rb_s3p15 FIND v(d_rb_s3p15) AT=20n"
+  },
+  {
+   "name": "dend_rb_s3p15",
+   "unit": "V",
+   "spice": ".meas tran dend_rb_s3p15 FIND v(d_rb_s3p15) AT=40n"
+  },
+  {
+   "name": "tdec_rb_s3p15",
+   "unit": "s",
+   "spice": ".meas tran tdec_rb_s3p15 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_rb_s3p15) VAL=0.9 RISE=1",
+   "on_unreached": "null"
+  },
+  {
+   "name": "vrbl_rb_s3p15",
+   "unit": "V",
+   "spice": ".meas tran vrbl_rb_s3p15 FIND v(rbl_rb_s3p15) AT=20n"
+  },
+  {
+   "name": "vsn_rb_s3p15",
+   "unit": "V",
+   "spice": ".meas tran vsn_rb_s3p15 FIND v(sn_rb_s3p15_3) AT=20n"
+  }
+ ],
+ "options": {
+  "timeout_s": 300,
+  "keep_artifacts": false,
+  "waveforms": false,
+  "ngspice_init": [
+   "set measureprec=12",
+   "set numdgt=12"
+  ]
+ }
+}

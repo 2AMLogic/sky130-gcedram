@@ -8,7 +8,13 @@ rules (those are covered by check_extra_rules.py and magic_drc.py).
     python3 -I layout/compact/klayout_mr_drc.py GDS TOPCELL [--json OUT]
 
 Needs the `klayout` binary on PATH and PDK_ROOT/PDK. At most 2 threads.
-Exit 0 = zero violations.
+Exit 0 = zero violations, 1 = violations, 2 = PDK_ROOT unset or run failed.
+
+This module is also home to the helpers the compact DRC scripts share
+(parse_pdk_drc_args, emit_drc_report, merged_region), so the CLI, PDK_ROOT,
+report and exit contract is written once. It never imports klayout itself --
+the run above shells out to the binary and merged_region takes the caller's
+`klayout.db` module -- so it imports under a stdlib-only `python3 -I`.
 """
 from __future__ import annotations
 
@@ -21,18 +27,45 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Any
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+def parse_pdk_drc_args(description: str,
+                       argv: list[str] | None = None) -> tuple[argparse.Namespace, str, str]:
+    """The PDK-backed DRC scripts' shared CLI: `GDS TOPCELL [--json OUT]`,
+    then the PDK_ROOT check. Returns `(args, pdk_root, pdk)`; with PDK_ROOT
+    unset it prints the FAIL line and raises SystemExit(2), the code a usage
+    error gets too."""
+    ap = argparse.ArgumentParser(description=description)
     ap.add_argument("gds")
     ap.add_argument("top")
     ap.add_argument("--json")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     pdk_root, pdk = os.environ.get("PDK_ROOT"), os.environ.get("PDK", "sky130A")
     if not pdk_root:
         print("FAIL: PDK_ROOT not set (source design/env.sh)", file=sys.stderr)
-        return 2
+        raise SystemExit(2)
+    return a, pdk_root, pdk
+
+
+def emit_drc_report(json_path: str | None, report: dict) -> int:
+    """Write `report` to `json_path` (indent 2, trailing newline) when a path
+    was given, and return the script's exit code: 1 when `report["total"]` is
+    non-zero, else 0."""
+    if json_path:
+        Path(json_path).write_text(json.dumps(report, indent=2) + "\n")
+    return 1 if report["total"] else 0
+
+
+def merged_region(kdb: Any, ly: Any, cell: Any, l: int, d: int) -> Any:
+    """Merged Region of every l/d shape under `cell`, recursive; an empty
+    Region when the GDS does not carry that layer at all."""
+    i = ly.find_layer(l, d)
+    return kdb.Region(cell.begin_shapes_rec(i)).merged() if i is not None else kdb.Region()
+
+
+def main() -> int:
+    a, pdk_root, pdk = parse_pdk_drc_args(__doc__.split("\n")[0])
     deck = Path(pdk_root) / pdk / "libs.tech/klayout/drc" / f"{pdk}_mr.drc"
     with tempfile.TemporaryDirectory() as td:
         rep = Path(td, "report.lyrdb")
@@ -51,12 +84,10 @@ def main() -> int:
     for k, v in sorted(counts.items()):
         print(f"FAIL {k}: {v}")
     print(f"{'FAIL' if total else 'PASS'}: {total} {deck.name} violation(s)")
-    if a.json:
-        Path(a.json).write_text(json.dumps({
-            "tool": f"klayout -b -r {deck.name} (feol, beol, offgrid enabled)",
-            "gds": os.path.basename(a.gds), "top": a.top,
-            "rules_fired": dict(counts), "total": total}, indent=2) + "\n")
-    return 1 if total else 0
+    return emit_drc_report(a.json, {
+        "tool": f"klayout -b -r {deck.name} (feol, beol, offgrid enabled)",
+        "gds": os.path.basename(a.gds), "top": a.top,
+        "rules_fired": dict(counts), "total": total})
 
 
 if __name__ == "__main__":

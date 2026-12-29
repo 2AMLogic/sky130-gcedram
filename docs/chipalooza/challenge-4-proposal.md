@@ -11,9 +11,7 @@ the challenge's submission process (see
 proposal](https://github.com/2AMLogic/sky130-temp-por/blob/main/docs/chipalooza/challenge-4-proposal.md)
 for a sibling repo's version of that same process, on the same PDK).
 
-**Rules status (as of this writing, 2026-09-05): Challenge #4's own rules
-page (`rules-4.html`) is not yet published** — the organizers' calendar puts
-launch at 2026-11-09. Per
+**Rules status (as of this writing, 2026-09-05): Challenge #4's own rules page (`rules-4.html`) is not yet published** — the organizers' calendar puts launch at 2026-11-09. Per
 [2AMLogic/2am#542](https://github.com/2AMLogic/2am/issues/542) (the epic
 this issue is a phase of), this document assumes the structure common to
 the two *published* briefs (`rules-2.html`/`rules-3.html`): a template
@@ -29,11 +27,19 @@ before any submission — this document is **not** a claim that Challenge
 #4's actual rules match this assumption, only the best available structure
 to design against today.
 
+*(Update, 2026-11-23: `https://opencircuitdesign.com/chipalooza/rules-4.html` published for the 2026-11-09 launch — Rule 2: "The official start date for the Chipalooza Challenge #4 is Monday, November 9, 2026." — and was read 2026-11-23; the 2026-09-05 paragraph above stays as a dated historical statement, and dependency-row item checks are recorded in [`spec/macro-pass-conditions-PROPOSED.md`](../../spec/macro-pass-conditions-PROPOSED.md) §4.)*
+
 **Repository status as of `main` @ `4de3e77`, checked 2026-11-14.** Every
 statement below about what this repository does and does not contain was
 re-read against the tree at that commit. This stamp covers repository state
 only; the 2026-09-05 stamp on the rules paragraph above is a separate,
 deliberately frozen date and is **not** refreshed by it.
+
+**Digital synthesis update (2026-12-11, PR #276).** The
+[`gc_ctrl_top` gate-level netlist and bench replay](../../digital/control-integration/README.md#synthesis-and-gate-level-replay)
+now cover the SPI slave, configuration transfer and runtime refresh scheduler
+at the ratified interval. The phase sequencer is outside that partition.
+Digital layout, timing closure and physical CDC sign-off remain open.
 
 **Honesty note, stated once here rather than repeated on every row.** This
 repository is at **block-increment maturity**, not macro maturity. The
@@ -53,7 +59,7 @@ document uses these tier names verbatim on the rows below:
 |---|---|---|
 | **Proof of technique** | real geometry with an informal DRC/LVS iteration behind it, but one fixed instance rather than a parameterized macro block | the shared-tap 4×4 bitcell array, [`layout/gain_cell_2t_array.gds`](../../layout/gain_cell_2t_array.gds) (§3, §4.4) |
 | **Proposed pass conditions** | schematic-level circuit plus characterization, every point of it under a **PROPOSED, NOT RATIFIED** restricted operating range ([`spec/operating-range-decision-PROPOSED.md`](../../spec/operating-range-decision-PROPOSED.md)) | the sense latch ([`design/sense_latch.sch`](../../design/sense_latch.sch)) and the column-periphery slice ([`design/column_periphery.sch`](../../design/column_periphery.sch)), with their studies under [`sim/`](../../sim/); every `spec/*-PROPOSED.md` record |
-| **Behavioral RTL only** | self-checking Verilog with regressions and mutation runs; no layout, no CDC or timing sign-off | everything under [`digital/`](../../digital/) — refresh scheduler, phase sequencer, SPI slave and their integrations. One partial exception: `spi_slave` also has a standard-cell synthesis result (§2.3), which is still neither placed, routed nor timing-closed |
+| **Behavioral RTL only** | self-checking Verilog with regressions and mutation runs; no layout, no CDC or timing sign-off | the standalone refresh scheduler, phase sequencer and phase integrations under [`digital/`](../../digital/). The standalone SPI slave and the `gc_ctrl_top` control path also have standard-cell netlists (§2.3) |
 
 **What those tiers do not add up to is a macro.** There is no integrated
 array-plus-periphery block, no row/column address decode anywhere in the
@@ -124,9 +130,16 @@ consistent with the repo README's own "Supply" row: *"sky130 standard
 | 1.8 V digital | **The only supply anything committed here uses.** Every measured, extracted or simulated evidence point in this document (leakage, retention, sense, refresh, DRC/LVS) is at `VDD` = 1.8 V against `nfet_01v8`/`pfet_01v8` — and the cold-corner `nfet_01v8_lvt` remedy variants noted above run on the same deck at the same 1.8 V rail. |
 | 3.3 V analog | **Not yet exercised by anything committed in this repo.** The sense stage that now exists is a 1.8 V latch at schematic level (§3), and no I/O buffer, level shifter or boosted-wordline charge pump is designed anywhere; a macro-ready sense path or refresh controller may still need 3.3 V-class devices for those functions (an open item the README itself flags: "boosted wordline is a design decision to record"). This document does not assert either way; it is an undesigned macro-integration decision, not a rail anything committed here currently consumes. |
 
-If Challenge #4's real (unpublished) brief forces a specific voltage split
+If Challenge #4's real (unpublished as of 2026-09-05; `rules-4.html`,
+published 2026-11-09 and fetched 2026-11-23, states in Rule 7 "Supply voltages
+at 1.8V (digital) and 3.3V (analog)" and in Rule 10 "The harness chip will be
+designed with a 1.8V logic library and the standard Sky130 PDK dual 1.8V
+core, 3.3V periphery pad library.", while Rule 20 leaves "The slot size and
+I/O configuration (TBD) will be specified in the harness repository" —
+harness repository not checked) brief forces a specific voltage split
 that differs from this reconciliation, that is a rail-flavor decision this
-document cannot resolve pre-publication and pre-periphery-design.
+document could not resolve pre-publication and still cannot resolve
+pre-periphery-design.
 
 ### 2.2 Harness-supplied bandgap bias voltage / current sources — not yet exercised
 
@@ -144,18 +157,17 @@ been made.
 
 No macro-level digital control interface exists. A real macro would need,
 at minimum, row/column address, read/write/refresh mode select, and SPI
-data/clock/chip-select. Two of those three now have committed artifacts, as
-**behavioral RTL only**; the third has none at all.
+data/clock/chip-select. The SPI and refresh controls have behavioral RTL and
+synthesis evidence. Row/column address decode is still missing.
 
-- **SPI control interface — behavioral RTL, plus one synthesis result.**
+- **SPI control interface — behavioral RTL and standalone synthesis.**
   [`digital/spi-control/spi_slave.v`](../../digital/spi-control/spi_slave.v)
   is a self-checking behavioral slave (16-bit `{RW, ADDR[6:0], DATA[7:0]}`
   frames; proposed register map in
   [`digital/spi-control/SPEC.md`](../../digital/spi-control/SPEC.md)), with
   crossing/reset architecture in
-  [`digital/spi-crossing/`](../../digital/spi-crossing/). It is the one block
-  in this repository that has also been **synthesized to sky130 standard
-  cells**:
+  [`digital/spi-crossing/`](../../digital/spi-crossing/). The standalone slave
+  was synthesized to sky130 standard cells.
   [`digital/spi-control/results/synth_spi_slave_2026-11-11_issue273.json`](../../digital/spi-control/results/synth_spi_slave_2026-11-11_issue273.json)
   reports `status: "ok"`, `instance_count: 259` `sky130_fd_sc_hd` cells,
   `area_um2: 2750.1376` (of which `sequential_area_um2: 1516.4544`), with the
@@ -164,10 +176,7 @@ data/clock/chip-select. Two of those three now have committed artifacts, as
   It is **not placed, not routed and not timing-closed**: that record's `sta`
   field is `null` (no static timing analysis was attempted) and its
   `equivalence` field is `null`; its only timing number is a `1713.62 ps`
-  synthesis-time critical-path estimate. It is also the **only** synthesis
-  artifact in the repository — there is no gate-level netlist for the
-  scheduler, the phase sequencer or `gc_ctrl_top`, and no `.def`/`.lef`
-  anywhere.
+  synthesis-time critical-path estimate.
 - **Read/write/refresh sequencing — behavioral RTL.**
   [`digital/refresh-scheduler/`](../../digital/refresh-scheduler/) (deadline
   scheduler), [`digital/phase-control/`](../../digital/phase-control/)
@@ -176,8 +185,8 @@ data/clock/chip-select. Two of those three now have committed artifacts, as
   ([`digital/control-integration/gc_ctrl_top.v`](../../digital/control-integration/gc_ctrl_top.v),
   [`digital/sched-phase-integration/`](../../digital/sched-phase-integration/),
   [`digital/spi-sched-phase-integration/`](../../digital/spi-sched-phase-integration/)).
-  All behavioral and all labelled PROPOSED by their own READMEs: none is
-  synthesized, timed or CDC-signed-off.
+  These interfaces are PROPOSED. PR #276 synthesized `gc_ctrl_top` including
+  `refresh_sched_rt`. Timing and physical CDC sign-off remain open.
 - **Row/column address decode — does not exist, in any form.** The scheduler
   emits a row *index* (`op_row`) and carries `N_ROWS` as a declared
   ASSUMPTION ("array not designed"); nothing converts that index into the
@@ -279,8 +288,8 @@ actually sits in (tiers defined in the honesty note above):
 | Array | A shared-tap **4×4** bitcell array: [`layout/gain_cell_2t_array.gds`](../../layout/gain_cell_2t_array.gds), top cell `gain_cell_2t_array_4x4_layout_0` — 32 transistors / 16 bits on one uniform grid inside **one** shared substrate tap ring, `13.91 × 9.75 µm` bounding box, `unrouted_nets: []`. DRC `status: "clean"` / `violation_count: 0`, and LVS `status: "match"` with 32/32 devices and 33/33 nets against the generated reference `GAIN_CELL_2T_ARRAY_4X4`. Per-net parasitics extracted ([`gain_cell_2t_array.extract.parasitics.json`](../../layout/gain_cell_2t_array.extract.parasitics.json)); two independent compact-cell variants also exist under [`layout/compact/`](../../layout/compact/). | **Proof of technique.** One fixed instance, informally checked on exactly the caveats §4.4 states for the bitcell. [`layout/README.md`](../../layout/README.md) calls it a *"proof-of-technique increment, not a macro-sized array"*: only `2x2` and `4x4` are verified sizes and **no array size is ratified**. |
 | Sense stage | A latch sense stage as a design source of record: [`design/sense_latch.sch`](../../design/sense_latch.sch)/[`.spice`](../../design/sense_latch.spice) — a cross-coupled 1.8 V pair with footer and header. Characterized in [`sim/sense-stage/`](../../sim/sense-stage/) (10 corners) and [`sim/sense-mismatch/`](../../sim/sense-mismatch/) (Monte Carlo input-referred offset at four corners), and loaded by a four-row column in [`sim/loaded-column/`](../../sim/loaded-column/). | **Proposed pass conditions.** Schematic only — no layout. Sizes are *"provisional first-pass choices, not optimized"* ([`design/README.md`](../../design/README.md)), `offset_yield_validated` is still **false**, and every point sits inside the PROPOSED restricted operating range. |
 | Column periphery | A designed precharge / write-driver / isolation slice, replacing the ideal sources earlier studies used: [`design/column_periphery.sch`](../../design/column_periphery.sch)/[`.spice`](../../design/column_periphery.spice), with its study in [`sim/column-periphery/`](../../sim/column-periphery/). | **Proposed pass conditions.** That study states its own limit: *"a **schematic-level** result: no layout, no extracted parasitics, global corners only (no mismatch, no Monte Carlo)"*. |
-| Refresh controller | A deadline scheduler checked against the ratified interval ([`digital/refresh-scheduler/`](../../digital/refresh-scheduler/)), a phase sequencer ([`digital/phase-control/`](../../digital/phase-control/)), and the integrations joining them to the SPI path ([`digital/control-integration/`](../../digital/control-integration/), [`digital/sched-phase-integration/`](../../digital/sched-phase-integration/), [`digital/spi-sched-phase-integration/`](../../digital/spi-sched-phase-integration/)). Analog-side studies: [`sim/refresh-op/`](../../sim/refresh-op/) (simulated `t_row_refresh_op`), [`sim/refresh-replay/`](../../sim/refresh-replay/) (RTL strobes replayed into the analog deck), [`sim/refresh-energy/`](../../sim/refresh-energy/), [`sim/refresh-overhead/`](../../sim/refresh-overhead/). | **Behavioral RTL only**, and *not yet reconciled with the analog path*. `N_ROWS`/`T_ROW` are declared ASSUMPTIONs ("array not designed"), and the honest headline of [`sim/refresh-replay/`](../../sim/refresh-replay/) is that **the unmodified RTL waveform does not restore the stored level at any of the 10 corners** — a controller that *models* the deadline, not one shown to refresh this array. |
-| SPI control interface | [`digital/spi-control/`](../../digital/spi-control/) (behavioral slave plus the one standard-cell synthesis result, §2.3) and [`digital/spi-crossing/`](../../digital/spi-crossing/) (crossing and reset architecture). | **Behavioral RTL only**, plus a synthesis result that is neither placed, routed nor timing-closed. |
+| Refresh controller | A deadline scheduler checked against the ratified interval ([`digital/refresh-scheduler/`](../../digital/refresh-scheduler/)), a phase sequencer ([`digital/phase-control/`](../../digital/phase-control/)), and the integrations joining them to the SPI path ([`digital/control-integration/`](../../digital/control-integration/), [`digital/sched-phase-integration/`](../../digital/sched-phase-integration/), [`digital/spi-sched-phase-integration/`](../../digital/spi-sched-phase-integration/)). Analog-side studies: [`sim/refresh-op/`](../../sim/refresh-op/) (simulated `t_row_refresh_op`), [`sim/refresh-replay/`](../../sim/refresh-replay/) (RTL strobes replayed into the analog deck), [`sim/refresh-energy/`](../../sim/refresh-energy/), [`sim/refresh-overhead/`](../../sim/refresh-overhead/). | **Runtime scheduler synthesized in `gc_ctrl_top`** (§2.3). The phase sequencer is behavioral RTL only. The controller is *not yet reconciled with the analog path*. `N_ROWS`/`T_ROW` are declared ASSUMPTIONs ("array not designed"), and the honest headline of [`sim/refresh-replay/`](../../sim/refresh-replay/) is that **the unmodified RTL waveform does not restore the stored level at any of the 10 corners** — a controller that *models* the deadline, not one shown to refresh this array. |
+| SPI control interface | [`digital/spi-control/`](../../digital/spi-control/) (behavioral slave and standalone netlist, §2.3) and [`digital/spi-crossing/`](../../digital/spi-crossing/) (crossing and reset architecture). | **Synthesized standalone and within `gc_ctrl_top`.** Place-and-route, timing closure and physical CDC sign-off remain open. |
 
 **What still does not exist:** the macro itself, and three things it needs.
 
@@ -359,7 +368,7 @@ against, not the typ/max figures.
 
 | Parameter | Value | Status | Evidence |
 |---|---|---|---|
-| Refresh-interval upper bound (worst case, 2x margin ASSUMPTION) | ~5.03 µs | **Ratified**, per [`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) §7 | Derived as `t_retention / 2` from the spec's **ASSUMED**-`C_SN` retention row (1.106463 fF → ~10.06 µs; 10.06 / 2 = ~5.03) — **not** from §4.1's min row, which re-derives retention from the layout-*extracted* `C_SN` and gives 5.504 µs at the same worst-case corner (halving to ~2.75 µs). The 2x margin factor is itself an explicit ASSUMPTION, not a measurement. [`sim/refresh-overhead/README.md`](../../sim/refresh-overhead/README.md) records both rows and labels the extracted one *"newer evidence the spec does not yet reflect"*: ~5.03 µs is the ratified bound, ~2.75 µs is **not** ratified, and re-ratification is `spec/`'s two-key decision-record process, not this document's |
+| Refresh-interval upper bound (worst case, 2x margin ASSUMPTION) | ~5.03 µs | **Ratified**, per [`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) §7 | Derived as `t_retention / 2` from the spec's **ASSUMED**-`C_SN` retention row (1.106463 fF → ~10.06 µs; 10.06 / 2 = ~5.03) — **not** from §4.1's min row, which re-derives retention from the layout-*extracted* `C_SN` and gives 5.504 µs at the same worst-case corner (halving to ~2.75 µs). The 2x margin factor is itself an explicit ASSUMPTION, not a measurement. [`sim/refresh-overhead/README.md`](../../sim/refresh-overhead/README.md), [read at the `4de3e77` snapshot](https://github.com/2AMLogic/sky130-gcedram/blob/4de3e778159f3cea6545cf518fc8978d13408e2d/sim/refresh-overhead/README.md#L30-L35), records both rows and labels the extracted one *"newer evidence the spec does not yet reflect"*: ~5.03 µs is the ratified bound, ~2.75 µs is **not** ratified, and re-ratification is `spec/`'s two-key decision-record process, not this document's |
 | Refresh-bandwidth overhead (numeric %) | not statable as a macro figure | **Unmet — no macro array exists to size.** An envelope now exists; the macro's `N_rows` still does not | Two committed layers, still short of a macro claim. (a) [`sim/refresh-overhead/`](../../sim/refresh-overhead/) evaluates §7's ratified formula over `N_rows` = 4…1024 (powers of two) × four `t_row_refresh_op` scenarios at the worst-case corner; it calls itself *"a refresh-cost envelope, not a macro claim"* and its phase durations are declared ASSUMPTIONs borrowed from other decks. (b) [`sim/refresh-op/`](../../sim/refresh-op/) has since **simulated** `t_row_refresh_op` at the slowest restricted corner (14 ns at a searched-minimum sense, 22 ns with the 10 ns contract sense), so that input is no longer a borrowed assumption — but `N_rows` remains one (*"array not designed"*; the scheduler RTL carries it as a parameter), and both the ratified and the extracted interval are in play. Per CLAUDE.md this document does not pick an `N_rows` to force a single percentage |
 
 ### 4.3 Bitcell topology and density
@@ -374,7 +383,7 @@ against, not the typ/max figures.
 
 | Check | Result | Status |
 |---|---|---|
-| `klt drc --deck sky130` (bitcell **and** 4×4 array) | `status: "clean"`, `violation_count: 0` on both [`layout/gain_cell_2t.drc.result.json`](../../layout/gain_cell_2t.drc.result.json) and [`layout/gain_cell_2t_array.drc.result.json`](../../layout/gain_cell_2t_array.drc.result.json) | **Informal pass only**, on grounds that a close read of the records sharpens rather than removes (both regenerated at the pinned `klt 0.9.1` / KLayout 0.30.12). (i) *Within the deck*, coverage is better than a bare skip count suggests: `coverage.layers_checked` names **10 of the deck's 41** layers, and of the deck's 153 rules **47** are `checked` while the other **106** are classified `inapplicable` with reason `no_applicable_geometry` — none left `skipped` or `unknown`. (ii) *But the deck is not the full ruleset*: the same records list **54 `unmodeled_rules`**, sky130 rules this deck does not implement at all, including ones that do apply to this geometry (`poly.3`, `li.7`, `licon.13`, `difftap.8`–`difftap.11`, `m1.5`), and `provenance.pdk` is `null`, so no PDK stamp is recorded. `provenance.deck.released` is now `true` (it was `false` when this row was first written); that is a **klt deck-release flag, not a foundry signoff**, and must not be read as one. "Clean" therefore means clean against a partial, unstamped deck — flagged as informal by Champion's own 2026-08-26 review of this repo's tracker (issue #13) |
+| `klt drc --deck sky130` (bitcell **and** 4×4 array) | `status: "clean"`, `violation_count: 0` on both [`layout/gain_cell_2t.drc.result.json`](../../layout/gain_cell_2t.drc.result.json) and [`layout/gain_cell_2t_array.drc.result.json`](../../layout/gain_cell_2t_array.drc.result.json) | **Informal pass only**, on grounds that a close read of the records sharpens rather than removes (both regenerated at the pinned `klt 0.9.2` / KLayout 0.30.12; every count in this row is as produced by that `klt` against the deck at `provenance.deck.content_hash` `sha256:36027b82...`, and is tool- and deck-dependent — the records, not this cell, carry the numbers). (i) *Within the deck*, coverage is better than a bare skip count suggests: `coverage.layers_checked` names **10 of the deck's 41** layers, and of the deck's 153 rules **47** are `checked` while the other **106** are classified `inapplicable` with reason `no_applicable_geometry` — none left `skipped` or `unknown`. (ii) *But the deck is not the full ruleset*: the same records list **347 `unmodeled_rules`**, sky130 rules this deck does not implement at all, including ones that do apply to this geometry (`poly.3`, `li.7`, `licon.13`, `difftap.8`–`difftap.11`, `m1.5`), and `provenance.pdk` is `null`, so no PDK stamp is recorded. `provenance.deck.released` is now `true` (it was `false` when this row was first written); that is a **klt deck-release flag, not a foundry signoff**, and must not be read as one. "Clean" therefore means clean against a partial, unstamped deck — flagged as informal by Champion's own 2026-08-26 review of this repo's tracker (issue #13) |
 | `klt lvs` vs. generated schematic-equivalent reference | `status: "match"` on both: the bitcell at 2/2 devices and 6/6 nets ([`layout/gain_cell_2t.lvs.result.json`](../../layout/gain_cell_2t.lvs.result.json)), the 4×4 array at 32/32 devices and 33/33 nets against `GAIN_CELL_2T_ARRAY_4X4` ([`layout/gain_cell_2t_array.lvs.result.json`](../../layout/gain_cell_2t_array.lvs.result.json)) | **Informal pass only.** `provenance.deck.released` is `true` on these records too, so the remaining provenance caveat is `provenance.pdk: null` — no PDK stamp on either. The 2 `mismatch_count` entries on each are the known non-blocking `category_counts.topology` entries for an always-registered-but-unused device class (`pfet`), not real mismatches — [`layout/README.md`](../../layout/README.md) "Informal DRC/LVS iteration" |
 | Post-layout, PVT-swept **macro-level** DRC/LVS | does not exist | **Unmet — and now narrowly, specifically so.** An array and a schematic-level periphery exist, but **no full-macro GDS exists anywhere in this repo**: the periphery has no layout at all, there is no `.def`/`.lef`, the only `.gds` files are the bitcell, its MOS/tap sub-blocks and the arrays, and nothing has been DRC/LVS'd as an *integrated macro* against a ratified macro-level spec (§4.5). The two compact-cell array variants under [`layout/compact/`](../../layout/compact/) do carry their own `clean`/`match` records, but at an **older** `klt 0.6.0` pin with narrower coverage (8 of 17 deck layers) and `deck.released: false` — weaker provenance than the two rows above, and not macro-level evidence either |
 
@@ -397,8 +406,8 @@ structure](https://github.com/2AMLogic/sky130-temp-por/blob/main/docs/chipalooza
 the most directly comparable sibling proposal in this org, adapted to a
 memory macro:
 
-1. **Bring-up.** Confirm the SPI control interface (behavioral RTL plus one
-   synthesis result today, §2.3) responds and the array powers up to a known
+1. **Bring-up.** Confirm the SPI control interface (standalone and integrated
+   synthesis results in §2.3) responds and the array powers up to a known
    state.
 2. **Write/read functional sweep.** Write a checkerboard/march pattern
    across the array via the SPI-controlled row/column decode (which does not
@@ -494,7 +503,7 @@ submission.
   ([`layout/generate_array.sh`](../../layout/generate_array.sh)), with
   compact-cell variants drawn via KLayout's Python API in
   [`layout/compact/`](../../layout/compact/). The same toolchain produced the
-  one gate-level synthesis result (§2.3). It is **not** yet exercised at
+  gate-level netlists in §2.3. It is **not** yet exercised at
   macro scale: no place-and-route and no macro-level DRC/LVS.
 - No proprietary EDA tool is used anywhere in this design's flow, or is
   expected to be needed for any future step.
@@ -526,8 +535,8 @@ several of the prerequisites have partly landed:
 | An array with a shared tap/well structure | **Done as a proof of technique** — the 4×4 array (§3, §4.4). Remains: a parameterized array with a *ratified* row/column count; only `2x2` and `4x4` are verified and no size is ratified |
 | A sense stage | **Schematic-level, done; neither sized nor laid out** (§3). Remains: sizing driven by a read-current/sense-margin analysis, an offset/yield result (`offset_yield_validated` is still false), and layout |
 | Row/column address decode | **Not started** — nothing converts a row index into `wl`/`rwl` drives (§2.3) |
-| A refresh controller against the §4.2 ratified ~5.03 µs bound | **Behavioral RTL, done; not reconciled with the analog path** — the unmodified RTL refresh waveform does not restore the stored level at any simulated corner ([`sim/refresh-replay/`](../../sim/refresh-replay/)). Remains: a waveform that restores, then synthesis and timing |
-| An SPI control interface | **Behavioral RTL, done; this one block synthesized** (§2.3). Remains: place-and-route, timing closure, and physical CDC/reset sign-off |
+| A refresh controller against the §4.2 ratified ~5.03 µs bound | **Behavioral RTL, done; not reconciled with the analog path** — the unmodified RTL refresh waveform does not restore the stored level at any simulated corner ([`sim/refresh-replay/`](../../sim/refresh-replay/)). Remains: a waveform that restores, synthesis of the phase path, and timing closure |
+| An SPI control interface | **SPI slave synthesized standalone and within `gc_ctrl_top`** (§2.3). Remains: place-and-route, timing closure, and physical CDC/reset sign-off |
 | Integration of all of it into one macro, then its layout | **Not started.** No `.def`/`.lef`, no full-macro GDS |
 | Post-layout PVT re-simulation of that macro | **Not started**, and it needs a *ratified* macro-level spec to be graded against; the pass conditions are still PROPOSED ([`spec/macro-pass-conditions-PROPOSED.md`](../../spec/macro-pass-conditions-PROPOSED.md)) |
 | Formal (full-ruleset, PDK-stamped) DRC/LVS | **Not started.** Today's records are deck-partial and carry `provenance.pdk: null` (§4.4) |
@@ -566,7 +575,7 @@ extraction-based for `2T-min`),
 [`design/`](../../design/) (bitcell, sense-latch and column-periphery
 schematics + derived netlists),
 [`digital/`](../../digital/) (behavioral control RTL, its regressions and
-mutation runs, and the one standard-cell synthesis result),
+mutation runs, and the standalone SPI and integrated controller netlists),
 [`layout/`](../../layout/) (bitcell and 4×4 array GDS + informal DRC/LVS +
 post-layout parasitic extraction) with
 [`layout/compact/`](../../layout/compact/) (compact-cell array variants),

@@ -12,9 +12,9 @@ row count (`N_ROWS` = 32) remain ASSUMPTIONS. A gain-cell macro is dynamic; this
 is a refresh/sequencer timing check, not an SRAM-style controller.
 
 Provenance: Icarus Verilog 13.0 (`v13_0`, as pinned by `../ci/install_iverilog.sh`),
-Python 3 for `coupled_params.py`; intervals from
-`../control-integration/params.py` (retention CSV: ratified 5029, extracted
-stress variant 2751 cycles). Logs:
+Python 3 for `coupled_params.py`. The October runs used the 5029-cycle ratified
+interval and the historical 2751-cycle extracted interval from
+`../control-integration/params.py`. Logs:
 [`results/coupled_run_tests_2026-10-10.txt`](results/coupled_run_tests_2026-10-10.txt),
 [`results/coupled_run_mutation_2026-10-10.txt`](results/coupled_run_mutation_2026-10-10.txt).
 

@@ -3,22 +3,35 @@
 
 Stdlib only; no simulation. Exit 0 = all checks pass, 1 = any failure.
 `--online` additionally re-fetches the SkyWater PDK page (network; optional).
+
+The issue #301 fleet evidence is registered by WORKER_PROBES, FORWARD_RUN and
+FORWARD_SUMMARY_STAMP. A part left as None is not checked; rows naming an
+unregistered run id are still refused.
 """
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 import csv
+import gzip
 import hashlib
+import io
 import json
 import os
 import re
 import sys
+import tarfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 sys.path.insert(0, str(ROOT / "sim"))
+sys.path.insert(0, str(HERE))
 from _evidence_common import sha256_hex as sha  # noqa: E402
+import analyze_variants as A  # noqa: E402
+import fleet_attempts as attempts
+import fleet_reports as F  # noqa: E402
+
 RES = HERE / "results"
 
 DOCS = [
@@ -36,13 +49,316 @@ DOCS = [
 OPEN_PDKS = "c6d73a35f524070e85faff4a6a9eef49553ebc2b"
 # Forward pin (docs/pdk-pin.md, sim/_evidence_common.py), post re-pin #165.
 FORWARD_OPEN_PDKS = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+# The committed probe receipt predates external-path support in the reducer.
+PROBE_GENERATION = "worker_probes_20261225T233454Z"
+PROBE_REDUCER_SHA = "1ba1dd27a093f87a3fd48b4f2b250ce99dc7ed039b3188c9fa4567a7f65dc31b"
 HASHES = {
-    "summary_20261005T145658Z.json": "5c449e87c4b492d8a746a7e5edbdf1f247204b57e4ea87b10112570b85d15df4",
+    "closure_20261220.json.gz": "1599129085c1b4c269d07482250fe93ca46685629d1505c36425d41baa1549cb",
+    "preflight_20261220T232457Z/receipt.json": "4aa40af5836e729ac30abd1664b36038adb6bccc2f29ce7568ed00290c266d3d",
+    A.LEGACY_SUMMARY: "5c449e87c4b492d8a746a7e5edbdf1f247204b57e4ea87b10112570b85d15df4",
     "pass_fail_20261005T145658Z.csv": "42fc77a6d56f82822520ecbc5bd0d0fcb7905e88eeadcedd698885f0a202ae99",
+    f"{PROBE_GENERATION}/receipt.json": "db5435c0553e4e4793834513a7c42db8f1471b012f356e11c640e3b0e2fb9499",
 }
 LIB_SHA = "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84"
-MIN_ROWS = {"variant_results.csv": 10176, "phase2_reproduction.csv": 256, "vth_results.csv": 60}
-RUN_IDS = {"20261005T135553Z": 3456, "20261005T141748Z": 6720}
+FORWARD_RUN = None
+FORWARD_SUMMARY_STAMP = None
+WORKER_PROBES = RES / PROBE_GENERATION
+LEGACY_REPRO_RUN = "20261005T135350Z"
+FORWARD_ROWS = 10176
+FORWARD_PHASE2_COMPARISON_ROWS = 256
+MIN_ROWS = {"variant_results.csv": 10176 + (FORWARD_ROWS if FORWARD_RUN else 0),
+            "phase2_reproduction.csv": 256 + (FORWARD_PHASE2_COMPARISON_ROWS if FORWARD_RUN else 0),
+            "vth_results.csv": 60}
+RUN_IDS = {"20261005T135553Z": 3456, "20261005T141748Z": 6720, **({FORWARD_RUN: FORWARD_ROWS} if FORWARD_RUN else {})}
+FORWARD_DIR = RES / f"forward_{FORWARD_RUN}" if FORWARD_RUN else None
+FORWARD_SUMMARY = f"summary_{FORWARD_SUMMARY_STAMP}.json" if FORWARD_SUMMARY_STAMP else None
+FORWARD_PASS_FAIL = f"pass_fail_{FORWARD_SUMMARY_STAMP}.csv" if FORWARD_SUMMARY_STAMP else None
+GRID_UNITS = 220
+GRID_CORNERS = 636
+GRID_UNITS_BY_AGE = {"fresh": 448, "refresh_bound": 188}
+LOCAL_PREFLIGHT = RES / "preflight_20261220T232457Z"
+STAMP = f"open_pdks {FORWARD_OPEN_PDKS}"
+
+
+def harness_hashes() -> dict:
+    """The one definition, shared with the verifier that writes the receipts."""
+    import verify_worker_probes as W
+    return W.harness_hashes()
+
+
+def archived_json(data: bytes, record: dict) -> dict:
+    raw = gzip.decompress(data)
+    if len(raw) != record["bytes"] or hashlib.sha256(raw).hexdigest() != record["sha256"]:
+        raise ValueError("archived bytes differ from receipt")
+    return json.loads(raw)
+
+
+def archived_report(data: bytes, facts: dict, request: F.GridRequest | None = None, submission: bytes = b"") -> bool:
+    """Bind the archived native bytes to the job, worker and declared request."""
+    try:
+        report = archived_json(data, facts.get("report", facts))
+        F.verify_worker(report, facts["job_id"])
+        if request is not None:
+            submitted = archived_json(submission, facts["submission"])
+            request.verify_return(report, submitted)
+            keys = ("corner_id", "process", "temperature_c", "status")
+            corners = lambda rows: [tuple(c[k] for k in keys) for c in rows]
+            return (facts["request_sha256"] == request.request_sha256 and facts["netlist"] == request.netlist
+                    and facts["netlist_sha256"] == submitted["netlist_sha256"]
+                    and facts["submitted_request_sha256"] == submitted["request_sha256"]
+                    and facts["runner_models_lib_sha256"] == report["environment"]["remote"]["runner_models_lib_sha256"]
+                    and facts["models_lib_comparison"] == "match"
+                    and corners(facts["corners"]) == corners(report["corners"]))
+        native, = report["corners"]
+        return F.raw_size_matches(native["artifacts"], facts["files"]["raw"]["bytes"])
+    except (OSError, EOFError, ValueError, KeyError, TypeError, RuntimeError, AttributeError):
+        return False
+
+
+ROW_NOTE = re.compile(r"klt batch (\S+), .*?; (\S+\.spice) sha256:([0-9a-f]{64}); "
+                      r"(\S+) waveform sha256:([0-9a-f]{64});")
+
+
+def replayable(corner: dict, native: dict) -> bool:
+    """The receipt names the waveform and raw bytes that replay this corner."""
+    for kind in ("waveform", "raw"):
+        f = corner["artifacts"][kind]
+        if not (type(f["bytes"]) is int and f["bytes"] > 0 and re.fullmatch(r"[0-9a-f]{64}", f["sha256"])):
+            return False
+    return F.raw_size_matches(native["artifacts"], corner["artifacts"]["raw"]["bytes"])
+
+
+def native_units(request: F.GridRequest, facts: dict, report: dict) -> dict:
+    """{(variant, corner, temp, age, sel, pattern): what the archived worker report says about that row}."""
+    out = {}
+    for corner, native in zip(facts["corners"], report["corners"], strict=True):
+        if not replayable(corner, native):
+            raise ValueError(f"{request.stem}: {corner['corner_id']} lacks a replayable artifact identity")
+        values = {m["case"]: m for m in native["measurements"]}
+        if len(native["measurements"]) != len(F.Q.G.PATTERNS) or len(values) != len(F.Q.G.PATTERNS):
+            raise ValueError(f"{request.stem}: missing or duplicate sense measurements")
+        for p in F.Q.G.PATTERNS:
+            m = values[F.Q.G.tag(p)]
+            if m["name"] != f"rbl_sense_{m['case']}" or m["status"] != "pass":
+                raise ValueError(f"{request.stem}: invalid sense measurement {m['case']}")
+            key = (request.variant, native["process"], str(native["temperature_c"]), request.age,
+                   str(request.selected_row), f"{p:04b}")
+            out[key] = (facts["job_id"], request.netlist, request.netlist_sha256, native["corner_id"],
+                        corner["artifacts"]["waveform"]["sha256"], float(m["value"]))
+    return out
+
+
+def unsupported_rows(rows: list, units: dict, variant: str | None = None) -> list:
+    """Rows that do not carry their archived job, deck, corner, waveform and sense value."""
+    bad = []
+    for row in rows:
+        key = F.case_key(row, variant or row["variant_id"])
+        note = ROW_NOTE.search(row.get("notes") or "")
+        unit = units.get(key)
+        try:
+            # CSV values carry seven significant digits ("%.6e").
+            ok = (unit is not None and note is not None and note.groups() == unit[:5]
+                  and abs(float(row["v_rbl_sense_v"]) - unit[5]) <= 5e-7 * abs(unit[5]) + 1e-9)
+        except (KeyError, TypeError, ValueError):
+            ok = False
+        if not ok:
+            bad.append(key)
+    return bad
+
+
+def unregistered_runs(rows: list) -> set:
+    """Run ids held by evidence rows but registered by no generation (issue #301)."""
+    return {r["run_id"] for r in rows} - set(RUN_IDS)
+
+
+def appended(name: str, run_id: str) -> bytes:
+    """The run's rows in an append-only CSV, re-serialized as the reducer wrote them."""
+    with open(RES / name, newline="") as fh:
+        reader = csv.reader(fh)
+        head = next(reader)
+        rows = [r for r in reader if r[head.index("run_id")] == run_id]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(head)
+    writer.writerows(rows)
+    return out.getvalue().encode()
+
+
+def worker_probes() -> None:
+    """Issue #301: the three fleet worker probes against the committed local preflight."""
+    rec = json.loads((WORKER_PROBES / "receipt.json").read_bytes())
+    check(rec["backend"] == "batch" and rec["ok"] and rec["client_klt_version"] == "0.10.0"
+          and rec["pdk_open_pdks_commit"] == FORWARD_OPEN_PDKS, "worker probe receipt is a qualified batch run")
+    expected_harness = harness_hashes()
+    if WORKER_PROBES.name == PROBE_GENERATION:
+        expected_harness["reduce_variant_results.py"] = PROBE_REDUCER_SHA
+    check(rec["harness_sha256"] == expected_harness, "worker probes used the recorded probe harness")
+    check(rec["local_receipt_sha256"] == sha(LOCAL_PREFLIGHT / "receipt.json"),
+          "worker probes cite the committed local receipt")
+    check(len(rec["probes"]) == 3 and len({p["job_id"] for p in rec["probes"]}) == 3
+          and {p["variant_id"] for p in rec["probes"]} == {"baseline", "attr_force_sn1_0p9", "rem_wr_lvt"},
+          "three distinct worker probe jobs")
+    local = {p["variant_id"]: p for p in json.loads((LOCAL_PREFLIGHT / "receipt.json").read_bytes())["probes"]}
+    for p in rec["probes"]:
+        try:
+            data = (WORKER_PROBES / p["report"]["name"]).read_bytes()
+        except OSError:
+            data = b""
+        check(archived_report(data, p),
+              f"{p['variant_id']} native worker report matches the receipt and the worker gate")
+        lp = local[p["variant_id"]]
+        check(p["ok"] and p["cases"] == 16 and p["vectors"] == 145 and p["timepoints"] == lp["timepoints"]
+              and p["tstop_s"] == lp["tstop_s"]
+              and p["files"]["waveform"]["sha256"] == lp["files"]["waveform"]["sha256"]
+              and p["files"]["waveform"]["bytes"] == lp["files"]["waveform"]["bytes"]
+              and p["files"]["raw"]["bytes"] == lp["files"]["raw"]["bytes"],
+              f"{p['variant_id']} worker waveform is the committed local waveform, 16 cases x 145 vectors")
+
+
+def archived_attempts(tar: tarfile.TarFile, request: F.GridRequest, facts: dict) -> list[str]:
+    """Check each previous job's disposition and each retained native record, returning their member names."""
+    states = facts["attempts"]
+    returned = facts["job_id"]
+    if states.get(returned) != "returned":
+        raise ValueError(f"{returned}: missing returned attempt")
+    capacity = f"{request.stem}/capacity.json.gz"
+    record = facts["capacity_evidence"]
+    if record["name"] != capacity:
+        raise ValueError(f"{returned}: unexpected capacity evidence path")
+    evidence = archived_json(tar.extractfile(capacity).read(), record)
+    if attempts.verified_wait(evidence, request, returned) != facts["capacity_wait_s"]:
+        raise ValueError(f"{returned}: capacity wait differs from archived submission")
+    members = [capacity]
+    for job, state in states.items():
+        if job == returned:
+            continue
+        if not F.JOB_ID.fullmatch(job) or state not in attempts.SETTLED:
+            raise ValueError(f"{job}: invalid disposition {state}")
+        marker = f"{request.stem}/settled-jobs/{job}"
+        if tar.extractfile(marker).read().decode().strip() != state:
+            raise ValueError(f"{job}: archived disposition differs from receipt")
+        members.append(marker)
+    for record in facts["prior_records"]:
+        name = Path(record["name"])
+        if name.parent != Path(request.stem) or name.suffix != ".gz":
+            raise ValueError(f"{name}: invalid prior record path")
+        native = archived_json(tar.extractfile(record["name"]).read(), record)
+        attempts.verify_prior_record(request, name.stem, native, states)
+        members.append(record["name"])
+    return members
+
+
+def forward_campaign() -> None:
+    """Issue #301: the forward-pin G2b generation, its archived reports and appended rows."""
+    rec = json.loads((FORWARD_DIR / "receipt.json").read_bytes())
+    check(rec["backend"] == "batch" and rec["run_id"] == FORWARD_RUN and rec["client_klt_version"] == "0.10.0"
+          and rec["pdk_open_pdks_commit"] == FORWARD_OPEN_PDKS and rec["capacity_wait_s"] == 600,
+          "campaign receipt names the registered forward run")
+    check(rec["harness_sha256"] == harness_hashes(), "campaign used the committed harness")
+    check(sha(HERE / "klt/grid.tar.gz") == rec["grid_archive_sha256"], "campaign ran the committed sparse grid archive")
+    check(rec["requests"] == GRID_UNITS and rec["corners"] == GRID_CORNERS
+          and rec["units_by_age"] == GRID_UNITS_BY_AGE, "campaign covers every declared corner unit")
+    check(rec["runner_klt_versions"] == ["0.10.0"] and rec["worker_pdk_stamps"] == [STAMP]
+          and len(rec["ngspice_versions"]) == 1 and "ngspice-47" in rec["ngspice_versions"][0],
+          "one client, runner, worker PDK stamp and simulator across the campaign")
+    expected = F.expected_cases(F.Q.jobs())
+    appended_rows = {}
+    for name, csv_name in (("variant-rows.csv", "variant_results.csv"), ("phase2-rows.csv", "phase2_reproduction.csv")):
+        data = appended(csv_name, FORWARD_RUN)
+        check(hashlib.sha256(data).hexdigest() == rec["rows"][name]["sha256"] == sha(FORWARD_DIR / name),
+              f"appended {csv_name} forward rows are byte-identical to the reduced {name}")
+        rows = appended_rows[name] = list(csv.DictReader(io.StringIO(data.decode())))
+        if name == "phase2-rows.csv":
+            wanted = {k for k in expected if k[0] == "baseline"}
+            keys = {F.case_key(row, "baseline") for row in rows}
+        else:
+            wanted = expected
+            keys = {F.case_key(row, row["variant_id"]) for row in rows}
+        check(keys == wanted and len(rows) == len(wanted), f"{name} has every declared row/pattern key exactly once")
+    declared = F.grid_requests()
+    archive = FORWARD_DIR / "reports.tar"
+    check(sha(archive) == rec["rows"]["reports.tar"]["sha256"], "campaign report archive matches its receipt")
+    with tarfile.open(archive) as tar:
+        members = [m.name for m in tar if m.isfile()]
+        stems = [f["request"] for f in rec["reports"]]
+        expected_members = [f"{stem}/{name}" for stem in declared for name in ("report.json.gz", "batch-receipt.json.gz")]
+        bad, units, seen_jobs = [], {}, set()
+        for facts in rec["reports"]:
+            stem = facts["request"]
+            name = f"{stem}/report.json.gz"
+            submission = f"{stem}/batch-receipt.json.gz"
+            if (stem not in declared or facts["report"]["name"] != name or name not in members
+                    or facts["submission"]["name"] != submission or submission not in members
+                    or not archived_report(tar.extractfile(name).read(), facts, declared[stem],
+                                           tar.extractfile(submission).read())):
+                bad.append(stem)
+                continue
+            try:
+                expected_members.extend(archived_attempts(tar, declared[stem], facts))
+                if seen_jobs.intersection(facts["attempts"]):
+                    raise ValueError("job ID belongs to multiple requests")
+                seen_jobs.update(facts["attempts"])
+                report = archived_json(tar.extractfile(name).read(), facts["report"])
+                units.update(native_units(declared[stem], facts, report))
+            except (OSError, EOFError, KeyError, TypeError, ValueError, AttributeError) as exc:
+                bad.append(f"{stem}: {exc}")
+        check(not bad and sorted(stems) == sorted(declared) and sorted(members) == sorted(expected_members)
+              and len(expected_members) == len(set(expected_members)),
+              "every native campaign report is archived, hash-pinned and passes the worker gate for its grid units"
+              + (f" ({bad[:3]})" if bad else ""))
+    for name, rows in appended_rows.items():
+        wrong = unsupported_rows(rows, units, "baseline" if name == "phase2-rows.csv" else None)
+        check(not wrong, f"every {name} row matches its archived job, deck, corner, waveform and sense measurement"
+              + (f" ({len(wrong)} differ, first {wrong[0]})" if wrong else ""))
+    forward_analysis()
+
+
+def forward_analysis() -> None:
+    summary = json.loads((RES / FORWARD_SUMMARY).read_bytes())
+    try:
+        by_variant, phase2, replay = A.select_generation(
+            A.read_csv(RES / "variant_results.csv"), A.read_csv(A.PHASE2_CSV),
+            A.read_csv(RES / "phase2_reproduction.csv"), "forward", FORWARD_RUN)
+    except ValueError as exc:
+        check(False, f"cannot reproduce registered forward analysis: {exc}")
+        return
+    selected = {A.PHASE2_ID: phase2, **by_variant}
+    evaluated = {vid: A.evaluate_variant(vid, rows) for vid, rows in selected.items()}
+    reference = {tuple(row[k] for k in A.KEY): row for row in phase2}
+    expected_reproduction = A.forward_reproduction(replay, by_variant["baseline"], reference, FORWARD_RUN)
+    latency_diagnostic = A.reproduce(by_variant["baseline"], reference, fields=["latency_s"])
+    coverage, reproduction, controls = summary["coverage"], summary["reproduction"], summary["negative_controls"]
+    check(summary["generation"] == {"pin": FORWARD_OPEN_PDKS, "phase2_run": A.FORWARD_PHASE2_RUN, "variant_run": FORWARD_RUN}
+          and not summary["errors"] and coverage == {vid: A.coverage(vid, rows) for vid, rows in selected.items()}
+          and reproduction == expected_reproduction and all(r["ok"] for r in expected_reproduction.values())
+          and summary.get("relative_vs_absolute_latency") == latency_diagnostic
+          and set(controls) == set(A.NC_IDS)
+          and all(v.get("behaves_as_expected") is True and v.get("all_points_fail") is True
+                  and v.get("all_separations_negative") is True for v in controls.values())
+          and all(not p["PASS"] and p["worst_case_separation_v"] is not None
+                  and p["worst_case_separation_v"] < 0 for vid in A.NC_IDS for p in evaluated[vid]["points"]),
+          "forward summary: complete coverage, matched-definition reproduction, negative controls fail")
+    check(summary.get("variants") == evaluated,
+          "forward variants and Phase 2 results reproduce from the registered runs")
+
+    legacy = RES / A.LEGACY_SUMMARY
+    check(sha(legacy) == HASHES[A.LEGACY_SUMMARY], "comparison uses the pinned October summary")
+    old = json.loads(legacy.read_bytes())["variants"]
+    expected_comparison = A.compare_groups(old, evaluated)
+    check(summary.get("legacy_comparison") == expected_comparison,
+          "forward summary compares every declared physical group with the October generation, including deltas and flips")
+
+    # Every column (criteria, values, locators), as the analyzer writes it from
+    # the verified rows. Row order is not evidence.
+    out = io.StringIO()
+    A.write_pass_fail(out, evaluated)
+    expected_table = sorted(csv.reader(io.StringIO(out.getvalue())))
+    with open(RES / FORWARD_PASS_FAIL, newline="") as fh:
+        table = sorted(csv.reader(fh))
+    check(table == expected_table and len(table) == len(expected_comparison["groups"]) + 1,
+          "forward pass/fail rows name the declared groups and agree with their verdicts, values and locators")
+
+
 DOC_LINE = "V_DS = 0 to 1.95V   V_GS = 0 to 1.95V   V_BS = +0.3 to -1.95V"
 
 fails: list[str] = []
@@ -96,7 +412,17 @@ def pins() -> None:
     for rid, n in RUN_IDS.items():
         got = sum(1 for r in rr if r["run_id"] == rid)
         check(got == n, f"run {rid} has {got} rows (expect {n})")
-    check(all(r["pdk_open_pdks_commit"] == OPEN_PDKS for r in rr), "every variant row carries the open_pdks pin")
+    check(not unregistered_runs(rr), "only registered variant evidence runs")
+    check(all(r["pdk_open_pdks_commit"] in {OPEN_PDKS, FORWARD_OPEN_PDKS} for r in rr),
+          "every variant row uses a named PDK")
+    check(all(r["pdk_open_pdks_commit"] == OPEN_PDKS for r in rr if r["run_id"] in
+              {"20261005T135553Z", "20261005T141748Z"}), "legacy variant runs retain the evidence-era pin")
+    if FORWARD_RUN is not None:
+        forward = [r for r in rr if r["run_id"] == FORWARD_RUN]
+        check(bool(forward) and all(r["pdk_open_pdks_commit"] == FORWARD_OPEN_PDKS
+                                    and "ngspice-47" in r["ngspice_version"] for r in forward),
+              "forward variant rows carry the forward pin and ngspice-47")
+    phase2_registration()
     root = Path(os.environ.get("PDK_ROOT", "~/.ciel")).expanduser() / "sky130A"
     src, lib = root / "SOURCES", root / "libs.tech/combined/sky130.lib.spice"
     if src.exists() and OPEN_PDKS not in src.read_text():
@@ -109,6 +435,41 @@ def pins() -> None:
         check(sha(lib) == LIB_SHA, "installed model library sha256 matches the recorded one")
     else:
         print("SKIP installed PDK not found (set PDK_ROOT to verify SOURCES and library hash)")
+
+
+def phase2_registration() -> None:
+    with open(RES / "phase2_reproduction.csv") as fh:
+        pr = list(csv.DictReader(fh))
+    expected = {(LEGACY_REPRO_RUN, OPEN_PDKS): 256}
+    if FORWARD_RUN is not None:
+        expected[FORWARD_RUN, FORWARD_OPEN_PDKS] = FORWARD_PHASE2_COMPARISON_ROWS
+    check(Counter((r["run_id"], r["pdk_open_pdks_commit"]) for r in pr) == expected,
+          "phase2 reproduction holds exactly the registered comparisons at their pins")
+
+
+def forward_preflight() -> None:
+    probe = RES / "preflight_20261220T232457Z"
+    rec = json.loads((probe / "receipt.json").read_bytes())
+    check(rec["backend"] == "local" and rec["pdk_open_pdks_commit"] == FORWARD_OPEN_PDKS
+          and rec["klt_version"] == "klt 0.10.0", "forward preflight tool and local PDK stamp")
+    check(len(rec["probes"]) == 3 and all(p["cases"] == 16 and p["vectors"] == 145 for p in rec["probes"]),
+          "exactly three 16-pattern probes with full vector coverage")
+    for p in rec["probes"]:
+        for kind in ("request", "netlist", "control", "report"):
+            f = p["files"][kind]
+            if kind in ("control", "report"):
+                data = gzip.decompress((probe / (f["name"] + ".gz")).read_bytes())
+            else:
+                data = (HERE / "klt/probes" / f["name"]).read_bytes()
+            check(len(data) == f["bytes"] and hashlib.sha256(data).hexdigest() == f["sha256"],
+                  f"{p['variant_id']} {kind} matches native preflight bytes")
+    check(sha(HERE / "klt/grid.tar.gz") == F.GRID_SHA256,
+          "sparse forward campaign input archive")
+    closure = json.loads(gzip.decompress((RES / "closure_20261220.json.gz").read_bytes()))
+    check(closure["verdict"] == "all-deltas-outside-instantiated-set"
+          and set(closure["corner_sections"]) == {"tt", "ss", "ff", "sf", "fs"}
+          and {m["name"] for m in closure["instantiated_models"]}
+          == {"sky130_fd_pr__nfet_01v8", "sky130_fd_pr__nfet_01v8_lvt"}, "cold-corner model closure")
 
 
 def numbers() -> None:
@@ -221,6 +582,33 @@ ISSUE88_HASHES = {
 ARRAY_NETLIST_SHA = "dd2cca26de34d6b7cd39a0d794db64993d6440c5ca7f248cf4d657b6f6b88d33"
 
 
+def _check_run_summary(tag: int, s: dict, c_rbl: float) -> None:
+    """The summary.json invariants every extracted-`C_RBL` re-run shares."""
+    check(not s["errors"], f"#{tag} loaded-column summary has no errors")
+    check(s["reproduction"]["ok"] and s["reproduction"]["cases_compared"] == 1920,
+          f"#{tag} 10 fF harness reproduces committed Phase 2 (1920 cases)")
+    check(s["negative_control"]["behaves_as_expected"], f"#{tag} negative control fails as required")
+    check(not s["claims"]["spec_changed"] and not s["claims"]["n_rows_ratified"]
+          and not s["claims"]["real_periphery_used"], f"#{tag} claims: no spec change, N_rows not ratified, ideal periphery")
+    check(close(s["c_rbl_source"]["value_ff"], c_rbl, 1e-9), f"#{tag} run used the cited C_RBL")
+
+
+def _check_sense_stage(tag: int, sense_summary: str) -> dict:
+    """The paired sense-stage summary checks; returned for per-run corner checks."""
+    ss = json.loads((SS_RES / sense_summary).read_text())
+    td = [c["stage_tdec_at_1mv_ns_minus"] for c in ss["corners"]]
+    check(close(min(td), 0.11, 6e-3) and close(max(td), 0.23, 6e-3), f"#{tag} sense-stage t_dec at 1 mV 0.11-0.23 ns")
+    check({c["temp_c"] for c in ss["corners"]} == {27, 125}, f"#{tag} sense stage has no -40 C result")
+    return ss
+
+
+def _check_contract_quotes(tag: int, add: str, tokens: tuple) -> None:
+    """Every token the dated contract addendum must quote, and the index entry."""
+    for tok in tokens:
+        check(tok in add, f"#{tag} contract addendum quotes {tok}")
+    check(f"Issue #{tag} addendum" in (HERE / "EVIDENCE_INDEX.md").read_text(), f"index has the #{tag} addendum")
+
+
 def issue88() -> None:
     """Issue #88: extracted C_RBL re-run, contract addendum numbers, pins."""
     for p, h in ISSUE88_HASHES.items():
@@ -231,13 +619,7 @@ def issue88() -> None:
     c_rbl = s["c_rbl_source"]["value_ff"]
     check(close(c_rbl, 0.859179, 1e-6), "#88 extracted C_RBL is 0.859179 fF at the cited key")
     check(s["c_rbl_source"]["netlist_sha256"] == ARRAY_NETLIST_SHA, "#88 extracted netlist sha256 pinned")
-    check(not s["errors"], "#88 loaded-column summary has no errors")
-    check(s["reproduction"]["ok"] and s["reproduction"]["cases_compared"] == 1920,
-          "#88 10 fF harness reproduces committed Phase 2 (1920 cases)")
-    check(s["negative_control"]["behaves_as_expected"], "#88 negative control fails as required")
-    check(not s["claims"]["spec_changed"] and not s["claims"]["n_rows_ratified"]
-          and not s["claims"]["real_periphery_used"], "#88 claims: no spec change, N_rows not ratified, ideal periphery")
-    check(close(s["c_rbl_source"]["value_ff"], c_rbl, 1e-9), "#88 run used the cited C_RBL")
+    _check_run_summary(88, s, c_rbl)
     V = s["variants"]
 
     def pt(v, c, t, a):
@@ -258,19 +640,14 @@ def issue88() -> None:
     check(close(pt("crbl_2f", "ss", -40, "refresh_bound")["worst_case_separation_v"], 0.288, 6e-4), "#88 2 fF ss/-40 aged 0.288 V")
     check(V["crbl_ext4row_layoutcard"]["n_points_pass"] == 30
           and close(V["crbl_ext4row_layoutcard"]["min_point_separation_v"], 0.108, 6e-4), "#88 layout card 30/30, min 0.108 V")
-    ss = json.loads((SS_RES / "sense_summary_20261011T015836Z.json").read_text())
-    td = [c["stage_tdec_at_1mv_ns_minus"] for c in ss["corners"]]
-    check(close(min(td), 0.11, 6e-3) and close(max(td), 0.23, 6e-3), "#88 sense-stage t_dec at 1 mV 0.11-0.23 ns")
-    check({c["temp_c"] for c in ss["corners"]} == {27, 125}, "#88 sense stage has no -40 C result")
+    _check_sense_stage(88, "sense_summary_20261011T015836Z.json")
     con = (HERE / "SENSE_INPUT_CONTRACT.md").read_text()
     head, _, add = con.partition("## 2026-10-11 addendum: extracted `C_RBL` row (issue #88, PROPOSED)")
     check(bool(add), "#88 contract has the dated addendum")
     check("| `C_RBL` | 10 fF | same | same | ASSUMPTION (not extracted)" in head and "4. Any new multi-corner" in head,
           "#88 original contract row and rules preserved")
-    for tok in ("0.859179 fF", "EXTRACTED-4-ROW", "not ratified", ARRAY_NETLIST_SHA, "0.075 V", "0.370 V", "0.288 V",
-                "0.108 V", "12.97 ns", "0.11-0.23 ns", "comparison.c_rbl.extracted_4row_worst_total_ff", "**ideal**"):
-        check(tok in add, f"#88 contract addendum quotes {tok}")
-    check("Issue #88 addendum" in (HERE / "EVIDENCE_INDEX.md").read_text(), "index has the #88 addendum")
+    _check_contract_quotes(88, add, ("0.859179 fF", "EXTRACTED-4-ROW", "not ratified", ARRAY_NETLIST_SHA, "0.075 V", "0.370 V", "0.288 V",
+                                     "0.108 V", "12.97 ns", "0.11-0.23 ns", "comparison.c_rbl.extracted_4row_worst_total_ff", "**ideal**"))
 
 
 EXT_RUN261 = EXT_DIR / "results" / "20261029T203633Z"
@@ -293,13 +670,7 @@ def issue261() -> None:
     check(close(c_rbl, 0.955559, 1e-6), "#261 extracted C_RBL is 0.955559 fF at the cited key")
     check(par["source"]["netlist_sha256"] == ARRAY_NETLIST_SHA_P244, "#261 extracted netlist sha256 pinned")
     s = json.loads((EXT_RUN261 / "summary.json").read_text())
-    check(not s["errors"], "#261 loaded-column summary has no errors")
-    check(s["reproduction"]["ok"] and s["reproduction"]["cases_compared"] == 1920,
-          "#261 10 fF harness reproduces committed Phase 2 (1920 cases)")
-    check(s["negative_control"]["behaves_as_expected"], "#261 negative control fails as required")
-    check(not s["claims"]["spec_changed"] and not s["claims"]["n_rows_ratified"]
-          and not s["claims"]["real_periphery_used"], "#261 claims: no spec change, N_rows not ratified, ideal periphery")
-    check(close(s["c_rbl_source"]["value_ff"], c_rbl, 1e-9), "#261 run used the cited C_RBL")
+    _check_run_summary(261, s, c_rbl)
     V = s["variants"]
 
     def pt(v, c, t, a):
@@ -320,19 +691,14 @@ def issue261() -> None:
           "#261 2 fF 28/30, min 0.075 V")
     check(V["crbl_ext4row_layoutcard"]["n_points_pass"] == 30
           and close(V["crbl_ext4row_layoutcard"]["min_point_separation_v"], 0.138, 6e-4), "#261 layout card 30/30, min 0.138 V")
-    ss = json.loads((SS_RES / "sense_summary_20261029T194412Z.json").read_text())
-    td = [c["stage_tdec_at_1mv_ns_minus"] for c in ss["corners"]]
-    check(close(min(td), 0.11, 6e-3) and close(max(td), 0.23, 6e-3), "#261 sense-stage t_dec at 1 mV 0.11-0.23 ns")
-    check({c["temp_c"] for c in ss["corners"]} == {27, 125}, "#261 sense stage has no -40 C result")
+    ss = _check_sense_stage(261, "sense_summary_20261029T194412Z.json")
     sf = next(c for c in ss["corners"] if (c["corner"], c["temp_c"]) == ("sf", 125))
     check(sf["best_swept_reference"]["verdict"] == "met", "#261 sense-stage sf/125 C best-reference droop verdict is met")
     con = (HERE / "SENSE_INPUT_CONTRACT.md").read_text()
     head, _, add = con.partition("## 2026-10-29 addendum: post-#244 re-run of the extracted `C_RBL` row (issue #261, PROPOSED)")
     check(bool(add) and "## 2026-10-11 addendum" in head, "#261 contract has the dated addendum after the #88 one")
-    for tok in ("0.955559 fF", "EXTRACTED-4-ROW", "not ratified", ARRAY_NETLIST_SHA_P244, "0.102 V", "0.439 V", "0.075 V",
-                "0.138 V", "9.145 ns", "0.11-0.23 ns", "comparison.c_rbl.extracted_4row_worst_total_ff", "**ideal**"):
-        check(tok in add, f"#261 contract addendum quotes {tok}")
-    check("Issue #261 addendum" in (HERE / "EVIDENCE_INDEX.md").read_text(), "index has the #261 addendum")
+    _check_contract_quotes(261, add, ("0.955559 fF", "EXTRACTED-4-ROW", "not ratified", ARRAY_NETLIST_SHA_P244, "0.102 V", "0.439 V", "0.075 V",
+                                      "0.138 V", "9.145 ns", "0.11-0.23 ns", "comparison.c_rbl.extracted_4row_worst_total_ff", "**ideal**"))
 
 
 def issue51_online() -> None:
@@ -376,6 +742,11 @@ def main() -> int:
     a = ap.parse_args()
     links()
     pins()
+    forward_preflight()
+    if WORKER_PROBES is not None:
+        worker_probes()
+    if FORWARD_RUN is not None:
+        forward_campaign()
     numbers()
     status()
     issue51()
