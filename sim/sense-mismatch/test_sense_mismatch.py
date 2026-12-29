@@ -162,8 +162,7 @@ class Analysis(unittest.TestCase):
         for rep, rid, prefix in _analysed_reports():
             with tempfile.TemporaryDirectory() as td:
                 (Path(td) / rep.name).write_bytes(rep.read_bytes())
-                # committed summaries pre-date the operating-range ratification flip: replay with the historical status
-                with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS):
+                with EC.recorded_range_status(A, json.loads((RESULTS / f"{prefix}_summary_{rid}.json").read_text())["status"]):
                     self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
                 for name in (f"{prefix}_summary_{rid}.json", f"{prefix}_points_{rid}.csv"):
                     self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
@@ -572,9 +571,9 @@ class CentredReference(unittest.TestCase):
         return out
 
     def test_committed_centred_summary_reproduces_from_its_report(self):
-        # Committed pre-ratification runs replay under the status they were emitted with.
-        with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS):
-            for rep, rid in self._centred_reports():
+        for rep, rid in self._centred_reports():
+            recorded = json.loads((RESULTS / f"centred_summary_{rid}.json").read_text())["status"]
+            with EC.recorded_range_status(A, recorded):
                 with tempfile.TemporaryDirectory() as td:
                     (Path(td) / rep.name).write_bytes(rep.read_bytes())
                     self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
@@ -1049,26 +1048,25 @@ class Row2eGrade(unittest.TestCase):
                 self.assertFalse(out.exists())
 
     def test_committed_grade_reproduces_from_the_committed_inputs(self):
-        # Committed pre-ratification runs replay under the status they were emitted with.
-        with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS):
-            docs = sorted(RESULTS.glob("row2e_grade_[0-9]*.json"))
-            self.assertIn(self.ORIGINAL_GRADE, docs)
-            self.assertIn(self.BASELINE_GRADE, docs)
-            self.assertIn(self.DISCLOSURE_GRADE, docs)
-            for doc in docs:
-                with self.subTest(grade=doc.name):
-                    d = json.loads(doc.read_text())
-                    centred = M.REPO / d["sources"]["centred_summary"]["path"]
-                    loaded = M.REPO / d["sources"]["loaded_column_summary"]["path"]
+        docs = sorted(RESULTS.glob("row2e_grade_[0-9]*.json"))
+        self.assertIn(self.ORIGINAL_GRADE, docs)
+        self.assertIn(self.BASELINE_GRADE, docs)
+        self.assertIn(self.DISCLOSURE_GRADE, docs)
+        for doc in docs:
+            with self.subTest(grade=doc.name):
+                d = json.loads(doc.read_text())
+                centred = M.REPO / d["sources"]["centred_summary"]["path"]
+                loaded = M.REPO / d["sources"]["loaded_column_summary"]["path"]
+                with EC.recorded_range_status(A, d["status"]):
                     got = A.grade_row2e_from_files(centred, loaded, run_id=d["run_id"])
-                    if doc == self.ORIGINAL_GRADE:
-                        # The original grade predates the probe-sweep operating-point description.
-                        del got["criterion"]["sigma_basis"]
-                    if doc != self.DISCLOSURE_GRADE:
-                        # Earlier grades (append-only) predate the two disclosures.
-                        del got["storage_node_capacitance"], got["negative_control"]
-                        del got["sources"]["loaded_column_summary"]["c_sn_ff"]
-                    self.assertEqual(got, d)
+                if doc == self.ORIGINAL_GRADE:
+                    # The original grade predates the probe-sweep operating-point description.
+                    del got["criterion"]["sigma_basis"]
+                if doc != self.DISCLOSURE_GRADE:
+                    # Earlier grades (append-only) predate the two disclosures.
+                    del got["storage_node_capacitance"], got["negative_control"]
+                    del got["sources"]["loaded_column_summary"]["c_sn_ff"]
+                self.assertEqual(got, d)
 
     def test_disclosure_grade_identifies_c_sn_and_negative_control_status(self):
         d = json.loads(self.DISCLOSURE_GRADE.read_text())

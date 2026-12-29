@@ -186,22 +186,38 @@ class Analyzer(unittest.TestCase):
 
 class Committed(unittest.TestCase):
     def test_committed_summaries_reproduce_from_reports(self):
-        reports = sorted(RESULTS.glob("klt_report_*.json"))
+        self._assert_archive_reproduces(RESULTS)
+
+    def test_archive_holding_both_status_generations_reproduces(self):
+        src = next(p for p in sorted(RESULTS.glob("klt_report_*.json"))
+                   if (RESULTS / f"aged_summary_{p.stem.split('klt_report_', 1)[1]}.json").exists())
+        old = src.stem.split("klt_report_", 1)[1]
+        with tempfile.TemporaryDirectory() as d:
+            arch = Path(d)
+            for name in (src.name, f"aged_points_{old}.csv", f"aged_summary_{old}.json"):
+                (arch / name).write_bytes((RESULTS / name).read_bytes())
+            new = arch / "klt_report_RATIFIED.json"
+            new.write_bytes(src.read_bytes())
+            self.assertEqual(A.main([str(new)]), 0)
+            statuses = {json.loads(s.read_text())["status"] for s in arch.glob("aged_summary_*.json")}
+            self.assertEqual(statuses, set(EC.RANGE_SCOPE_TAGS))
+            self._assert_archive_reproduces(arch)
+
+    def _assert_archive_reproduces(self, results):
+        reports = sorted(results.glob("klt_report_*.json"))
         for rep in reports:
             rid = rep.stem.split("klt_report_", 1)[1]
-            if not (RESULTS / f"aged_summary_{rid}.json").exists():
+            if not (results / f"aged_summary_{rid}.json").exists():
                 continue            # failed-attempt record
             with tempfile.TemporaryDirectory() as d:
                 tmp = Path(d) / rep.name
                 tmp.write_text(rep.read_text())
-                # committed summaries pre-date the operating-range ratification flip: replay with the historical constants
-                with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS), \
-                     unittest.mock.patch.object(A, "PROPOSED_RANGE_SCOPE", EC.HISTORICAL_PROPOSED_RANGE_SCOPE):
+                with EC.recorded_range_status(A, json.loads((results / f"aged_summary_{rid}.json").read_text())["status"]):
                     self.assertEqual(A.main([str(tmp)]), 0)
                 for stem in ("aged_points", "aged_summary"):
                     ext = "csv" if stem == "aged_points" else "json"
                     self.assertEqual((Path(d) / f"{stem}_{rid}.{ext}").read_text(),
-                                     (RESULTS / f"{stem}_{rid}.{ext}").read_text(), f"{rep.name}: {stem} not reproducible")
+                                     (results / f"{stem}_{rid}.{ext}").read_text(), f"{rep.name}: {stem} not reproducible")
 
 
 if __name__ == "__main__":

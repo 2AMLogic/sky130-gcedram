@@ -34,7 +34,7 @@ from pathlib import Path
 # importer did it (test_*.py put only this directory on the path).
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from _evidence_common import VDD_V, load_json  # noqa: E402
-from _evidence_common import check_new_outputs, write_summary_json  # noqa: E402
+from _evidence_common import check_new_outputs, range_scope_tag, write_summary_json  # noqa: E402
 from _evidence_common import write_dict_csv as write_points_csv  # noqa: E402
 
 T_EDGE_NS = 0.1
@@ -439,4 +439,5 @@ def open_run(argv: list[str] | None = None, description: str = "", *, out_dir_he
     if not check_new_outputs(pts, summ):
         return None
     man, check, rep = load_json(rd / "manifest.json"), load_json(rd / "consistency_check.json"), load_json(a.report or rd / "klt_report.json.gz")
+    range_scope_tag(man.get("status"))  # refuse an unknown status before any caller writes points.csv
     return man, check, rep, pts, summ

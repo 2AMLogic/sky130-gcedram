@@ -154,9 +154,7 @@ class Analysis(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 tp = Path(td) / rep.name
                 tp.write_bytes(rep.read_bytes())
-                # committed summaries pre-date the operating-range ratification flip: replay with the historical constants
-                with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS), \
-                     unittest.mock.patch.object(A, "PROPOSED_RANGE_SCOPE", EC.HISTORICAL_PROPOSED_RANGE_SCOPE):
+                with EC.recorded_range_status(A, json.loads((RESULTS / f"refresh_op_summary_{r}.json").read_text())["status"]):
                     self.assertEqual(A.main([str(tp)]), 0)
                 for name in (f"refresh_op_summary_{r}.json", f"refresh_op_points_{r}.csv"):
                     self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
@@ -199,7 +197,7 @@ class Analysis(unittest.TestCase):
                              {(p, t) for p in G.PROCESS_CORNERS for t in G.TEMPS_C})
             self.assertFalse(d["claims"]["spec_changed"])
             self.assertFalse(d["claims"]["mismatch_or_offset_yield_validated"])
-            self.assertEqual(d["status"], "PROPOSED_OPERATING_RANGE_NOT_RATIFIED")
+            self.assertIn(d["status"], EC.RANGE_SCOPE_TAGS)
             self.assertTrue(d["negative_control_ok_all_corners"])
             rows = list(csv.DictReader((RESULTS / s.name.replace("summary", "points").replace(".json", ".csv")).open()))
             self.assertEqual(len(rows), len(d["corners"]) * (len(G.instances()) - 1))

@@ -22,7 +22,7 @@ From [`retention-refresh-budget.md`](retention-refresh-budget.md) (RATIFIED):
 ASSUMPTION); refresh bandwidth formula. `delta_V` = `VDD`/2 remains an
 ASSUMPTION pending a validated sense-margin budget: a schematic-level sense
 latch exists (`design/sense_latch.sch`, #109), characterized across corners
-and for input-referred offset, but it has no layout and its offset/yield is
+and for input-referred offset; a DRC/LVS-clean layout exists, but offset/yield is
 not validated (`offset_yield_validated: false`) — see
 [`sense-stage-premise-decision.md`](sense-stage-premise-decision.md).
 Restricting the temperature range
@@ -53,7 +53,7 @@ is used as evidence for outcome C.
 
 Grid actually simulated: process corners tt, ss, ff, sf, fs (global corners
 only, no mismatch); temperatures **-40, 27, 125 C**; **`VDD` = 1.8 V only**;
-two ages (`fresh`, read 89 ns after the row write; `refresh_bound`, 5.029945
+two ages (`fresh`, read 89/64/39/14 ns after rows 0-3 are written; `refresh_bound`, 5.029945
 us after the row-0 write); a 4-row column with 16 stored patterns per
 selected row (64 cases per corner/temperature/age point); `C_SN` 0.605354 fF
 (extracted from the netlist; differs from the ratified ASSUMED 1.106463 fF
@@ -110,7 +110,7 @@ recorded in the CSV (`stored1_worst_sel_row`, `stored1_worst_pattern_rows3210`).
 ### Companion table (2026-11-15): the same grid under ngspice-47 (issue #326)
 
 Run `20261114T091445Z` (open_pdks `f6eeac7`, **ngspice-47**) re-simulated the
-identical 1920-point grid; section 11 records the shift and its attribution.
+identical 1920-point grid; section 11 records the shift (attribution corrected 2026-12-29).
 Each cell below is `ngspice-46 fresh / refresh_bound -> ngspice-47 fresh /
 refresh_bound`, same aggregation and rounding as the ngspice-46 table above.
 The ngspice-46 side is quoted from the table above verbatim; the ngspice-47
@@ -153,7 +153,8 @@ section 2): the write passes a degraded '1' (source-follower cut-off plus
 word-line feedthrough), the falling read word line couples it down further,
 and at the slow-NMOS cold corners the read device is below threshold at the
 sense instant (fs/-40 C: Vgs - Vth = -0.148 V; ss/-40 C: -0.087 V). Bit-line
-load, sense time and write-pulse length do not fix fs/-40 C.
+load, sense time and write-pulse length did not fix fs/-40 C in the cold study's
+sweeps as run (but see section 8 for the post-#244 extracted-load result).
 
 ## 5. Findings and where the criteria disagree
 
@@ -210,8 +211,9 @@ This is a conservative interval that rests on **discrete simulated points**
 
 * No validated sense-margin budget exists: a schematic-level sense latch
   exists (`design/sense_latch.sch`, #109), characterized across corners and
-  for input-referred offset, but its sizes are provisional, it has no
-  layout, and its offset/yield is not validated — see
+  for input-referred offset, but its sizes are provisional, its layout
+  (`layout/sense_latch.gds`, DRC clean, LVS match) has no post-layout
+  characterization, and its offset/yield is not validated — see
   [`sense-stage-premise-decision.md`](sense-stage-premise-decision.md). The
   summary `claims` field has
   `sense_decision_implemented: false`, `offset_yield_validated: false`,
@@ -246,8 +248,9 @@ This is a conservative interval that rests on **discrete simulated points**
 > cold operation is claimed. The path was not simulated between -40 C and 27 C,
 > above 125 C, or at any other supply. A schematic-level sense latch exists
 > (`design/sense_latch.sch`, #109), characterized across corners and for
-> input-referred offset, but it has no layout and its offset/yield is not
-> validated, so there is still no validated sense-margin budget (see
+> input-referred offset. A layout of it (`layout/sense_latch.gds`) is DRC
+> clean and LVS matched, but has no post-layout characterization; its
+> offset/yield is not validated, so there is still no validated sense-margin budget (see
 > [`sense-stage-premise-decision.md`](sense-stage-premise-decision.md)).
 > This block is a dynamic gain-cell memory with a
 > refresh requirement; it is not full-range and is not a drop-in
@@ -264,7 +267,7 @@ Not performed here. Neither key is signed by this document or by #56.
 |---|---|
 | `ee-key` | accept or reject the evidence in sections 4 to 7 as sufficient for a 27 C to 125 C, 1.8 V restriction; rule on the ss/-40 C conflict in section 5; confirm the 0.1 V, 10 fF and 10 ns values remain placeholders |
 | `market-key` | accept or reject the restriction itself and the wording in section 8; confirm the block is not described as full-range, full-PVT or SRAM-replacement-equivalent |
-| both | record the outcome in `spec/` and flip this record's status; this PR does not |
+| both | record the outcome in `spec/` and flip this record's status; the status flip takes effect when the ratification PR for issue #385 is merged |
 
 ## 10. Next increment
 
@@ -288,6 +291,17 @@ simulator pin is `NGSPICE_VERSION_PIN = "ngspice-47"`
 (`sim/_evidence_common.py`); the per-study re-qualification inventory this
 record belongs to is
 [`docs/simulator-requalification-inventory.md`](../docs/simulator-requalification-inventory.md).
+
+**Correction (dated 2026-12-29, PR #390 review).** The two runs did **not**
+simulate the same circuit: their summaries record different storage-node
+capacitances (`c_sn_ff` 0.605354 for `20261005T102906Z`, 0.672741 for
+`20261114T091445Z`). The "same deck" statement below is wrong, and the
+ngspice-46 -> ngspice-47 differences in this section and in the section 4
+companion table **cannot be attributed to the simulator alone**. The probes
+below hold the simulator fixed and vary only the PDK tree; they do not
+isolate the simulator version from the `C_SN` change. No run with `C_SN` held
+fixed across both simulators is recorded here, so the split between the two
+causes is unknown. The measured numbers of each run are unchanged.
 
 **Runs.** ngspice-46 side: run `20261005T102906Z` (open_pdks `c6d73a3`,
 ngspice-46) — sections 4 and 5 above, unchanged. ngspice-47 side: run
@@ -345,9 +359,10 @@ bit-for-bit (fresh and refresh_bound, 456/456 against
 `klt_report_lc_{fresh,refresh_bound}_sel0_20261114T091445Z.json.gz`), so the
 probes measured the same thing the record quotes. Together with the earlier
 sf/125 C probe (bit-identical, 456/456), the two open_pdks revisions' models
-are numerically indistinguishable at **both probed corners**, and the shift
-is attributable to the **simulator upgrade, ngspice-46 -> ngspice-47**, at
-sf/125 C and at ss/-40 C (both ages). **Scope of that attribution**: the PDK
+are numerically indistinguishable at **both probed corners**, and the PDK
+revision does not explain the shift at sf/125 C or ss/-40 C (both ages). (This
+paragraph originally attributed the shift to the simulator upgrade; that is
+withdrawn by the 2026-12-29 correction above.) **Scope of that attribution**: the PDK
 revision has **not** been probed at the corners extremal in the moved
 quantities — the largest single-case separation delta sits at tt/-40 C and
 the largest latency delta at ss/-40 C — so per-corner attribution elsewhere
@@ -390,7 +405,7 @@ references), whose block content, corner inputs and feeding parameters are
 identical in both revisions, and every differing `.param` is consumed only
 by R/C models no deck instantiates. Since a PDK revision can only change a
 result through the model content a deck instantiates, the ngspice-46 ->
-ngspice-47 attribution recorded above is unchanged by this note and now
+PDK-revision exclusion recorded above is unchanged by this note and now
 rests on both bases: the per-corner probes (direct numerical evidence,
 unchanged) and this static closure comparison (corner-independent, this
 deck set). **Limits of this note**: it covers this deck set only (the eight

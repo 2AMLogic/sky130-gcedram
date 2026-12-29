@@ -204,17 +204,15 @@ class Analysis(unittest.TestCase):
             self.assertEqual(A.main([str(p)]), 1)
 
     def test_committed_summaries_reproduce_from_committed_reports(self):
-        # Committed pre-ratification runs replay under the status they were emitted with.
-        with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS), \
-                unittest.mock.patch.object(A, "PROPOSED_RANGE_SCOPE", EC.HISTORICAL_PROPOSED_RANGE_SCOPE):
-            for deck_id in OG.DECKS:
-                src = report_path(deck_id)
-                pts, summ = A.outputs(src, deck_id, A.parse_report(src)[1])
-                with tempfile.TemporaryDirectory() as td:
-                    (Path(td) / src.name).write_bytes(src.read_bytes())
-                    self.assertEqual(A.main([str(Path(td) / src.name)]), 0, deck_id)
-                    for p in (pts, summ):
-                        self.assertEqual((Path(td) / p.name).read_text(), p.read_text(), f"{deck_id}: {p.name}")
+        for deck_id in OG.DECKS:
+            src = report_path(deck_id)
+            pts, summ = A.outputs(src, deck_id, A.parse_report(src)[1])
+            with tempfile.TemporaryDirectory() as td, \
+                    EC.recorded_range_status(A, json.loads(summ.read_text())["status"]):
+                (Path(td) / src.name).write_bytes(src.read_bytes())
+                self.assertEqual(A.main([str(Path(td) / src.name)]), 0, deck_id)
+                for p in (pts, summ):
+                    self.assertEqual((Path(td) / p.name).read_text(), p.read_text(), f"{deck_id}: {p.name}")
 
 
 class Results(unittest.TestCase):

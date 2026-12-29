@@ -18,7 +18,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import analyze_write_disturb as A  # noqa: E402
 import gen_write_disturb as G  # noqa: E402
-from _evidence_common import HISTORICAL_PROPOSED_RANGE_SCOPE, HISTORICAL_PROPOSED_RANGE_STATUS, fmt_g6  # noqa: E402
+import _evidence_common as EC  # noqa: E402
+from _evidence_common import fmt_g6  # noqa: E402
 
 RESULTS = HERE / "results"
 
@@ -357,9 +358,7 @@ class Committed(unittest.TestCase):
                 continue
             with tempfile.TemporaryDirectory() as td:
                 (Path(td) / rep.name).write_text(rep.read_text())
-                # committed summaries pre-date the operating-range ratification flip: replay with the historical constants
-                with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", HISTORICAL_PROPOSED_RANGE_STATUS), \
-                     unittest.mock.patch.object(A, "PROPOSED_RANGE_SCOPE", HISTORICAL_PROPOSED_RANGE_SCOPE):
+                with EC.recorded_range_status(A, json.loads((RESULTS / f"disturb_summary_{rid}.json").read_text())["status"]):
                     self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
                 for name in (f"disturb_summary_{rid}.json", f"disturb_points_{rid}.csv",
                              f"disturb_halfselect_{rid}.csv"):
@@ -372,7 +371,7 @@ class Committed(unittest.TestCase):
                              {(p, t) for p in G.PROCESS_CORNERS for t in G.TEMPS_C})
             self.assertFalse(d["claims"]["spec_changed"])
             self.assertFalse(d["claims"]["refresh_bound_changed"])
-            self.assertEqual(d["status"], "PROPOSED_OPERATING_RANGE_NOT_RATIFIED")
+            self.assertIn(d["status"], EC.RANGE_SCOPE_TAGS)
             self.assertTrue(d["batch_job_id"])
             self.assertTrue(d["negative_control_valid_at_all_hot_corners"],
                             "negative control must be distinguishable at every 125 C corner")

@@ -168,9 +168,7 @@ class Analysis(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 for f in (rep,):
                     (Path(td) / f.name).write_text(f.read_text())
-                # committed summaries pre-date the operating-range ratification flip: replay with the historical constants
-                with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS), \
-                     unittest.mock.patch.object(A, "PROPOSED_RANGE_SCOPE", EC.HISTORICAL_PROPOSED_RANGE_SCOPE):
+                with EC.recorded_range_status(A, json.loads((RESULTS / f"sense_summary_{rid}.json").read_text())["status"]):
                     self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
                 for name in (f"sense_summary_{rid}.json", f"sense_points_{rid}.csv"):
                     self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
@@ -204,19 +202,17 @@ class Analysis(unittest.TestCase):
             self.assertEqual(list(Path(td).glob("sense_*")), [])
 
     def test_gzipped_report_reproduces_the_committed_summary(self):
-        # Committed pre-ratification runs replay under the status they were emitted with.
-        with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS), \
-                unittest.mock.patch.object(A, "PROPOSED_RANGE_SCOPE", EC.HISTORICAL_PROPOSED_RANGE_SCOPE):
-            import gzip
-            done = [p for p in sorted(RESULTS.glob("klt_report_*.json"))
-                    if (RESULTS / f"sense_summary_{p.stem.split('klt_report_')[1]}.json").exists()]
-            rid = done[0].stem.split("klt_report_")[1]
-            with tempfile.TemporaryDirectory() as td:
-                gz = Path(td) / (done[0].name + ".gz")
-                gz.write_bytes(gzip.compress(done[0].read_bytes()))
-                self.assertEqual(A.main([str(gz)]), 0)
-                for name in (f"sense_summary_{rid}.json", f"sense_points_{rid}.csv"):
-                    self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
+        import gzip
+        done = [p for p in sorted(RESULTS.glob("klt_report_*.json"))
+                if (RESULTS / f"sense_summary_{p.stem.split('klt_report_')[1]}.json").exists()]
+        rid = done[0].stem.split("klt_report_")[1]
+        recorded = json.loads((RESULTS / f"sense_summary_{rid}.json").read_text())["status"]
+        with tempfile.TemporaryDirectory() as td, EC.recorded_range_status(A, recorded):
+            gz = Path(td) / (done[0].name + ".gz")
+            gz.write_bytes(gzip.compress(done[0].read_bytes()))
+            self.assertEqual(A.main([str(gz)]), 0)
+            for name in (f"sense_summary_{rid}.json", f"sense_points_{rid}.csv"):
+                self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
 
     def test_summary_scope_and_claims(self):
         for s in RESULTS.glob("sense_summary_*.json"):
@@ -225,7 +221,7 @@ class Analysis(unittest.TestCase):
                              {(p, t) for p in G.PROCESS_CORNERS for t in G.TEMPS_C})
             self.assertFalse(d["claims"]["spec_changed"])
             self.assertFalse(d["claims"]["mismatch_or_offset_yield_validated"])
-            self.assertEqual(d["status"], "PROPOSED_OPERATING_RANGE_NOT_RATIFIED")
+            self.assertIn(d["status"], EC.RANGE_SCOPE_TAGS)
             rows = list(csv.DictReader((RESULTS / s.name.replace("summary", "points").replace(".json", ".csv")).open()))
             self.assertEqual(len(rows), len(d["corners"]) * len(G.instances()))
 

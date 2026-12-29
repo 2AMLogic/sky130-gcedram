@@ -523,9 +523,7 @@ class Evidence(unittest.TestCase):
                 tm, tf = Path(td) / main.name, Path(td) / fine.name
                 tm.write_bytes(main.read_bytes())
                 tf.write_bytes(fine.read_bytes())
-                # committed summaries pre-date the operating-range ratification flip: replay with the historical constants
-                with unittest.mock.patch.object(A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS), \
-                     unittest.mock.patch.object(A, "PROPOSED_RANGE_SCOPE", EC.HISTORICAL_PROPOSED_RANGE_SCOPE):
+                with EC.recorded_range_status(A, json.loads((s).read_text())["status"]):
                     self.assertEqual(A.main([str(tm), str(tf)]), 0)
                 for k in ("sources", "points", "scaling"):
                     name = f"refresh_energy_{k}_{rid}.csv"

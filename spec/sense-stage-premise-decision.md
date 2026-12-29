@@ -22,20 +22,23 @@ A schematic-level sense latch is a committed design source since #109:
 - with the loaded-column read-path context in
   [`sim/loaded-column/`](../sim/loaded-column/README.md).
 
-What does **not** exist: a layout of the latch, a validated offset/yield
+A layout of the latch exists (`layout/sense_latch.gds`, DRC clean, LVS match
+to `SENSE_LATCH`; corrected 2026-12-29). What does **not** exist: post-layout
+characterization, a validated offset/yield
 result, or a `sense_en` timing derived from this stage. Its sizes are
 provisional, its offset/yield is **not** validated
 (`offset_yield_validated: false`), and everything above sits under the
-PROPOSED, unratified operating range of
+restricted operating range of
 [`operating-range-decision-PROPOSED.md`](operating-range-decision-PROPOSED.md).
 
 ## The replacement claim (canonical; reference this, do not paraphrase)
 
 > A schematic-level sense latch exists (`design/sense_latch.sch`, #109),
 > characterized across corners and for input-referred offset, but its sizes
-> are provisional, it has no layout, its offset/yield is **not** validated
-> (`offset_yield_validated: false`), and it sits under the PROPOSED,
-> unratified operating range of `spec/operating-range-decision-PROPOSED.md`
+> are provisional, its DRC/LVS-clean layout has no post-layout
+> characterization, its offset/yield is **not** validated
+> (`offset_yield_validated: false`), and it sits under the restricted
+> operating range of `spec/operating-range-decision-PROPOSED.md`
 > — so there is still no validated sense-margin budget.
 
 ## What does not change

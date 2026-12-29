@@ -16,6 +16,7 @@ scripts at once instead of silently drifting between two copies.
 from __future__ import annotations
 
 import bisect
+import contextlib
 import csv
 import gzip
 import hashlib
@@ -534,6 +535,29 @@ def range_scope_tag(status: str) -> str:
         raise SystemExit(
             f"unrecognized evidence status {status!r}; expected one of {sorted(RANGE_SCOPE_TAGS)}"
         ) from None
+
+
+@contextlib.contextmanager
+def recorded_range_status(module, status: str):
+    """Replay a committed record under the generation that emitted it.
+
+    A record carrying the historical status gets the historical constants
+    patched into `module` for the duration; a ratified record replays with
+    the module's own defaults, so both generations can share one archive.
+    An unrecognized status exits (range_scope_tag)."""
+    range_scope_tag(status)
+    patch = {}
+    if status == HISTORICAL_PROPOSED_RANGE_STATUS:
+        patch = {"PROPOSED_RANGE_STATUS": HISTORICAL_PROPOSED_RANGE_STATUS,
+                 "PROPOSED_RANGE_SCOPE": HISTORICAL_PROPOSED_RANGE_SCOPE}
+    saved = {k: getattr(module, k) for k in patch if hasattr(module, k)}
+    try:
+        for k in saved:
+            setattr(module, k, patch[k])
+        yield
+    finally:
+        for k, v in saved.items():
+            setattr(module, k, v)
 
 
 def klt_provenance(
