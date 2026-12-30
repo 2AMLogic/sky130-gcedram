@@ -85,17 +85,6 @@ def sense_bounds(summary: dict, sense_ns: float) -> dict:
                 t_row_pass_ns=round(fixed_ns() + sense_ns + worst, 4))
 
 
-def classify_row_time(summary: dict, sense_ns: float, t_row_ns: float) -> str:
-    """Status of a row time AT THE SIMULATED FIXED PHASES: only ``simulated_pass`` may be claimed
-    as meeting 0.95 restore; a too-short one is rejected."""
-    b = sense_bounds(summary, sense_ns)
-    if t_row_ns >= b["t_row_pass_ns"] - 1e-9:
-        return "simulated_pass"
-    if t_row_ns <= fixed_ns() + sense_ns + b["highest_failing_wb_ns"] + 1e-9:
-        return "rejected_fails_restore_in_simulation"
-    return "unverified_estimate"
-
-
 # ---- committed intervals, banks, area ----
 
 def load_intervals(path: Path = MEASURED_CSV) -> dict:
