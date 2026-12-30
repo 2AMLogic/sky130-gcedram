@@ -8,6 +8,7 @@ import contextlib
 import csv
 import io
 import itertools
+import json
 import os
 import subprocess
 import sys
@@ -263,6 +264,23 @@ class SampleTimes(unittest.TestCase):
 
 @unittest.skipUnless(A.RESULTS_CSV.exists(), "no committed campaign results")
 class Committed(unittest.TestCase):
+    def test_ss_cold_floor_and_separation_in_operating_range_record(self):
+        record = (HERE.parents[1] / "spec/operating-range-decision-PROPOSED.md").read_text()
+        rows = [line.strip() for line in record.splitlines() if line.strip().startswith("| `20")]
+        for run_id in ("20261005T102906Z", "20261114T091445Z"):
+            with self.subTest(run_id=run_id):
+                summary = json.loads((HERE / "results" / f"summary_{run_id}.json").read_text())
+                cold = {g["age"]: g for g in summary["groups"]
+                        if (g["scope"], g["corner"], g["temp_c"]) == ("column_all_rows", "ss", -40)}
+                cells = []
+                for age in ("fresh", "refresh_bound"):
+                    level = cold[age]["stored1_preread_v"]["min"]
+                    cells.append(f"{level:.6f} ({'pass' if level >= 0.9 else 'fail'})")
+                separation = cold["refresh_bound"]["worst_case_separation_v"]
+                margin_mv = (separation - 0.1) * 1000
+                self.assertIn(f"| `{run_id}` | {cells[0]} | {cells[1]} | {margin_mv:+.1f} |",
+                              rows)
+
     def test_coverage_and_provenance(self):
         self.assertEqual(run(["--no-summary"]), 0)
 

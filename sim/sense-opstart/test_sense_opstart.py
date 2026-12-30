@@ -12,6 +12,7 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -21,6 +22,7 @@ import analyze_sense_opstart as A  # noqa: E402  (also sets up the sim/ import p
 import gen_sense_opstart as OG  # noqa: E402
 import gen_sense_stage as G  # noqa: E402
 import gen_sense_mismatch as M  # noqa: E402
+import _evidence_common as EC  # noqa: E402
 
 RESULTS = HERE / "results"
 STAGE_DECKS = [k for k, v in OG.DECKS.items() if v["kind"] == "stage"]
@@ -205,7 +207,8 @@ class Analysis(unittest.TestCase):
         for deck_id in OG.DECKS:
             src = report_path(deck_id)
             pts, summ = A.outputs(src, deck_id, A.parse_report(src)[1])
-            with tempfile.TemporaryDirectory() as td:
+            with tempfile.TemporaryDirectory() as td, \
+                    EC.recorded_range_status(A, json.loads(summ.read_text())["status"]):
                 (Path(td) / src.name).write_bytes(src.read_bytes())
                 self.assertEqual(A.main([str(Path(td) / src.name)]), 0, deck_id)
                 for p in (pts, summ):

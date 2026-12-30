@@ -10,6 +10,7 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from unittest import mock
 
@@ -17,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import analyze_sense_stage as A  # noqa: E402
 import gen_sense_stage as G  # noqa: E402
+import _evidence_common as EC  # noqa: E402
 
 RESULTS = HERE / "results"
 
@@ -166,9 +168,26 @@ class Analysis(unittest.TestCase):
             with tempfile.TemporaryDirectory() as td:
                 for f in (rep,):
                     (Path(td) / f.name).write_text(f.read_text())
-                self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
+                with EC.recorded_range_status(A, json.loads((RESULTS / f"sense_summary_{rid}.json").read_text())["status"]):
+                    self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
                 for name in (f"sense_summary_{rid}.json", f"sense_points_{rid}.csv"):
                     self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
+
+    def test_fresh_summary_carries_the_current_status_and_scope(self):
+        done = [p for p in sorted(RESULTS.glob("klt_report_*.json"))
+                if (RESULTS / f"sense_summary_{p.stem.split('klt_report_')[1]}.json").exists()]
+        if not done:
+            self.skipTest("no analysed klt report committed")
+        rep = done[0]
+        rid = rep.stem.split("klt_report_")[1]
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / rep.name).write_text(rep.read_text())
+            self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
+            fresh = json.loads((Path(td) / f"sense_summary_{rid}.json").read_text())
+            committed = json.loads((RESULTS / f"sense_summary_{rid}.json").read_text())
+            self.assertEqual((fresh["status"], fresh["scope"]), (A.PROPOSED_RANGE_STATUS, A.PROPOSED_RANGE_SCOPE))
+            fresh.pop("status"), fresh.pop("scope"), committed.pop("status"), committed.pop("scope")
+            self.assertEqual(fresh, committed)
 
     def test_refuses_to_overwrite(self):
         rep = sorted(RESULTS.glob("sense_summary_*.json"))[0]
@@ -187,7 +206,8 @@ class Analysis(unittest.TestCase):
         done = [p for p in sorted(RESULTS.glob("klt_report_*.json"))
                 if (RESULTS / f"sense_summary_{p.stem.split('klt_report_')[1]}.json").exists()]
         rid = done[0].stem.split("klt_report_")[1]
-        with tempfile.TemporaryDirectory() as td:
+        recorded = json.loads((RESULTS / f"sense_summary_{rid}.json").read_text())["status"]
+        with tempfile.TemporaryDirectory() as td, EC.recorded_range_status(A, recorded):
             gz = Path(td) / (done[0].name + ".gz")
             gz.write_bytes(gzip.compress(done[0].read_bytes()))
             self.assertEqual(A.main([str(gz)]), 0)
@@ -201,7 +221,7 @@ class Analysis(unittest.TestCase):
                              {(p, t) for p in G.PROCESS_CORNERS for t in G.TEMPS_C})
             self.assertFalse(d["claims"]["spec_changed"])
             self.assertFalse(d["claims"]["mismatch_or_offset_yield_validated"])
-            self.assertEqual(d["status"], "PROPOSED_OPERATING_RANGE_NOT_RATIFIED")
+            self.assertIn(d["status"], EC.RANGE_SCOPE_TAGS)
             rows = list(csv.DictReader((RESULTS / s.name.replace("summary", "points").replace(".json", ".csv")).open()))
             self.assertEqual(len(rows), len(d["corners"]) * len(G.instances()))
 

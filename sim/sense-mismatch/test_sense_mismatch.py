@@ -15,6 +15,7 @@ import random
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 from unittest.mock import patch
 
@@ -23,6 +24,7 @@ sys.path.insert(0, str(HERE))
 import analyze_sense_mismatch as A  # noqa: E402
 import build_yield_records as Y  # noqa: E402
 import gen_sense_mismatch as M  # noqa: E402
+import _evidence_common as EC  # noqa: E402
 
 RESULTS = HERE / "results"
 BASE_CORNERS = {"tt", "ss", "ff", "sf", "fs"}
@@ -160,9 +162,21 @@ class Analysis(unittest.TestCase):
         for rep, rid, prefix in _analysed_reports():
             with tempfile.TemporaryDirectory() as td:
                 (Path(td) / rep.name).write_bytes(rep.read_bytes())
-                self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
+                with EC.recorded_range_status(A, json.loads((RESULTS / f"{prefix}_summary_{rid}.json").read_text())["status"]):
+                    self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
                 for name in (f"{prefix}_summary_{rid}.json", f"{prefix}_points_{rid}.csv"):
                     self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
+
+    def test_fresh_summary_carries_the_current_status_and_scope(self):
+        rep, rid, prefix = _analysed_reports()[0]
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / rep.name).write_bytes(rep.read_bytes())
+            self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
+            fresh = json.loads((Path(td) / f"{prefix}_summary_{rid}.json").read_text())
+            committed = json.loads((RESULTS / f"{prefix}_summary_{rid}.json").read_text())
+            self.assertEqual(fresh["status"], A.PROPOSED_RANGE_STATUS)
+            fresh.pop("status"), committed.pop("status")
+            self.assertEqual(fresh, committed)
 
     def test_refuses_to_overwrite(self):
         for rep, _rid, _prefix in _analysed_reports():
@@ -558,11 +572,13 @@ class CentredReference(unittest.TestCase):
 
     def test_committed_centred_summary_reproduces_from_its_report(self):
         for rep, rid in self._centred_reports():
-            with tempfile.TemporaryDirectory() as td:
-                (Path(td) / rep.name).write_bytes(rep.read_bytes())
-                self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
-                for name in (f"centred_summary_{rid}.json", f"centred_points_{rid}.csv"):
-                    self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
+            recorded = json.loads((RESULTS / f"centred_summary_{rid}.json").read_text())["status"]
+            with EC.recorded_range_status(A, recorded):
+                with tempfile.TemporaryDirectory() as td:
+                    (Path(td) / rep.name).write_bytes(rep.read_bytes())
+                    self.assertEqual(A.main([str(Path(td) / rep.name)]), 0)
+                    for name in (f"centred_summary_{rid}.json", f"centred_points_{rid}.csv"):
+                        self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
 
     def test_centred_main_refuses_to_overwrite(self):
         for rep, _rid in self._centred_reports():
@@ -1041,7 +1057,8 @@ class Row2eGrade(unittest.TestCase):
                 d = json.loads(doc.read_text())
                 centred = M.REPO / d["sources"]["centred_summary"]["path"]
                 loaded = M.REPO / d["sources"]["loaded_column_summary"]["path"]
-                got = A.grade_row2e_from_files(centred, loaded, run_id=d["run_id"])
+                with EC.recorded_range_status(A, d["status"]):
+                    got = A.grade_row2e_from_files(centred, loaded, run_id=d["run_id"])
                 if doc == self.ORIGINAL_GRADE:
                     # The original grade predates the probe-sweep operating-point description.
                     del got["criterion"]["sigma_basis"]
@@ -1122,7 +1139,7 @@ class Row2eGrade(unittest.TestCase):
 
     def test_committed_grade_records_the_measured_failure(self):
         d = json.loads(self.BASELINE_GRADE.read_text())
-        self.assertEqual(d["status"], A.PROPOSED_RANGE_STATUS)
+        self.assertEqual(d["status"], EC.HISTORICAL_PROPOSED_RANGE_STATUS)
         self.assertEqual(d["criterion"]["sigma_per_decision"], 6.0)
         self.assertEqual(d["criterion"]["separation_sigma"], 12.0)
         self.assertEqual(d["reference"]["reference_v"], 0.825097)

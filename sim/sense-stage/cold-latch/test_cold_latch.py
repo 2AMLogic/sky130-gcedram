@@ -10,11 +10,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import cold_latch as C  # noqa: E402
+import _evidence_common as EC  # noqa: E402
 
 RUN = "20261203T122309Z"
 RESULTS = HERE / "results"
@@ -122,7 +124,9 @@ class SourceBinding(unittest.TestCase):
 
 class Evidence(unittest.TestCase):
     def test_archived_grades_reproduce_from_the_committed_rows(self):
-        self.assertEqual(C.summarize(committed_rows(RUN), RUN), json.loads(GRADES.read_text()))
+        # Committed pre-ratification runs replay under the status they were emitted with.
+        with unittest.mock.patch.object(C, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS):
+            self.assertEqual(C.summarize(committed_rows(RUN), RUN), json.loads(GRADES.read_text()))
 
     def test_every_committed_row_resolves_and_cites_its_source(self):
         rows = committed_rows(RUN)

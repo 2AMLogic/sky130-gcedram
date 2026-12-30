@@ -1,11 +1,10 @@
-# PROPOSED decision record: restricted operating-temperature range (outcome C, issue #56)
+# Restricted operating-temperature range (outcome C, issue #56)
 
-> **STATUS: PROPOSED. NOT RATIFIED.** This document ratifies nothing and
-> changes no ratified value. It records the proposed written form of outcome C
-> for the two-key process (`ratification/ee-key/`,
-> `ratification/market-key/`). Two-key ratification is outside the authority
-> of issue #56 and of any agent that wrote this file. Until both keys sign,
-> nothing here may be quoted as a macro specification.
+> **Status: PROPOSED while [PR #390](https://github.com/2AMLogic/sky130-gcedram/pull/390)
+> is open. RATIFIED only on the operator's merge.** Section 9 records the key
+> reviews and the decision still required at the reviewed head. Section 8
+> gives the claim that would take effect on merge. The evidence status emitted
+> by the PR checkout previews that same change.
 
 Epic #24 (parent), issue #56. This is the "ratification-only increment" that
 [`supply-reliability-decision-PROPOSED.md`](supply-reliability-decision-PROPOSED.md)
@@ -21,7 +20,7 @@ From [`retention-refresh-budget.md`](retention-refresh-budget.md) (RATIFIED):
 ASSUMPTION); refresh bandwidth formula. `delta_V` = `VDD`/2 remains an
 ASSUMPTION pending a validated sense-margin budget: a schematic-level sense
 latch exists (`design/sense_latch.sch`, #109), characterized across corners
-and for input-referred offset, but it has no layout and its offset/yield is
+and for input-referred offset; a DRC/LVS-clean layout exists, but offset/yield is
 not validated (`offset_yield_validated: false`) — see
 [`sense-stage-premise-decision.md`](sense-stage-premise-decision.md).
 Restricting the temperature range
@@ -37,6 +36,9 @@ public reliability basis
 ([`supply-reliability-decision-PROPOSED.md`](supply-reliability-decision-PROPOSED.md)
 section 8). They are not rejected on engineering grounds either; they stay
 blocked pending a key-supplied reliability source.
+The operator retained -40 C as an unmet design target on 2026-12-03
+(section 12). The market escalation in section 9 concerns whether to
+ratify the two warm endpoints while that target is unmet.
 
 ## 3. Evidence used
 
@@ -52,7 +54,7 @@ is used as evidence for outcome C.
 
 Grid actually simulated: process corners tt, ss, ff, sf, fs (global corners
 only, no mismatch); temperatures **-40, 27, 125 C**; **`VDD` = 1.8 V only**;
-two ages (`fresh`, read 89 ns after the row write; `refresh_bound`, 5.029945
+two ages (`fresh`, read 89/64/39/14 ns after rows 0-3 are written; `refresh_bound`, 5.029945
 us after the row-0 write); a 4-row column with 16 stored patterns per
 selected row (64 cases per corner/temperature/age point); `C_SN` 0.605354 fF
 (extracted from the netlist; differs from the ratified ASSUMED 1.106463 fF
@@ -69,11 +71,14 @@ case reaches the 0.1 V droop by `t_sense` = 10 ns, (3) read disturb <= 0.1 V,
 **placeholders**; they are not promoted to specification values by this
 record.
 
-A separate, non-study check is added here and labelled as such: whether the
-stored '1' after write and before the read stays at or above 0.9 V, the
-`VDD`/2 level the ratified retention derivation assumes for `delta_V`
-("stored-level compatibility"). This is a reading of the ratified
-ASSUMPTION, not a pass criterion from the study.
+**Interpretation corrected 2026-12-29.** This record also compares the
+minimum stored '1' after write and just before read with an **absolute
+0.9 V floor**. These sampled levels are separate from the study PASS above.
+In the retention derivation `t = C_SN * delta_V / I_leak`, `delta_V` is
+the allowable **drop from the written level**. For example, the sf/125 C
+baseline write in section 12 reaches 1.2232 V, leaving 0.3232 V above the
+floor. Neither a fresh nor an aged floor check measures the allowable
+drop. Compatibility with the assumed 0.9 V decay remains undetermined.
 
 ## 4. Per-corner result (baseline, both ages)
 
@@ -109,7 +114,7 @@ recorded in the CSV (`stored1_worst_sel_row`, `stored1_worst_pattern_rows3210`).
 ### Companion table (2026-11-15): the same grid under ngspice-47 (issue #326)
 
 Run `20261114T091445Z` (open_pdks `f6eeac7`, **ngspice-47**) re-simulated the
-identical 1920-point grid; section 11 records the shift and its attribution.
+identical 1920-point grid; section 11 records the shift (attribution corrected 2026-12-29).
 Each cell below is `ngspice-46 fresh / refresh_bound -> ngspice-47 fresh /
 refresh_bound`, same aggregation and rounding as the ngspice-46 table above.
 The ngspice-46 side is quoted from the table above verbatim; the ngspice-47
@@ -152,31 +157,31 @@ section 2): the write passes a degraded '1' (source-follower cut-off plus
 word-line feedthrough), the falling read word line couples it down further,
 and at the slow-NMOS cold corners the read device is below threshold at the
 sense instant (fs/-40 C: Vgs - Vth = -0.148 V; ss/-40 C: -0.087 V). Bit-line
-load, sense time and write-pulse length do not fix fs/-40 C.
+load, sense time and write-pulse length did not fix fs/-40 C in the cold study's
+sweeps as run (but see section 8 for the post-#244 extracted-load result).
 
 ## 5. Findings and where the criteria disagree
 
 1. **Holds at 27 C and 125 C**, at all five process corners, both ages, on
    every study criterion and with stored '1' >= 0.9 V (lowest: fs/27 C,
-   0.929 V pre-read at the refresh bound). Smallest passing separation
-   margin: fs/27 C aged, 0.272 V.
+   0.929 V pre-read at the refresh bound). The smallest separation at these
+   endpoints is 0.272 V at fs/27 C aged, leaving 0.172 V over the 0.1 V
+   criterion in the October run.
 2. **Fails at -40 C** at fs (study criteria 1 and 2 fail, both ages).
-3. **ss/-40 C is a recorded conflict, not silently resolved.** It passes
-   the study separation (0.113 V >= 0.1 V) and latency criteria, but its
-   stored '1' (0.896 / 0.893 V) is below the 0.9 V `delta_V` that the
-   ratified retention derivation assumes. Neither reading is relaxed. Both
-   point to excluding -40 C; the record does not take ss/-40 C as support
-   for any bound.
+3. **ss/-40 C passes the study read criteria at both ages in both runs.**
+   The independent absolute-floor check gives the following results from
+   the section 4 summaries (`column_all_rows`). The last column subtracts
+   the 0.1 V read criterion from the aged separations of 0.113412 V and
+   0.147477 V respectively.
 
-   **Recorded 2026-11-15 (run `20261114T091445Z`, ngspice-47; verified
-   against `origin/main` @ `512debf`; see section 11):** the conflict is
-   **narrowed, not resolved**. The stored-'1' pre-read level moves
-   0.896256 -> 0.902283 V fresh — **clearing** 0.9 V for the first time —
-   but only 0.892765 -> 0.898945 V aged, still **1.1 mV below** the 0.9 V
-   `delta_V` assumption; `0.898945` must not be rounded to "clears". The
-   worst-case separation margin against the 0.1 V study criterion grows
-   13.4 mV -> 47.5 mV aged (0.113412 -> 0.147477 V). No threshold,
-   criterion or ratified value is changed by this update.
+   | Run | Fresh pre-read min (V), 0.9 V floor | Aged pre-read min (V), 0.9 V floor | Aged read-separation margin (mV) |
+   |---|---:|---:|---:|
+   | `20261005T102906Z` | 0.896256 (fail) | 0.892765 (fail) | +13.4 |
+   | `20261114T091445Z` | 0.902283 (pass) | 0.898945 (fail) | +47.5 |
+
+   The November run clears the absolute floor fresh and misses it by
+   1.1 mV aged. As clarified on 2026-12-29, neither outcome establishes a
+   retention budget or supports a colder operating bound (sections 3 and 11).
 4. tt, ff and sf pass at -40 C. That does not extend the range: which
    process corner a fabricated die lands in is not known in advance, and a
    restriction by temperature must hold at every corner.
@@ -189,8 +194,8 @@ This is a conservative interval that rests on **discrete simulated points**
 (27 C and 125 C) and does not rest on interpolation:
 
 * **Holds at 27 C** (all corners, both ages). **Fails at -40 C** (fs; ss
-  marginal and in conflict). **Nothing was simulated between -40 C and
-  27 C.** The cold boundary therefore lies somewhere in (-40 C, 27 C]
+  marginal, aged stored '1' below the absolute floor). **Nothing was simulated
+  between -40 C and 27 C.** The cold boundary therefore lies somewhere in (-40 C, 27 C]
   and is **not located**. The lower end is set at the lowest temperature
   actually demonstrated, 27 C. No lower value is claimed and no transition
   temperature is inferred (the monotone trend in the stored-'1' level is
@@ -209,8 +214,9 @@ This is a conservative interval that rests on **discrete simulated points**
 
 * No validated sense-margin budget exists: a schematic-level sense latch
   exists (`design/sense_latch.sch`, #109), characterized across corners and
-  for input-referred offset, but its sizes are provisional, it has no
-  layout, and its offset/yield is not validated — see
+  for input-referred offset, but its sizes are provisional, its layout
+  (`layout/sense_latch.gds`, DRC clean, LVS match) has no post-layout
+  characterization, and its offset/yield is not validated — see
   [`sense-stage-premise-decision.md`](sense-stage-premise-decision.md). The
   summary `claims` field has
   `sense_decision_implemented: false`, `offset_yield_validated: false`,
@@ -223,8 +229,8 @@ This is a conservative interval that rests on **discrete simulated points**
   the 10 ns placeholder; aged separation 0.272 V), so a large change of
   `C_RBL` or timing could still erode the 27 C result. The cold study
   showed ss/-40 C is sensitive to `C_RBL` and `t_sense`.
-* `C_SN` in the loaded-column study (0.605354 fF) is not the ratified
-  ASSUMED 1.106463 fF; the stored-level checks above use the study value.
+* The two loaded-column runs use `C_SN` of 0.605354 and 0.672741 fF
+  respectively. The retention derivation assumes 1.106463 fF.
 * Storage-node levels for longer columns, real layout parasitics and the
   refresh sequencing are not studied.
 * The behaviour of the block below 27 C is unknown at the fidelity needed
@@ -232,16 +238,22 @@ This is a conservative interval that rests on **discrete simulated points**
 
 ## 8. Required claim wording (canonical; reference this, do not paraphrase)
 
-> **Operating range (PROPOSED, not ratified).** Simulated against the
+> **Operating range (effective on the operator's merge of PR #390).** Simulated against the
 > shipped sky130 models with ideal drivers, the gain-cell storage and read
 > path hold the study's placeholder read-separation criterion at the five
 > global process corners at junction temperatures of 27 C and 125 C and
-> 1.8 V supply. The same path fails at -40 C in the fs corner and is
-> marginal in the ss corner, and was not simulated between -40 C and 27 C,
-> above 125 C, or at any other supply. A schematic-level sense latch exists
+> 1.8 V supply, with an assumed 10 fF read-bitline load. With that load the
+> same path fails at -40 C in the fs corner and is marginal in the ss
+> corner. The cold verdict depends on the load: the
+> [extracted-load re-run](../sim/loaded-column/cold-corner/EVIDENCE_INDEX.md#issue-261-addendum-88-re-run-on-the-post-244-layout-append-only)
+> (4-row extracted 0.955559 fF bitline and its extracted storage node)
+> passes fs/-40 C aged by only 2 mV, while a 2 fF bitline fails there, so no
+> cold operation is claimed. Only -40 C, 27 C and 125 C were simulated, at
+> 1.8 V only. A schematic-level sense latch exists
 > (`design/sense_latch.sch`, #109), characterized across corners and for
-> input-referred offset, but it has no layout and its offset/yield is not
-> validated, so there is still no validated sense-margin budget (see
+> input-referred offset. A layout of it (`layout/sense_latch.gds`) is DRC
+> clean and LVS matched, but has no post-layout characterization; its
+> offset/yield is not validated, so there is still no validated sense-margin budget (see
 > [`sense-stage-premise-decision.md`](sense-stage-premise-decision.md)).
 > This block is a dynamic gain-cell memory with a
 > refresh requirement; it is not full-range and is not a drop-in
@@ -252,13 +264,20 @@ numbers in other words. Publication in the repo `README.md` is #63.
 
 ## 9. Required ratification keys
 
-Not performed here. Neither key is signed by this document or by #56.
+On 2026-12-29 at `5f6984700ce5d6f5bddd4f78c376f2fdbe0f384c`, the
+[EE key requested changes](https://github.com/2AMLogic/sky130-gcedram/pull/390#issuecomment-8195864431)
+to the stored-level interpretation. The
+[market key escalated](https://github.com/2AMLogic/sky130-gcedram/pull/390#issuecomment-8195865109)
+whether the two warm endpoints may be claimed while -40 C remains unmet.
+Each independent key must return a verdict on the revised head. A request
+for changes or an unresolved escalation holds ratification. The operator
+decides the escalation and owns the merge.
 
 | Key | Required decision |
 |---|---|
-| `ee-key` | accept or reject the evidence in sections 4 to 7 as sufficient for a 27 C to 125 C, 1.8 V restriction; rule on the ss/-40 C conflict in section 5; confirm the 0.1 V, 10 fF and 10 ns values remain placeholders |
+| `ee-key` | assess the evidence at 27 C and 125 C, 1.8 V only, including the separate ss/-40 C aged floor failure in section 5 and the 0.1 V, 10 fF and 10 ns placeholders |
 | `market-key` | accept or reject the restriction itself and the wording in section 8; confirm the block is not described as full-range, full-PVT or SRAM-replacement-equivalent |
-| both | record the outcome in `spec/` and flip this record's status; this PR does not |
+| both | record the outcome in `spec/` and flip this record's status; the status flip takes effect when the ratification PR for issue #385 is merged |
 
 ## 10. Next increment
 
@@ -283,9 +302,16 @@ simulator pin is `NGSPICE_VERSION_PIN = "ngspice-47"`
 record belongs to is
 [`docs/simulator-requalification-inventory.md`](../docs/simulator-requalification-inventory.md).
 
+**Correction (dated 2026-12-29, PR #390 review).** The original interpretation
+attributed the shift in section 4 to the simulator upgrade. The two runs
+also used different storage-node capacitances (`c_sn_ff` 0.605354 for
+`20261005T102906Z`, 0.672741 for `20261114T091445Z`). The PDK probes below
+hold the simulator fixed. Isolating the effect of the simulator upgrade
+would require holding `C_SN` fixed across simulator versions.
+
 **Runs.** ngspice-46 side: run `20261005T102906Z` (open_pdks `c6d73a3`,
-ngspice-46) — sections 4 and 5 above, unchanged. ngspice-47 side: run
-`20261114T091445Z` (open_pdks `f6eeac7`, ngspice-47) — same deck, corners,
+ngspice-46) — sections 4 and 5 above. ngspice-47 side: run
+`20261114T091445Z` (open_pdks `f6eeac7`, ngspice-47) — same corners,
 ages, patterns and reductions; 1920 points, 0 `sim_failed`, `coverage_ok:
 true` in **both** runs. Every ngspice-47 number in this record is derived
 from
@@ -304,16 +330,14 @@ point in both runs (maximum 0.067252 -> 0.060645 V). Per-corner detail: the
 companion table in section 4. Per stored pattern the largest single-case
 separation delta is 8.755e-02 V at tt/-40 C aged
 ([`compare_pins.py`](../sim/loaded-column/compare_pins.py) over the two
-committed CSV runs). These are a tool-version sensitivity of committed
-characterization numbers; they are recorded **beside** the ngspice-46 record,
-not substituted for it.
+committed CSV runs).
 
-**Cause attribution, measured at the conflict corner.** The ss/-40 C decks
+**PDK revision check at ss/-40 C.** The ss/-40 C decks
 were re-run locally under ngspice-47 twice, changing nothing but which
 open_pdks tree `$PDK_ROOT` resolved to (`~/.volare` = `c6d73a3`, `~/.ciel` =
 `f6eeac7`) — for **each** of the fresh deck `lc_fresh_sel0.spice` (which
-carries the 0.9 V crossing) and the refresh-bound deck
-`lc_refresh_bound_sel0.spice` (which carries the surviving conflict). Both
+passes the absolute floor) and the refresh-bound deck
+`lc_refresh_bound_sel0.spice` (which fails that floor). Both
 pairs are **bit-identical**: 464 shared measurements, 456 valued ones
 identical, 0 differing (the eight without a value are the stored-'0' latency
 measurements, which have no crossing by construction):
@@ -339,14 +363,11 @@ bit-for-bit (fresh and refresh_bound, 456/456 against
 `klt_report_lc_{fresh,refresh_bound}_sel0_20261114T091445Z.json.gz`), so the
 probes measured the same thing the record quotes. Together with the earlier
 sf/125 C probe (bit-identical, 456/456), the two open_pdks revisions' models
-are numerically indistinguishable at **both probed corners**, and the shift
-is attributable to the **simulator upgrade, ngspice-46 -> ngspice-47**, at
-sf/125 C and at ss/-40 C (both ages). **Scope of that attribution**: the PDK
-revision has **not** been probed at the corners extremal in the moved
-quantities — the largest single-case separation delta sits at tt/-40 C and
-the largest latency delta at ss/-40 C — so per-corner attribution elsewhere
-remains an extrapolation, and no mechanism for the simulator-version
-sensitivity is established or claimed here (tracked as #300).
+are numerically indistinguishable at **both probed corners**, and the PDK
+revision does not explain the shift at those probe points. The largest
+latency change is at ss/-40 C aged. The largest single-case separation
+change is at tt/-40 C, outside the two numerical probes. The November 16
+model-content comparison below covers that corner too.
 
 **Effect on the findings.**
 
@@ -354,16 +375,13 @@ sensitivity is established or claimed here (tracked as #300).
   age still never reach the latency droop in both runs, and the stored-'1'
   level stays below 0.9 V (after write 0.864 -> 0.870 V; pre-read 0.864 ->
   0.870 V fresh, 0.860 -> 0.867 V aged).
-* Section 5 item 3 (ss/-40 C conflict) is **half-cleared**, not resolved; the
-  dated update is appended to that item above.
-* **Section 6's proposed 27 C to 125 C interval is unchanged by the simulator
-  upgrade.** Across the whole 30-point grid exactly one verdict moves: the
-  ss/-40 C **fresh** stored-level check (below 0.9 V -> at/above 0.9 V,
-  0.896256 -> 0.902283 V pre-read). **No study PASS/FAIL verdict moves** —
-  fs/-40 C still fails both ages, the other 28 points still pass, and read
-  disturb stays under its 0.1 V criterion in both runs. ss/-40 C aged still
-  sits below 0.9 V pre-read (0.898945 V), so that corner remains in conflict
-  and still is not support for any colder bound.
+* At ss/-40 C only the **fresh absolute-floor check** changes between runs
+  (0.896256 -> 0.902283 V pre-read). The aged minimum of 0.898945 V in
+  the November run still misses the 0.9 V floor. Section 5 item 3 reports
+  each age separately. Retention compatibility remains undetermined.
+* **Both runs support the same two warm endpoints in section 6.** Of the
+  30 study points, fs/-40 C still fails at both ages and the other 28 pass.
+  Read disturb stays under the 0.1 V study criterion throughout.
 
 **Grid-wide extension of the PDK-revision exclusion (2026-11-16, issue
 #338).** This dated note extends the PDK-revision exclusion above from the
@@ -383,8 +401,8 @@ decks instantiate exactly one PDK model, `sky130_fd_pr__nfet_01v8` (1024
 references), whose block content, corner inputs and feeding parameters are
 identical in both revisions, and every differing `.param` is consumed only
 by R/C models no deck instantiates. Since a PDK revision can only change a
-result through the model content a deck instantiates, the ngspice-46 ->
-ngspice-47 attribution recorded above is unchanged by this note and now
+result through the model content a deck instantiates, the
+PDK-revision exclusion recorded above now
 rests on both bases: the per-corner probes (direct numerical evidence,
 unchanged) and this static closure comparison (corner-independent, this
 deck set). **Limits of this note**: it covers this deck set only (the eight
@@ -418,8 +436,8 @@ for the boosted variant; no mismatch.
   432.3 mV, minimum pre-read stored '1' 1.0269 V, maximum stored-'1' latency
   1.24 ns, and the latch decides every one of 1920 cases correctly within
   0.32 ns. The two failures of section 5 item 2 (fs/-40 C, both ages) and the
-  ss/-40 C conflict of item 3 are thereby addressed **on the schematic deck
-  only**.
+  ss/-40 C aged absolute-floor failure of item 3 are thereby addressed
+  **on the schematic deck only**.
   Row 2d tests the absolute 0.9 V stored-level floor at the sampled ages.
   At sf/125 °C the achieved writes leave 0.3232 V baseline and 0.4835 V
   boosted above that floor. The retention derivation separately assumes

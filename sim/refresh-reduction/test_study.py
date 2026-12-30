@@ -8,11 +8,13 @@ from __future__ import annotations
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import study as S  # noqa: E402
+import _evidence_common as EC  # noqa: E402
 
 
 class Study(unittest.TestCase):
@@ -62,12 +64,15 @@ class Study(unittest.TestCase):
             self.assertEqual(shorter, r["t_row_basis"] == "ESTIMATE_not_simulated", r)
 
     def test_committed_outputs_reproduce(self):
-        with tempfile.TemporaryDirectory() as td:
-            self.assertEqual(S.main(["--out-dir", td]), 0)
-            for ext in ("csv", "json"):
-                name = f"refresh_reduction_{S.BASIS_RUN_ID}.{ext}"
-                self.assertEqual((Path(td) / name).read_bytes(), (HERE / "results" / name).read_bytes(), name)
-        self.assertEqual(S.main([]), 2)   # never overwrites
+        # Committed pre-ratification runs replay under the status they were emitted with.
+        with unittest.mock.patch.object(S.common, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS), \
+                unittest.mock.patch.object(S.common, "PROPOSED_RANGE_SCOPE", EC.HISTORICAL_PROPOSED_RANGE_SCOPE):
+            with tempfile.TemporaryDirectory() as td:
+                self.assertEqual(S.main(["--out-dir", td]), 0)
+                for ext in ("csv", "json"):
+                    name = f"refresh_reduction_{S.BASIS_RUN_ID}.{ext}"
+                    self.assertEqual((Path(td) / name).read_bytes(), (HERE / "results" / name).read_bytes(), name)
+            self.assertEqual(S.main([]), 2)   # never overwrites
 
 
 if __name__ == "__main__":

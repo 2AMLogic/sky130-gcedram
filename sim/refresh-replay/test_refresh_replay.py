@@ -231,26 +231,38 @@ class GeneratorHelpers(unittest.TestCase):
 class AnalyzerRunIO(unittest.TestCase):
     """Issue #459: the analyzers' shared prologue (CLI, append-only guard, run load) and output writers."""
 
+    MAN = {"run_id": "x", "status": "OPERATING_RANGE_RATIFIED"}
+
     def setUp(self):
         td = tempfile.TemporaryDirectory()
         self.addCleanup(td.cleanup)
         self.tmp = Path(td.name)
         self.rd = self.tmp / "run"
         self.rd.mkdir()
-        (self.rd / "manifest.json").write_text('{"run_id": "x"}\n')
+        (self.rd / "manifest.json").write_text(json.dumps(self.MAN))
         (self.rd / "consistency_check.json").write_text("{}\n")
         with gzip.open(self.rd / "klt_report.json.gz", "wt") as fh:
             json.dump({"corners": []}, fh)
 
+    def test_unknown_status_is_refused_before_any_write_and_a_retry_succeeds(self):
+        man = self.rd / "manifest.json"
+        for bad in (json.dumps(dict(self.MAN, status="BOGUS")), '{"run_id": "x"}'):
+            man.write_text(bad)
+            with self.assertRaises(SystemExit):
+                L.open_run([str(self.rd)], "d")
+            self.assertFalse((self.rd / "points.csv").exists())
+        man.write_text(json.dumps(self.MAN))
+        self.assertEqual(L.open_run([str(self.rd)], "d")[0], self.MAN)
+
     def test_open_run_loads_manifest_check_and_report_of_the_run_dir(self):
-        self.assertEqual(L.open_run([str(self.rd)], "d"), ({"run_id": "x"}, {}, {"corners": []}, self.rd / "points.csv", self.rd / "summary.json"))
+        self.assertEqual(L.open_run([str(self.rd)], "d"), (self.MAN, {}, {"corners": []}, self.rd / "points.csv", self.rd / "summary.json"))
         (self.tmp / "other.json").write_text('{"corners": [1]}')
         self.assertEqual(L.open_run([str(self.rd), "--report", str(self.tmp / "other.json")], "d")[2], {"corners": [1]})
 
     def test_out_dir_is_offered_and_created_only_for_an_analyzer_that_has_one(self):
         out = self.tmp / "re"
         opened = L.open_run([str(self.rd), "--out-dir", str(out)], "d", out_dir_help="h")
-        self.assertEqual((opened[0], opened[2], opened[3:]), ({"run_id": "x"}, {"corners": []}, (out / "points.csv", out / "summary.json")))
+        self.assertEqual((opened[0], opened[2], opened[3:]), (self.MAN, {"corners": []}, (out / "points.csv", out / "summary.json")))
         self.assertTrue(out.is_dir())
         with self.assertRaises(SystemExit):                # argparse rejects an option the analyzer does not have
             L.open_run([str(self.rd), "--out-dir", str(self.tmp / "never")], "d")

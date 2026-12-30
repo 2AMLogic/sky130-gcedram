@@ -16,6 +16,7 @@ scripts at once instead of silently drifting between two copies.
 from __future__ import annotations
 
 import bisect
+import contextlib
 import csv
 import gzip
 import hashlib
@@ -76,20 +77,14 @@ PDK_INSTALL_HINT = (
     f"    ciel enable --pdk-family sky130 -l sky130_fd_pr {PDK_OPEN_PDKS_COMMIT}"
 )
 
-# Canonical PROPOSED supply pair for every bench under sim/ -- the same
+# Canonical supply pair for every bench under sim/ -- the same
 # consolidation issue #37 did for the PDK pin, applied to the next
 # spec-derived constant of that class (out of what were previously 20
-# independently hand-maintained copies in five spellings). `VDD_V` quotes
-# spec/operating-range-decision-PROPOSED.md:130 ("Proposed interval:
-# junction temperature 27 C to 125 C at `VDD` = 1.8 V") and :148 ("the
-# grid is `VDD` = 1.8 V only"); both are NOT-RATIFIED, so a ratification
-# is one edit here, not twenty. `DELTA_V_V` is the retention-derivation
-# half-supply margin, ASSUMED exactly as the spec states it
-# (spec/operating-range-decision-PROPOSED.md:19: "`delta_V` = `VDD`/2 =
-# 0.9 V ASSUMED"; spec/retention-refresh-budget.md:266 keeps it an open
-# ASSUMPTION). Stored levels that merely coincide with 0.9 V (an aged
-# stored-'1' grid point, a refreshed-cell pre-read level) are deliberately
-# NOT derived from DELTA_V_V -- a level is not the threshold.
+# independently hand-maintained copies in five spellings). VDD_V is the
+# sole supply simulated in spec/operating-range-decision-PROPOSED.md §6.
+# DELTA_V_V is the allowable voltage drop assumed by the retention
+# derivation (spec/retention-refresh-budget.md §3). The absolute 0.9 V
+# stored-level check in the operating-range record is a separate quantity.
 VDD_V = 1.8
 DELTA_V_V = VDD_V / 2
 
@@ -473,29 +468,83 @@ def worker_pdk_stamp_problems(rep: dict, expected: str = PDK_OPEN_PDKS_COMMIT) -
 # Evidence-summary preamble (issue #292) -- the spec-derived status/scope
 # literals and the klt provenance envelope that the sim/*/analyze_*.py
 # summaries re-spelled inline, eight copies across two drift-grown spellings.
-# The operating-range decision is PROPOSED, not ratified: when
-# ratification/ee-key/ and ratification/market-key/ sign, the status and
-# every scope string must flip together, and this is the one edit point that
-# makes that flip reach every bench at once (same rationale as decided()
-# above). The emitted bytes are pinned by each bench's committed summary
-# (sim/check_append_only.py), so key spellings and field order here are
-# contract, not style.
+# PR #390 stages the defaults for new evidence on the operator's ratification
+# merge. Running an analyzer in the PR checkout previews those defaults.
+# Section 9 of spec/operating-range-decision-PROPOSED.md records key review.
+# The historical pair reproduces committed pre-ratification summaries
+# byte-for-byte (sim/check_append_only.py).
 # --------------------------------------------------------------------------
 
-PROPOSED_RANGE_STATUS = "PROPOSED_OPERATING_RANGE_NOT_RATIFIED"
+PROPOSED_RANGE_STATUS = "OPERATING_RANGE_RATIFIED"
 
 PROPOSED_RANGE_SCOPE = (
+    "27 C and 125 C, tt/ss/ff/sf/fs global corners, VDD=1.8 V, "
+    "per spec/operating-range-decision-PROPOSED.md (ratified)"
+)
+
+# What the two constants above spelled before the operating-range
+# ratification flip; every summary committed before it carries these bytes
+# (sim/ results are append-only evidence).
+HISTORICAL_PROPOSED_RANGE_STATUS = "PROPOSED_OPERATING_RANGE_NOT_RATIFIED"
+HISTORICAL_PROPOSED_RANGE_SCOPE = (
     "27 C and 125 C, tt/ss/ff/sf/fs global corners, VDD=1.8 V, "
     "per spec/operating-range-decision-PROPOSED.md"
 )
 
 # The refresh-replay family's committed summaries pre-date the "=" spelling
-# above and append per-bench tails ("no mismatch", "ideal drivers", the
-# "(PROPOSED range, not ratified)" tag); their shared prefix stays under its
-# own constant until a ratified value replaces both spellings together.
+# above and append per-bench tails ("no mismatch", "ideal drivers") plus a
+# status-derived range tag; their shared prefix stays under its own
+# constant. The tag is derived from the manifest's status token
+# (range_scope_tag below) so a re-analysis of a pre-ratification run
+# reproduces its committed scope byte-for-byte while a freshly generated
+# (post-flip) manifest labels its scope ratified.
 PROPOSED_RANGE_SCOPE_REPLAY_PREFIX = (
     "27 C and 125 C, tt/ss/ff/sf/fs global corners, VDD 1.8 V"
 )
+
+# Manifest status token -> the scope tag the three refresh-replay analyzers
+# append after their per-bench tails. Both spellings the committed evidence
+# has ever carried are known; anything else refuses the analysis rather
+# than silently mislabelling the evidence scope.
+RANGE_SCOPE_TAGS = {
+    HISTORICAL_PROPOSED_RANGE_STATUS: " (PROPOSED range, not ratified)",
+    PROPOSED_RANGE_STATUS: " (ratified range)",
+}
+
+
+def range_scope_tag(status: str) -> str:
+    """The refresh-replay scope tag for a manifest status token
+    (RANGE_SCOPE_TAGS). An unrecognized token exits with an error instead
+    of guessing: the scope string is pinned evidence bytes."""
+    try:
+        return RANGE_SCOPE_TAGS[status]
+    except KeyError:
+        raise SystemExit(
+            f"unrecognized evidence status {status!r}; expected one of {sorted(RANGE_SCOPE_TAGS)}"
+        ) from None
+
+
+@contextlib.contextmanager
+def recorded_range_status(module, status: str):
+    """Replay a committed record under the generation that emitted it.
+
+    A record carrying the historical status gets the historical constants
+    patched into `module` for the duration; a ratified record replays with
+    the module's own defaults, so both generations can share one archive.
+    An unrecognized status exits (range_scope_tag)."""
+    range_scope_tag(status)
+    patch = {}
+    if status == HISTORICAL_PROPOSED_RANGE_STATUS:
+        patch = {"PROPOSED_RANGE_STATUS": HISTORICAL_PROPOSED_RANGE_STATUS,
+                 "PROPOSED_RANGE_SCOPE": HISTORICAL_PROPOSED_RANGE_SCOPE}
+    saved = {k: getattr(module, k) for k in patch if hasattr(module, k)}
+    try:
+        for k in saved:
+            setattr(module, k, patch[k])
+        yield
+    finally:
+        for k, v in saved.items():
+            setattr(module, k, v)
 
 
 def klt_provenance(

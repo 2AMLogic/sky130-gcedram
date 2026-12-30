@@ -15,6 +15,7 @@ import re
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import warnings
 from pathlib import Path
 
@@ -23,6 +24,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent.parent / "loaded-column" / "cold-read"))
 import cold_read  # noqa: E402  (issue #534: the cold-screen run of the same variant)
 import row2e_variant as X  # noqa: E402
+import _evidence_common as EC  # noqa: E402
 
 V = "rd_w_0p84"
 PRE_REGISTRATION_SHA = "c6739e35"   # the commit that holds README.md section 1 and nothing measured
@@ -223,37 +225,41 @@ class CommittedCampaign(unittest.TestCase):
             self.assertEqual(out.read_bytes(), X.column_summary_path(V, C["column_run_id"]).read_bytes())
 
     def test_committed_centred_summary_reproduces_from_its_report(self):
-        summary = X.reduce_centred(V, self.centred_report(), C["centred_run_id"])
-        self.assertEqual(json.dumps(summary, indent=1) + "\n",
-                         X.centred_summary_path(V, C["centred_run_id"]).read_text())
-        self.assertEqual(summary["reference"]["reference_v"], 0.825097)
-        self.assertEqual(summary["design_variant"], dict(
-            id=V, changes={"rd_w_um": 0.84}, device="M_RD", why=X.VARIANTS[V]["why"], issue="#507", adopted=False,
-            statement=summary["design_variant"]["statement"]))
-        self.assertEqual(summary["two_a_summary"], dict(
-            path=X.column_summary_path(V, C["column_run_id"]).relative_to(X.REPO).as_posix(),
-            sha256=C["column_summary_sha256"], run_id=C["column_run_id"]))
-        self.assertFalse(summary["claims"]["row_2e_graded"])
+        # Committed pre-ratification runs replay under the status they were emitted with.
+        with unittest.mock.patch.object(X.A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS):
+            summary = X.reduce_centred(V, self.centred_report(), C["centred_run_id"])
+            self.assertEqual(json.dumps(summary, indent=1) + "\n",
+                             X.centred_summary_path(V, C["centred_run_id"]).read_text())
+            self.assertEqual(summary["reference"]["reference_v"], 0.825097)
+            self.assertEqual(summary["design_variant"], dict(
+                id=V, changes={"rd_w_um": 0.84}, device="M_RD", why=X.VARIANTS[V]["why"], issue="#507", adopted=False,
+                statement=summary["design_variant"]["statement"]))
+            self.assertEqual(summary["two_a_summary"], dict(
+                path=X.column_summary_path(V, C["column_run_id"]).relative_to(X.REPO).as_posix(),
+                sha256=C["column_summary_sha256"], run_id=C["column_run_id"]))
+            self.assertFalse(summary["claims"]["row_2e_graded"])
 
     def test_committed_grade_reproduces_from_the_variant_inputs(self):
-        committed = X.grade_path(V, C["grade_run_id"])
-        recorded = grade(committed)
-        self.assertEqual(hashlib.sha256(X.column_summary_path(V, C["column_run_id"]).read_bytes()).hexdigest(),
-                         C["column_summary_sha256"])
-        self.assertEqual(hashlib.sha256(X.centred_summary_path(V, C["centred_run_id"]).read_bytes()).hexdigest(),
-                         C["centred_summary_sha256"])
-        got = X.A.grade_row2e_from_files(
-            X.centred_summary_path(V, C["centred_run_id"]), X.column_summary_path(V, C["column_run_id"]),
-            run_id=C["grade_run_id"], expected_sha256=(C["centred_summary_sha256"], C["column_summary_sha256"]),
-            variant={k: recorded["design_variant"][k] for k in ("id", "issue", "statement", "input_sha256")})
-        self.assertEqual(got, recorded)
-        self.assertEqual(json.dumps(got, indent=1) + "\n", committed.read_text())
-        with tempfile.TemporaryDirectory() as td, contextlib.redirect_stderr(io.StringIO()) as err:
-            self.assertEqual(X.A.grade_row2e_main(X.grade_argv(V, C["grade_run_id"], RESULTS, Path(td))), 0)
-            written = Path(td) / committed.name
-            self.assertEqual(grade(written), recorded)
-            self.assertEqual(X.A.grade_row2e_main(X.grade_argv(V, C["grade_run_id"], RESULTS, Path(td))), 2)
-            self.assertIn("refusing to overwrite existing evidence file", err.getvalue())
+        # Committed pre-ratification runs replay under the status they were emitted with.
+        with unittest.mock.patch.object(X.A, "PROPOSED_RANGE_STATUS", EC.HISTORICAL_PROPOSED_RANGE_STATUS):
+            committed = X.grade_path(V, C["grade_run_id"])
+            recorded = grade(committed)
+            self.assertEqual(hashlib.sha256(X.column_summary_path(V, C["column_run_id"]).read_bytes()).hexdigest(),
+                             C["column_summary_sha256"])
+            self.assertEqual(hashlib.sha256(X.centred_summary_path(V, C["centred_run_id"]).read_bytes()).hexdigest(),
+                             C["centred_summary_sha256"])
+            got = X.A.grade_row2e_from_files(
+                X.centred_summary_path(V, C["centred_run_id"]), X.column_summary_path(V, C["column_run_id"]),
+                run_id=C["grade_run_id"], expected_sha256=(C["centred_summary_sha256"], C["column_summary_sha256"]),
+                variant={k: recorded["design_variant"][k] for k in ("id", "issue", "statement", "input_sha256")})
+            self.assertEqual(got, recorded)
+            self.assertEqual(json.dumps(got, indent=1) + "\n", committed.read_text())
+            with tempfile.TemporaryDirectory() as td, contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(X.A.grade_row2e_main(X.grade_argv(V, C["grade_run_id"], RESULTS, Path(td))), 0)
+                written = Path(td) / committed.name
+                self.assertEqual(grade(written), recorded)
+                self.assertEqual(X.A.grade_row2e_main(X.grade_argv(V, C["grade_run_id"], RESULTS, Path(td))), 2)
+                self.assertIn("refusing to overwrite existing evidence file", err.getvalue())
 
     def test_grade_refuses_a_changed_input_and_a_partial_variant(self):
         with tempfile.TemporaryDirectory() as td, contextlib.redirect_stderr(io.StringIO()) as err:
