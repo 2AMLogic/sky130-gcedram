@@ -46,9 +46,10 @@ enables it; its bit meanings are defined there (PROPOSED).
 
 * **MAX_INTERVAL = floor(t_retention / 2)** at the worst-case corner (sf, 125 C, 2T-min), about 5.03 us. **SOURCED**:
   [`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) Section 7 (ratified; the 2x margin is an ASSUMPTION stated there).
-  The number is **not typed in this repo**: `params.py` derives it from
+  The number is **not typed in this repo**: the #74
+  [`digital/refresh-scheduler/params.py`](../refresh-scheduler/params.py) derives it from
   [`sim/retention/results/retention_results.csv`](../../sim/retention/results/retention_results.csv)
-  via the #74 `digital/refresh-scheduler/params.py`. The testbench runs at the
+  (from this directory: `python3 -I ../refresh-scheduler/params.py [ratified|extracted]`). The testbench runs at the
   ratified bound and at the newer, **unratified** layout-extracted-`C_SN` bound (stress variant).
 * 1 cycle = 1 ns: **ASSUMPTION** inherited from #74.
 * Out-of-bound (0 or above `MAX_INTERVAL`) commit: **rejected**, committed interval unchanged, shadow reverted to the committed low byte, sticky **ERR_RANGE** set.

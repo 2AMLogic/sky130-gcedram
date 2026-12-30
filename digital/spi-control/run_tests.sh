@@ -7,7 +7,7 @@ src="${1:-$here/spi_slave.v}"
 build="$(mktemp -d)"; trap 'rm -rf "$build"' EXIT
 fail=0
 for basis in ratified extracted; do
-  max="$(python3 -I "$here/params.py" "$basis")"
+  max="$(python3 -I "$here/../refresh-scheduler/params.py" "$basis")"
   iverilog -g2012 -s tb_spi_slave -o "$build/t.vvp" -P tb_spi_slave.MAX_INTERVAL="$max" "$src" "$here/tb_spi_slave.v"
   out="$(vvp "$build/t.vvp")"
   echo "[$basis MAX_INTERVAL=$max] $(grep -E '^FAIL|checks=|TB_RESULT' <<<"$out" | head -8)"

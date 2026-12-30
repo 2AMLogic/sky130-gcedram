@@ -30,7 +30,6 @@
     "digital/sched-phase-integration/run_tests.sh",
     "digital/sched-phase-integration/tb_coupled.v",
     "digital/sched-phase-integration/tb_sched_phase.v",
-    "digital/spi-control/params.py",
     "digital/spi-control/run_mutation.sh",
     "digital/spi-control/run_tests.sh",
     "digital/spi-control/tb_spi_slave.v",

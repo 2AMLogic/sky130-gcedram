@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 38/38 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 37/37 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.digital.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 38,
-    "passed_count": 38,
+    "check_count": 37,
+    "passed_count": 37,
     "checks": [
       {
         "check": "present",
@@ -197,13 +197,6 @@
       {
         "check": "present",
         "role": "testbench",
-        "path": "digital/spi-control/params.py",
-        "passed": true,
-        "content_hash": "sha256:bc2b2537f37acfb170e57bcca614d5254fee945b094ddb3b7b3551e488805ae7"
-      },
-      {
-        "check": "present",
-        "role": "testbench",
         "path": "digital/spi-control/run_mutation.sh",
         "passed": true,
         "content_hash": "sha256:38270b8fe5937e40048673cdaabe7e2cc282198ee640feac68cc963363edcded"
@@ -213,7 +206,7 @@
         "role": "testbench",
         "path": "digital/spi-control/run_tests.sh",
         "passed": true,
-        "content_hash": "sha256:1bdbf513038b17ad5c226862f728f3295a868929e178ed93f2b8d93fcafa66f4"
+        "content_hash": "sha256:a3c085fae35d3dccb84ff14a2519af364f36b678dbe0536feda26d3e46abadf2"
       },
       {
         "check": "present",
@@ -300,7 +293,7 @@
         "path": "attest/item9.digital.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:cfd672dfacb2a8abe4c257663b1c0804f20b6075ce3c76f39b585e26dc35e551"
+      "content_hash": "sha256:5d4a72ff32c2dcf3cd8240579f5f045eb2ba3ec163ef27774995463d57388939"
     }
   }
 }
