@@ -83,9 +83,9 @@ repeatedly on 2026-12-25 with `--wait-for-capacity 600`. Each attempt that
 finished was refused (instance cap or shared vCPU budget). It was not run
 locally, and its unrun deck is not committed.
 
-**Negative control.** `classify_row_time` rejects row times built from the 0.2 ns
-and 3 ns write pulses, both of which fail 0.95 restore in the committed
-simulation (`test_negative_control_too_short_row_time_is_rejected`).
+**Negative control.** The study test checks two recorded outcomes at 0.95
+restore. Every stored-1 case failed with the 0.2 ns control pulse. At both
+2 ns and 10 ns sense times, the 3 ns write pulse failed at four of ten corners.
 
 ## 2. Banked refresh
 

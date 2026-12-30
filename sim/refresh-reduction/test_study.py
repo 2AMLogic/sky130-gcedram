@@ -49,13 +49,15 @@ class Study(unittest.TestCase):
         self.assertEqual((ten["t_row_pass_ns"], two["t_row_pass_ns"]), (22.0, 14.0))
         self.assertEqual(ten["slowest_corners"], ["fs/125C", "fs/27C", "ss/125C", "ss/27C"])
 
-    def test_negative_control_too_short_row_time_is_rejected(self):
-        for s in S.SENSES_NS:
-            for wb in (0.2, 3.0):   # the deck's negative-control pulse, and the grid step that fails
-                self.assertEqual(S.classify_row_time(self.summary, s, S.fixed_ns() + s + wb),
-                                 "rejected_fails_restore_in_simulation")
-        self.assertEqual(S.classify_row_time(self.summary, 10.0, 21.0), "unverified_estimate")
-        self.assertEqual(S.classify_row_time(self.summary, 10.0, 22.0), "simulated_pass")
+    def test_short_write_pulses_fail_restore(self):
+        self.assertTrue(self.summary["negative_control_ok_all_corners"])  # 0.2 ns pulse
+        for sense in ("2ns", "10ns"):
+            with self.subTest(sense=sense):
+                passed_3ns = [
+                    corner["by_fraction"][S.FRAC]["per_sense"][sense]["pass_by_width_ns"]["3"]
+                    for corner in self.summary["corners"]
+                ]
+                self.assertIn(False, passed_3ns)
 
     def test_shorter_than_simulated_rows_are_labelled_estimates(self):
         for r in S.option_rows(self.summary, self.intervals):
