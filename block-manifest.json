@@ -76,7 +76,7 @@
     },
     "9.digital": {
       "file": "attest/item9.digital.envelope.json",
-      "content_hash": "sha256:cfd672dfacb2a8abe4c257663b1c0804f20b6075ce3c76f39b585e26dc35e551"
+      "content_hash": "sha256:5d4a72ff32c2dcf3cd8240579f5f045eb2ba3ec163ef27774995463d57388939"
     },
     "10.digital": {
       "file": "attest/item10.envelope.json",
