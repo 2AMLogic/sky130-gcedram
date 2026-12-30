@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "kind": "t1-attestation-inventory",
+  "t1_item": 2,
+  "description": "Routed layout of the gc_ctrl_top digital partition: placed-and-routed GDS from klt place-and-route (OpenROAD) on sky130_fd_sc_hd, with a PDN and the sky130_fd_sc_hd__tapvpwrvgnd_1 tapcell. Structural only: the run is unconstrained (no clock period is ratified for this partition), so no timing claim is made, and the stream is not DRC/LVS-graded here. Regenerate with: python3 -I digital/control-integration/pnr/regenerate_pnr.py --threads 2 (about 25 min; writes to a fresh temporary tree and checks the regenerated GDS SHA-256 against the committed stream).",
+  "checks": [
+    {
+      "name": "pnr-report-audit",
+      "argv": ["python3", "-I", "digital/control-integration/pnr/check_pnr_report.py"],
+      "timeout_s": 60
+    }
+  ]
+}

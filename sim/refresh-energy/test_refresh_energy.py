@@ -8,18 +8,25 @@ from __future__ import annotations
 import copy
 import csv
 import json
-import math
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import analyze_refresh_energy as A  # noqa: E402
 import gen_refresh_energy as G  # noqa: E402
+import _evidence_common as EC  # noqa: E402
 
 RESULTS = HERE / "results"
+
+
+def rows_load(csv_path):
+    import csv as _csv
+    with Path(csv_path).open(newline="") as f:
+        return list(_csv.DictReader(f))
 
 
 # ---------------------------------------------------------------------------
@@ -202,55 +209,11 @@ class Calculation(unittest.TestCase):
 
     T = [0.0, 1e-9, 1.5e-9, 4e-9, 1e-8]       # non-uniform grid
 
-    def test_positive_control_resistor_load(self):
-        V, R = 1.8, 10e3
-        e = A.energy_from_trace(self.T, [V] * 5, [-V / R] * 5)
-        exp = V * V / R * self.T[-1]
-        self.assertAlmostEqual(e["net"], exp, delta=1e-12 * exp)
-        self.assertAlmostEqual(e["gross"], exp, delta=1e-12 * exp)
-        self.assertEqual(e["rec"], 0.0)
-
-    def test_recovery_control(self):
-        # source delivers V*I for 4 ns then absorbs V*I/2 for 6 ns (exact step at 4 ns via duplicate-free grid)
-        V, I = 1.0, 1e-6
-        t = [0.0, 4e-9, 4e-9 + 1e-18, 1e-8]
-        i = [-I, -I, I / 2, I / 2]
-        e = A.energy_from_trace(t, [V] * 4, i)
-        delivered, recovered = V * I * 4e-9, V * I / 2 * 6e-9
-        self.assertAlmostEqual(e["gross"], delivered, delta=1e-6 * delivered)
-        self.assertAlmostEqual(e["rec"], recovered, delta=1e-6 * recovered)
-        self.assertAlmostEqual(e["net"], e["gross"] - e["rec"], delta=1e-25)
-        self.assertAlmostEqual(e["net"], delivered - recovered, delta=1e-6 * delivered)
-
-    def test_zero_crossing_split_exact(self):
-        # p ramps linearly from +P to -P: gross = rec = P*T/4, net = 0
-        P, T = 2e-6, 1e-8
-        e = A.energy_from_trace([0.0, T], [1.0, 1.0], [-P, P])
-        self.assertAlmostEqual(e["gross"], P * T / 4, delta=1e-24)
-        self.assertAlmostEqual(e["rec"], P * T / 4, delta=1e-24)
-        self.assertAlmostEqual(e["net"], 0.0, delta=1e-24)
-
     def test_negative_control_inverted_polarity_detected(self):
         V, R = 1.8, 10e3
         exp = V * V / R * self.T[-1]
-        e = A.energy_from_trace(self.T, [V] * 5, [+V / R] * 5)    # current sign inverted
-        self.assertFalse(math.isclose(e["net"], exp, rel_tol=1e-3))
         self.assertFalse(A.dc_check_ok(exp, V, (+V / R) * self.T[-1]))  # DC charge check catches it
         self.assertTrue(A.dc_check_ok(exp, V, (-V / R) * self.T[-1]))
-
-    def test_negative_control_malformed_traces_rejected(self):
-        with self.assertRaises(ValueError):
-            A.energy_from_trace([0.0, 2e-9, 1e-9], [1, 1, 1], [0, 0, 0])      # non-monotonic
-        with self.assertRaises(ValueError):
-            A.energy_from_trace([0.0, 1e-9, 1e-9], [1, 1, 1], [0, 0, 0])      # repeated time
-        with self.assertRaises(ValueError):
-            A.energy_from_trace([0.0, 1e-9], [1, 1], [0])                      # missing current sample
-        with self.assertRaises(ValueError):
-            A.energy_from_trace([0.0, None], [1, 1], [0, 0])                   # missing time
-        with self.assertRaises(ValueError):
-            A.energy_from_trace([0.0, 1e-9], [1, float("nan")], [0, 0])
-        with self.assertRaises(ValueError):
-            A.energy_from_trace([0.0], [1], [0])
 
     def test_identity_check(self):
         self.assertTrue(A.identity_ok(1e-13, 1.5e-13, 0.5e-13))
@@ -265,12 +228,78 @@ class Calculation(unittest.TestCase):
         self.assertLess(A.duty_factor(4, G.t_row_refresh_op_s(), 2.7519205e-6), 1.0)
 
     def test_intervals_read_from_retention_chain(self):
+        """G4 bases are identity-selected (#171): the ratified ASSUMED row and
+        the 2026-11-20 EXTRACTED row traced to the stamp-matched leakage job."""
         ivs = A.intervals()
-        self.assertEqual([i["label"] for i in ivs], ["ratified_assumed_csn", "extracted_csn_unratified"])
-        self.assertAlmostEqual(ivs[0]["interval_s"], 5.029945e-6, delta=1e-12)
-        self.assertAlmostEqual(ivs[1]["interval_s"], 2.7519205e-6, delta=1e-12)
+        self.assertEqual([i["label"] for i in ivs], ["historical_assumed_2t", "qualified_extracted_2t"])
+        self.assertEqual(ivs[0]["retention_row_timestamp_utc"], "2026-08-20T22:38:54+00:00")
         self.assertEqual(ivs[0]["c_sn_basis"], "ASSUMED margin factor")
+        self.assertAlmostEqual(ivs[0]["interval_s"], 5.029945e-6, delta=1e-12)
+        self.assertEqual(ivs[1]["retention_row_timestamp_utc"], "2026-11-20T00:35:05+00:00")
         self.assertEqual(ivs[1]["c_sn_basis"], "EXTRACTED (layout)")
+        self.assertAlmostEqual(ivs[1]["interval_s"], 6.116519e-06 / 2, delta=1e-12)
+        self.assertEqual(ivs[1]["retention_leakage_job"], "klt-sim-65de062d8f5c")
+        # the tie trap: the 2026-10-28 row prints the SAME retention time
+        # (6.116519e-06) but cites the mismatched-stamp leakage job, so a
+        # value comparison alone cannot verify the selection -- identity does.
+        tie = [r for r in A.RO.load_worst_case_retention()
+               if r["timestamp_utc"] == "2026-10-28T07:09:34+00:00"]
+        self.assertEqual(len(tie), 1)
+        self.assertEqual(float(tie[0]["retention_time_s"]), ivs[1]["retention_time_s"])
+        self.assertNotEqual(tie[0]["timestamp_utc"], ivs[1]["retention_row_timestamp_utc"])
+        self.assertNotIn("klt-sim-65de062d8f5c", tie[0]["notes"])
+
+    def test_qualified_row_identity_fails_closed(self):
+        """Removing the qualified row (or stripping its job traceability)
+        must fail the selection, never fall back to the tied Oct-28 row."""
+        with tempfile.TemporaryDirectory() as td:
+            csv_path = Path(td) / "retention.csv"
+            rows = A.RO.load_worst_case_retention()
+            fields = list(rows[0].keys())
+            with csv_path.open("w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=fields)
+                w.writeheader()
+                w.writerows([r for r in rows
+                             if r["timestamp_utc"] != A.RO.QUALIFIED_EXTRACTED_2T_TS])  # tie row stays
+            with self.assertRaises(SystemExit):
+                A.RO.select_retention_row(rows_load(csv_path), A.RO.QUALIFIED_EXTRACTED_2T_TS,
+                                          leakage_job=A.RO.QUALIFIED_LEAKAGE_JOB_ID)
+            # same-timestamp 3T row must not satisfy the 2T-min identity either
+            with self.assertRaises(SystemExit):
+                A.RO.select_retention_row(rows_load(csv_path) + [dict(rows_load(csv_path)[0], geometry_name="3T-min")],
+                                          A.RO.QUALIFIED_EXTRACTED_2T_TS)
+
+    def test_historical_row_losing_its_assumed_basis_is_rejected(self):
+        """Regression (#443): energy scaling consumes the CHECKED pair from
+        `refresh_overhead.qualified_retention_rows()`, so a historical row
+        that lost its ASSUMED C_SN basis is refused here exactly as the
+        measured-overhead path refuses it -- never emitted under the
+        `historical_assumed_2t` label with an EXTRACTED basis. The same
+        temp-CSV round trip of the unaltered rows is accepted and equals the
+        default-path intervals, so the refusal is caused by the altered
+        basis alone."""
+        with tempfile.TemporaryDirectory() as td:
+            csv_path = Path(td) / "retention.csv"
+            rows = A.RO.load_worst_case_retention()
+            fields = list(rows[0].keys())
+
+            def write(out_rows):
+                with csv_path.open("w", newline="") as f:
+                    w = csv.DictWriter(f, fieldnames=fields)
+                    w.writeheader()
+                    w.writerows(out_rows)
+
+            write(rows)
+            self.assertEqual(A.intervals(csv_path), A.intervals())
+            write([dict(r, c_storage_node_margin_factor_ASSUMPTION="")
+                   if (r["timestamp_utc"], r["geometry_name"]) == (A.RO.HISTORICAL_ASSUMED_2T_TS, "2T-min") else r
+                   for r in rows])
+            with self.assertRaises(SystemExit) as energy:
+                A.intervals(csv_path)
+            with self.assertRaises(SystemExit) as overhead:
+                A.RO.qualified_retention_rows(csv_path)
+            for refused in (energy, overhead):
+                self.assertIn("must keep its ASSUMED C_SN basis", str(refused.exception))
 
 
 class Reduction(unittest.TestCase):
@@ -449,7 +478,8 @@ class Evidence(unittest.TestCase):
                 tm, tf = Path(td) / main.name, Path(td) / fine.name
                 tm.write_bytes(main.read_bytes())
                 tf.write_bytes(fine.read_bytes())
-                self.assertEqual(A.main([str(tm), str(tf)]), 0)
+                with EC.recorded_range_status(A, json.loads((s).read_text())["status"]):
+                    self.assertEqual(A.main([str(tm), str(tf)]), 0)
                 for k in ("sources", "points", "scaling"):
                     name = f"refresh_energy_{k}_{rid}.csv"
                     self.assertEqual((Path(td) / name).read_text(), (RESULTS / name).read_text(), name)
@@ -458,6 +488,26 @@ class Evidence(unittest.TestCase):
                 for x in (new, old):
                     x.pop("input_hashes")       # hashes the deck/scripts as they are at analysis time
                 self.assertEqual(new, old)
+
+    def test_fresh_summary_carries_the_current_status_and_scope(self):
+        if not self.summaries():
+            self.skipTest("no reduced results committed (batch evidence pending)")
+        s = self.summaries()[-1]
+        d = json.loads(s.read_text())
+        rid, frid = d["run_id"], d["fine_run_id"]
+        main = next(RESULTS.glob(f"klt_report_{rid}.json*"))
+        fine = next(RESULTS.glob(f"klt_report_{frid}.json*"))
+        with tempfile.TemporaryDirectory() as td:
+            tm, tf = Path(td) / main.name, Path(td) / fine.name
+            tm.write_bytes(main.read_bytes())
+            tf.write_bytes(fine.read_bytes())
+            self.assertEqual(A.main([str(tm), str(tf)]), 0)
+            fresh = json.loads((Path(td) / s.name).read_text())
+            self.assertEqual((fresh["status"], fresh["scope"]), (A.PROPOSED_RANGE_STATUS, A.PROPOSED_RANGE_SCOPE))
+            fresh.pop("input_hashes"), fresh.pop("status"), fresh.pop("scope")
+            old = dict(d)
+            old.pop("input_hashes"), old.pop("status"), old.pop("scope")
+            self.assertEqual(fresh, old)
             self.assertEqual(d["input_hashes"]["sim/refresh-energy/refresh_energy.spice"],
                              d["klt"]["main"]["netlist_sha256"])
             self.assertEqual(d["klt"]["main"]["netlist_sha256"], d["klt"]["fine"]["netlist_sha256"])

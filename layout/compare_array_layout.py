@@ -57,7 +57,9 @@ from pathlib import Path
 from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gdsio import GdsError, gds_records  # noqa: E402
+from gdsio import GdsError, gds_records, gds_xy  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "sim"))
+from _evidence_common import sha256_prefixed  # noqa: E402
 
 BASELINE_ARTIFACTS: list[tuple[str, str]] = [
     ("gain_cell_2t_array_mos.gds", "gds"),
@@ -152,8 +154,7 @@ def describe_element(elem: str) -> str:
         elif name in ("WIDTH",):
             parts.append(f"WIDTH={struct.unpack('>i', raw)[0]}")
         elif name == "XY":
-            v = struct.unpack(f">{len(raw) // 4}i", raw)
-            pts = [f"({v[k]},{v[k + 1]})" for k in range(0, len(v), 2)]
+            pts = [f"({x},{y})" for x, y in gds_xy(raw)]
             parts.append("XY=" + "".join(pts[:8]) + ("..." if len(pts) > 8 else ""))
         elif name in ("STRING", "SNAME", "PROPVALUE"):
             text = raw.rstrip(b"\x00").decode("latin-1")
@@ -221,10 +222,6 @@ def diff_text(a: str, b: str) -> list[str]:
     return ["byte-level difference (line endings/trailing newline)"] if a != b else []
 
 
-def sha256_file(p: Path) -> str:
-    return "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
-
-
 def compare_artifact(committed: Path, regenerated: Path, kind: str) -> dict[str, Any]:
     res: dict[str, Any] = {"artifact": committed.name, "kind": kind}
     missing = [str(p) for p in (committed, regenerated) if not p.is_file()]
@@ -232,7 +229,7 @@ def compare_artifact(committed: Path, regenerated: Path, kind: str) -> dict[str,
         res.update(match=False, differences=[f"missing file: {m}" for m in missing])
         return res
     ra, rb = committed.read_bytes(), regenerated.read_bytes()
-    res["raw_sha256"] = {"committed": sha256_file(committed), "regenerated": sha256_file(regenerated)}
+    res["raw_sha256"] = {"committed": sha256_prefixed(committed), "regenerated": sha256_prefixed(regenerated)}
     res["raw_identical"] = ra == rb
     try:
         if kind == "gds":

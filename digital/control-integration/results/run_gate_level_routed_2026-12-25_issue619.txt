@@ -1,0 +1,32 @@
+netlist: digital/control-integration/pnr/run/gc_ctrl_top.v
+netlist_sha256: 95548f6231dd5c49c72ff00795284b8e998a7d1f7bce1dea32b9b061eb8abf33
+simulation: zero delay (-DFUNCTIONAL -DUNIT_DELAY=); not post-layout timing evidence
+Icarus Verilog version 13.0 (stable) (v13_0)
+klt 0.9.2
+pdk: sky130A open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7
+model_sha256 primitives.v: 7d4b1441d06b0f2b9662befa675a0484d77149e04eb42a5f1fa2d4cfded7b2ce
+model_sha256 sky130_fd_sc_hd.v: 4a183a476baef9abb68d82808d24d8f2907ed7b6cdebff8d03002f45b12e7833
+bench_sha256 tb_ctrl_integ.v: 3a3993a7d2ace7857823e01a98207b451d21668895c9b81df06c27cbe34c0a5f
+bench_sha256 params.py: f8df5e7c719b7404a32c80edf073b5088dec15ffa75e17f2aa75541231a1838b
+== 1. gate-level replay on digital/control-integration/pnr/run/gc_ctrl_top.v ==
+[gate-level ratified sclk_half_ps=3700 phase_ps=130 traffic=1]
+ERRORS total=0 deadline=0 hard=0 lost_sweep=0 spurious=0 incomplete_sweep=0 ok_early=0 unnoticed_invalid=0 data_lost_flag=0 not_applied=0 partial=0 cfg_reject=0 rearm=0 protocol=0
+TB_RESULT: PASS
+[gate-level ratified sclk_half_ps=370 phase_ps=610 traffic=1]
+ERRORS total=0 deadline=0 hard=0 lost_sweep=0 spurious=0 incomplete_sweep=0 ok_early=0 unnoticed_invalid=0 data_lost_flag=0 not_applied=0 partial=0 cfg_reject=0 rearm=0 protocol=0
+TB_RESULT: PASS
+[gate-level ratified sclk_half_ps=500 phase_ps=0 traffic=1]
+ERRORS total=0 deadline=0 hard=0 lost_sweep=0 spurious=0 incomplete_sweep=0 ok_early=0 unnoticed_invalid=0 data_lost_flag=0 not_applied=0 partial=0 cfg_reject=0 rearm=0 protocol=0
+TB_RESULT: PASS
+== 2. negative control (must FAIL with LOST START_SWEEP) ==
+[gate-level neg_spacing] LOST START_SWEEP: accepted at cycle 1289, no completion within 1163 cycles
+[gate-level neg_spacing] LOST START_SWEEP: accepted at cycle 2453, no completion within 1163 cycles
+[gate-level neg_spacing] ERRORS total=2 deadline=0 hard=0 lost_sweep=2 spurious=0 incomplete_sweep=0 ok_early=0 unnoticed_invalid=0 data_lost_flag=0 not_applied=0 partial=0 cfg_reject=0 rearm=0 protocol=0
+[gate-level neg_spacing] TB_RESULT: FAIL (2 errors)
+[gate-level neg_spacing] expected failure observed
+== 3. mutate the netlist -> gate-level replay (must FAIL) ==
+swapped D nets: \u_sched/_0945_ <-> \u_sched/_1069_
+MUTANT en_eff_data_lost_d_swapped: killed at gate level
+    ERRORS total=242899 deadline=18000 hard=18000 lost_sweep=0 spurious=0 incomplete_sweep=0 ok_early=133 unnoticed_invalid=7396 data_lost_flag=198692 not_applied=9 partial=646 cfg_reject=0 rearm=16 protocol=0
+    TB_RESULT: FAIL (242899 errors)
+GATE-LEVEL ALL PASS

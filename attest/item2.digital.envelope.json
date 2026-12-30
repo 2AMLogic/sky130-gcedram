@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "kind": "generic",
+  "status": "pass",
+  "t1_item": 2,
+  "summary": "T1 item 2 (Layout): 4/4 attestation checks passed (klt signoff --attest)",
+  "source": "digital/control-integration/pnr/run/gc_ctrl_top.gds",
+  "attestation": {
+    "producer": "klt signoff --attest",
+    "hash_algorithm": "sha256-raw-bytes",
+    "check_count": 4,
+    "passed_count": 4,
+    "checks": [
+      {
+        "check": "stream_readable",
+        "role": "layout",
+        "passed": true,
+        "content_hash": "sha256:7561679b815a85943dfa9518a464e5665660cb1494203ffe76fa05034ce97c47"
+      },
+      {
+        "check": "top_cell_non_empty",
+        "role": "layout",
+        "passed": true,
+        "top_cells": [
+          "gc_ctrl_top"
+        ]
+      },
+      {
+        "check": "dbu_on_grid",
+        "role": "layout",
+        "passed": true,
+        "dbu": 0.001
+      },
+      {
+        "check": "command",
+        "role": "audit",
+        "name": "pnr-report-audit",
+        "argv": [
+          "python3",
+          "-I",
+          "digital/control-integration/pnr/check_pnr_report.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      }
+    ],
+    "inventory": {
+      "path": {
+        "path": "attest/item2.digital.json",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:3b03f3cd0e682791d27631dfe106d8320ef39d0db597af1c844c87a79c955e20",
+      "schema_version": 1
+    }
+  },
+  "provenance": {
+    "klt_version": "0.9.2",
+    "klayout_version": "0.30.14",
+    "pdk": null,
+    "deck": null,
+    "input": {
+      "path": {
+        "path": "digital/control-integration/pnr/run/gc_ctrl_top.gds",
+        "scope": "repo"
+      },
+      "content_hash": "sha256:7561679b815a85943dfa9518a464e5665660cb1494203ffe76fa05034ce97c47"
+    },
+    "regeneration": {
+      "generator": "python3 -I digital/control-integration/pnr/regenerate_pnr.py --threads 2",
+      "regenerated_hash": "sha256:7561679b815a85943dfa9518a464e5665660cb1494203ffe76fa05034ce97c47"
+    }
+  }
+}

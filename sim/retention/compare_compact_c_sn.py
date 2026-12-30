@@ -60,11 +60,6 @@ WORST_CASE = {"corner": "sf", "temp_c": 125}
 # spec/retention-refresh-budget.md Section 7: refresh_interval = t_retention / 2 (ASSUMED 2x margin).
 SAFETY_FACTOR = 2.0
 LAYOUT_KEYS = (("uniform_grid", "base"), ("compact_v2", "v2"), ("compact_v1", "v1"))
-VOLATILE_KEYS = ("generated_utc", "repo_git_sha")
-
-
-def rel(p: Path) -> str:
-    return CA.rel(p)
 
 
 def load_leakage(path: Path) -> dict:
@@ -82,18 +77,14 @@ def load_leakage(path: Path) -> dict:
     return s
 
 
-def layout_inputs() -> dict:
-    return {"uniform_grid": CP.LAYOUTS["uniform_grid"][0], "compact_v2": CP.LAYOUTS["compact_v2"][0],
-            "compact_v1": CP.LAYOUTS["compact_v1"][0]}
-
-
-def node_table(report_path: Path) -> list[dict]:
-    """Per storage node: ground / coupling / total, cross-checked against the default reader."""
-    data = json.loads(Path(report_path).read_text())
+def node_table(report_path: Path, *, data: dict | None = None) -> list[dict]:
+    """Per storage node: ground / coupling / total, cross-checked against the default reader
+    (which is handed the already-parsed `data` instead of re-reading the report)."""
+    data = data if data is not None else CA.load_report(report_path)
     entries = CP.sn_entries(data)
     nodes = []
     for name, e in entries.items():
-        total, _ = DR.load_extracted_c_sn(Path(report_path), name)
+        total, _ = DR.load_extracted_c_sn(Path(report_path), name, data=data)
         if abs(total - e["total_ff"]) > 1e-5:
             raise CA.ComparisonError(f"{name}: default reader {total} disagrees with reduction {e['total_ff']}")
         nodes.append({"net": name, "ground_ff": e["ground_ff"], "coupling_ff": e["coupling_ff"],
@@ -101,12 +92,8 @@ def node_table(report_path: Path) -> list[dict]:
     return sorted(nodes, key=lambda n: (n["total_ff"], n["net"]))
 
 
-def retention_s(c_ff: float, dv: float, i_a: float) -> float:
-    return CA.retention_s(c_ff, dv, i_a)
-
-
 def point(c_ff: float, dv: float, i_a: float, t_ratified: float) -> dict:
-    t = retention_s(c_ff, dv, i_a)
+    t = CA.retention_s(c_ff, dv, i_a)
     return {"c_sn_ff": round(c_ff, 6), "retention_time_us": round(t * 1e6, 4),
             "refresh_interval_us_at_2x_safety": round(t / SAFETY_FACTOR * 1e6, 4),
             "ratio_t_over_ratified": round(t / t_ratified, 6)}
@@ -114,22 +101,18 @@ def point(c_ff: float, dv: float, i_a: float, t_ratified: float) -> dict:
 
 def build(leakage_summary: Path, retention_csv: Path = CA.RETENTION_CSV, retention_as_of: str | None = None) -> dict:
     leak = load_leakage(leakage_summary)
-    single_path = Path(DR.EXTRACTED_C_SN_SOURCES[CA.SINGLE_GEOMETRY]["extract_json"])
-    single_net = DR.EXTRACTED_C_SN_SOURCES[CA.SINGLE_GEOMETRY]["net"]
-    single_data = CA.load_report(single_path)
-    single = CA.node_capacitance(single_path, single_data, single_net)
-    single_prov = CA.report_provenance(single_path, single_data)
-    base = CA.baseline_rows(retention_csv, single["total_ff"], single_prov["input_content_hash"], retention_as_of)
-    ratified, isolated = CA.describe_row(retention_csv, base["ratified"]), CA.describe_row(retention_csv, base["isolated"])
+    sb = CA.load_single_and_baselines(retention_csv, retention_as_of=retention_as_of)
+    single, single_prov = sb["single"], sb["single_prov"]
+    ratified, isolated = sb["ratified"], sb["isolated"]
     dv = isolated["delta_v_sense_margin_v_ASSUMPTION"]
     t_rat = ratified["retention_time_s"]
-    c_gate_ff = float(base["ratified"][2]["c_gate_read_transistor_ff"])
+    c_gate_ff = float(sb["base"]["ratified"][2]["c_gate_read_transistor_ff"])
 
     layouts = {}
     for name, tag in LAYOUT_KEYS:
-        path = layout_inputs()[name]
-        nodes = node_table(path)
-        data = json.loads(path.read_text())
+        path = CP.LAYOUTS[name][0]
+        data = CA.load_report(path)
+        nodes = node_table(path, data=data)
         i_a = leak["worst_case"][tag]["i_a"]
         lo, hi = nodes[0], nodes[-1]
         tied = [n["net"] for n in nodes if round(n["total_ff"], CA.TIE_DECIMALS) == round(lo["total_ff"], CA.TIE_DECIMALS)]
@@ -144,7 +127,7 @@ def build(leakage_summary: Path, retention_csv: Path = CA.RETENTION_CSV, retenti
             "c_sn_coupling_ff": {"min": min(n["coupling_ff"] for n in nodes), "max": max(n["coupling_ff"] for n in nodes)},
             "ratio_min_c_sn_over_isolated_cell": round(lo["total_ff"] / single["total_ff"], 6),
             "leakage": {"ileak_a": i_a, **WORST_CASE, "geometry_matched": True,
-                        "source": rel(Path(leakage_summary)), "leakage_tag": tag},
+                        "source": CA.rel(Path(leakage_summary)), "leakage_tag": tag},
             "at_limiting_node": point(lo["total_ff"], dv, i_a, t_rat),
             "at_max_node": point(hi["total_ff"], dv, i_a, t_rat),
             "c_sn_required_for_ratified_retention_ff": round(c_req, 6),
@@ -189,7 +172,7 @@ def build(leakage_summary: Path, retention_csv: Path = CA.RETENTION_CSV, retenti
         "convention": ("total_ff = ground_ff + sum(coupled[].capacitance_ff), as derive_retention.load_extracted_c_sn(). "
                        "Storage nodes of the compact layouts are anonymous nets identified from device connectivity "
                        "(layout/compact_parasitics.py storage_nodes). Wiring only."),
-        "inputs": {"leakage_summary": {"path": rel(Path(leakage_summary)), "sha256": CA.sha256_file(Path(leakage_summary))},
+        "inputs": {"leakage_summary": {"path": CA.rel(Path(leakage_summary)), "sha256": CA.sha256_file(Path(leakage_summary))},
                    "single_cell_report": single_prov, "retention_csv_rows": [ratified["source"], isolated["source"]]},
         "single_cell": single,
         "retention_baselines": {"ratified_prelayout": ratified, "isolated_cell_extracted": isolated},
@@ -203,10 +186,6 @@ def build(leakage_summary: Path, retention_csv: Path = CA.RETENTION_CSV, retenti
             "Worst-case corner only (sf / 125 C); the leakage study confirms it is the worst for all three geometries.",
         ],
     }
-
-
-def strip(doc: dict) -> dict:
-    return {k: v for k, v in doc.items() if k not in VOLATILE_KEYS}
 
 
 def summary_lines(doc: dict) -> list[str]:
@@ -233,11 +212,7 @@ def main(argv: list[str] | None = None) -> int:
             committed = json.loads(Path(a.check).read_text())
             leak = REPO_ROOT / committed["inputs"]["leakage_summary"]["path"]
             doc = build(leak, retention_as_of=committed["generated_utc"])
-            if strip(committed) != json.loads(json.dumps(strip(doc))):
-                print(f"DRIFT: {a.check} does not match a recomputation from the committed inputs", file=sys.stderr)
-                return 1
-            print(f"OK: {a.check} reproduces from the committed inputs")
-            return 0
+            return CA.check_doc(a.check, committed, doc)
         if not a.leakage_summary:
             ap.error("--leakage-summary is required (except with --check)")
         doc = build(a.leakage_summary)
@@ -247,13 +222,7 @@ def main(argv: list[str] | None = None) -> int:
     for line in summary_lines(doc):
         print(line)
     if a.write:
-        stamp = doc["generated_utc"].replace("-", "").replace(":", "").replace("+0000", "Z")
-        out = RESULTS_DIR / f"{OUTPUT_PREFIX}{stamp}.json"
-        if out.exists():
-            print(f"ERROR: {out} exists; results are append-only", file=sys.stderr)
-            return 1
-        out.write_text(json.dumps(doc, indent=1) + "\n")
-        print(f"wrote {rel(out)}")
+        return CA.write_timestamped(RESULTS_DIR, OUTPUT_PREFIX, doc)
     return 0
 
 

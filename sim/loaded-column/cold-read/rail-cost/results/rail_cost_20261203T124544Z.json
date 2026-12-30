@@ -1,0 +1,208 @@
+{
+  "run_id": "20261203T124544Z",
+  "kind": "boosted-write-wordline-rail-cost-estimate",
+  "status": "ESTIMATE (ASSUMPTION-DRIVEN; no driver, shifter or pump circuit simulated)",
+  "purpose": "operator finding for issue #534: incremental area and power of the 2.0 V write-wordline path",
+  "measured": {
+    "source_csv": "results/rail_cost_figures_20261203T124544Z.csv",
+    "ss_m40": {
+      "qgate_gwr0_0to1p8_c": 8.651584799999999e-16,
+      "qgate_gwr0_0to2p0_c": 9.9139608e-16,
+      "qgate_gn1_0to1p8_c": 2.0808383999999996e-15,
+      "qgate_gn1_0to2p0_c": 2.3815043999999997e-15,
+      "i_n18_a_per_um": 0.000432378,
+      "i_n20_a_per_um": 0.000539589,
+      "i_p18_a_per_um": 0.000134187,
+      "i_p20_a_per_um": 0.000178972,
+      "i_kn20_a_per_um": 4.42932e-17,
+      "i_kp20_a_per_um": 5.15516e-12
+    },
+    "ss_125": {
+      "qgate_gwr0_0to1p8_c": 8.847940799999999e-16,
+      "qgate_gwr0_0to2p0_c": 1.0099504799999999e-15,
+      "qgate_gn1_0to1p8_c": 2.1279429e-15,
+      "qgate_gn1_0to2p0_c": 2.4260529000000003e-15,
+      "i_n18_a_per_um": 0.000342013,
+      "i_n20_a_per_um": 0.000422159,
+      "i_p18_a_per_um": 0.000160644,
+      "i_p20_a_per_um": 0.000201162,
+      "i_kn20_a_per_um": 1.01673e-11,
+      "i_kp20_a_per_um": 8.22478e-09
+    },
+    "c_mos_f_per_um2_from_gate_charge": 8.160150588235293e-15,
+    "c_ox_f_per_um2_from_model_toxe": 8.324814963818709e-15,
+    "pdk_open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+    "ngspice_version": "ngspice-47",
+    "model_validity_note": "the 2.0 V biased figures lie outside the documented 0..1.95 V model-validity range (STRESS_LIMIT_INVENTORY.md section 1)"
+  },
+  "assumptions": {
+    "n_cols": 1024,
+    "n_cols_source": "ASSUMPTION (not ratified; one worked example, every per-row figure scales linearly)",
+    "wl_wire_ff_per_cell": 0.5681785,
+    "wl_wire_source": "layout/gain_cell_2t_array.parasitics.summary.json per_row.wl.wl_0 (total 2.272714 fF over 4 cells: ground 2.124706 + coupling 0.148008; wiring only, device gates excluded)",
+    "t_rise_s": 1e-09,
+    "t_rise_source": "ASSUMPTION: 5 % of the 20 ns write pulse",
+    "sizing_rule": "W = Q / t_rise / Id_per_um at ss/-40 C (the weakest measured pull), floored at 0.42 um",
+    "shifter_min_w_per_device_um": 2.0,
+    "ripple_v": [
+      0.05,
+      0.1,
+      0.2
+    ],
+    "ripple_source": "ASSUMPTION: allowed droop of the 2.0 V rail during one write",
+    "pump_clock_hz": 50000000.0,
+    "pump_drop_v": 0.2,
+    "pump_eta": [
+      0.5,
+      0.8
+    ],
+    "pump_eta_source": "ASSUMPTION bounds; no boost circuit simulated",
+    "sharing": "one 2.0 V rail, reservoir and pump per macro; one shifter + driver per row; one row written at a time",
+    "refresh_interval_s": 5.029945e-06,
+    "refresh_interval_source": "spec/retention-refresh-budget.md section 7 (one write-back per row per interval)",
+    "area_um2_per_um_w": {
+      "compact_2t_cell": 1.6654761904761906,
+      "sense_latch_generator": 12.168849999999999
+    },
+    "area_source": "this repo's own layouts: the compact 2T cell (spec/density-vs-sram.md) and the sense_latch.gds bbox (146.0262 um^2) over its 12 um of device width",
+    "not_modelled": [
+      "charge-pump / bootstrap circuit and its own device stress",
+      "decoder changes",
+      "IR drop and routing of the 2.0 V rail",
+      "driver layout parasitics",
+      "mismatch",
+      "wordline wire beyond the 4x4 array's extracted wl",
+      "a per-row bootstrap alternative"
+    ]
+  },
+  "rail": {
+    "baseline": {
+      "v_wl_v": 1.8,
+      "q_gate_per_cell_c": 8.651584799999999e-16,
+      "q_gate_total_c": 8.859222835199999e-13,
+      "c_wire_total_f": 5.818147840000001e-13,
+      "q_total_c": 1.9331888947200003e-12,
+      "energy_per_write_j": 3.4797400104960006e-12
+    },
+    "boost": {
+      "v_wl_v": 2.0,
+      "q_gate_per_cell_c": 9.9139608e-16,
+      "q_gate_total_c": 1.01518958592e-12,
+      "c_wire_total_f": 5.818147840000001e-13,
+      "q_total_c": 2.17881915392e-12,
+      "energy_per_write_j": 4.35763830784e-12
+    }
+  },
+  "wordline_drive": {
+    "baseline_n_pull_um": 4.4710621139835975,
+    "baseline_p_pull_um": 14.40667795479443,
+    "total_um": 18.877740068778028,
+    "rise_time_on_1p8_rail_s": 1e-09,
+    "rise_time_same_geometry_on_2p0_rail_s": 8.450302288670531e-10,
+    "incremental_width_um": 0.0
+  },
+  "level_shifter_per_row": {
+    "devices": 4,
+    "w_per_device_um": 2.0,
+    "total_um": 8.0,
+    "floor_source": "ASSUMPTION (functionality floor of a cross-coupled shifter; not simulated)"
+  },
+  "baseline_prestage_width_um": {
+    "n_um": 0.42,
+    "p_um": 0.42
+  },
+  "incremental_width_um_per_row": 7.16,
+  "incremental_area_um2_per_row": {
+    "compact_2t_cell": 11.924809523809525,
+    "sense_latch_generator": 87.12896599999999
+  },
+  "incremental_area_um2_per_bit_at_n_cols": {
+    "compact_2t_cell": 0.01164532180059524,
+    "sense_latch_generator": 0.08508688085937499
+  },
+  "incremental_area_um2_per_bit_whole_macro": {
+    "4x1024_compact_2t_cell": 0.6648144112092068,
+    "1024x1024_compact_2t_cell": 0.01419676355609763
+  },
+  "boosted_supply_per_macro": {
+    "peak_current_a": 0.0025783919669254687,
+    "reservoir": {
+      "ripple_50mv": {
+        "c_f": 4.35763830784e-11,
+        "area_um2_at_measured_cmos": 5340.14447493472,
+        "area_um2_at_model_cox": 5234.516715121186
+      },
+      "ripple_100mv": {
+        "c_f": 2.17881915392e-11,
+        "area_um2_at_measured_cmos": 2670.07223746736,
+        "area_um2_at_model_cox": 2617.258357560593
+      },
+      "ripple_200mv": {
+        "c_f": 1.08940957696e-11,
+        "area_um2_at_measured_cmos": 1335.03611873368,
+        "area_um2_at_model_cox": 1308.6291787802966
+      }
+    },
+    "pump": {
+      "refresh_only_per_row_hz": {
+        "rail_average_current_a": 4.331695781802784e-07,
+        "pump_flying_cap_f_at_clock": 4.3316957818027836e-14,
+        "flying_cap_area_um2_at_measured_cmos": 5.308352750313095
+      },
+      "refresh_x10_per_row_hz": {
+        "rail_average_current_a": 4.331695781802783e-06,
+        "pump_flying_cap_f_at_clock": 4.3316957818027834e-13,
+        "flying_cap_area_um2_at_measured_cmos": 53.083527503130945
+      },
+      "refresh_x100_per_row_hz": {
+        "rail_average_current_a": 4.331695781802784e-05,
+        "pump_flying_cap_f_at_clock": 4.331695781802784e-12,
+        "flying_cap_area_um2_at_measured_cmos": 530.8352750313095
+      }
+    }
+  },
+  "energy_per_write_j": {
+    "baseline": {
+      "final_stage_j": 3.4797400104960006e-12,
+      "prestage_output_j": 7.070674759259752e-14,
+      "total_j": 3.550446758088598e-12
+    },
+    "boost": {
+      "final_stage_j": 4.35763830784e-12,
+      "shifter_output_j": 8.991484207170235e-14,
+      "total_j": 4.447553149911703e-12
+    },
+    "increment": 8.971063918231047e-13
+  },
+  "power_increment_per_row": {
+    "refresh_only_per_row_hz": {
+      "activity_per_row_hz": 198809.33091713727,
+      "incremental_switching_w_from_1p8_supply": {
+        "eta_50": 1.0625681874721905e-06,
+        "eta_80": 3.994068880079266e-07
+      },
+      "incremental_driver_and_shifter_leakage_w_at_125c": 8.336140130897311e-08
+    },
+    "refresh_x10_per_row_hz": {
+      "activity_per_row_hz": 1988093.3091713728,
+      "incremental_switching_w_from_1p8_supply": {
+        "eta_50": 1.0625681874721907e-05,
+        "eta_80": 3.994068880079267e-06
+      },
+      "incremental_driver_and_shifter_leakage_w_at_125c": 8.336140130897311e-08
+    },
+    "refresh_x100_per_row_hz": {
+      "activity_per_row_hz": 19880933.091713727,
+      "incremental_switching_w_from_1p8_supply": {
+        "eta_50": 0.00010625681874721905,
+        "eta_80": 3.994068880079265e-05
+      },
+      "incremental_driver_and_shifter_leakage_w_at_125c": 8.336140130897311e-08
+    }
+  },
+  "claims": {
+    "spec_changed": false,
+    "boost_adopted": false,
+    "circuit_simulated": false
+  }
+}

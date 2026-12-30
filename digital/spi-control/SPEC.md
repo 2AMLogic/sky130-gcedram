@@ -46,9 +46,10 @@ enables it; its bit meanings are defined there (PROPOSED).
 
 * **MAX_INTERVAL = floor(t_retention / 2)** at the worst-case corner (sf, 125 C, 2T-min), about 5.03 us. **SOURCED**:
   [`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) Section 7 (ratified; the 2x margin is an ASSUMPTION stated there).
-  The number is **not typed in this repo**: `params.py` derives it from
+  The number is **not typed in this repo**: the #74
+  [`digital/refresh-scheduler/params.py`](../refresh-scheduler/params.py) derives it from
   [`sim/retention/results/retention_results.csv`](../../sim/retention/results/retention_results.csv)
-  via the #74 `digital/refresh-scheduler/params.py`. The testbench runs at the
+  (from this directory: `python3 -I ../refresh-scheduler/params.py [ratified|extracted]`). The testbench runs at the
   ratified bound and at the newer, **unratified** layout-extracted-`C_SN` bound (stress variant).
 * 1 cycle = 1 ns: **ASSUMPTION** inherited from #74.
 * Out-of-bound (0 or above `MAX_INTERVAL`) commit: **rejected**, committed interval unchanged, shadow reverted to the committed low byte, sticky **ERR_RANGE** set.
@@ -87,4 +88,8 @@ interface (parallel vs serial).
 
 ## 6. Not covered
 
-No synthesis, timing, CDC or layout evidence; the behavioral model uses `sclk`/`cs_n` as clocks directly and is a protocol model only.
+The behavioral model uses `sclk` and `cs_n` directly as clocks to exercise the SPI protocol.
+The [synthesis report](results/synth_spi_slave_2026-11-16_issue342.json) records the
+mapping of `spi_slave` to `sky130_fd_sc_hd` cells and an unconstrained ABC delay
+estimate of 1713.62 ps. SPI timing, CDC and layout remain unverified. The mapped
+netlist has no gate-level replay (see the [reset and clear discussion](README.md#reset--clear-structure-issue-273)).

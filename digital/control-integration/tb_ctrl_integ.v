@@ -62,7 +62,14 @@ module tb_ctrl_integ;
     wire en_eff, sweep_active, sweep_done, refresh_ok, data_lost, cfg_reject, busy;
     wire [ROW_W-1:0] op_row; wire [15:0] ivl_eff;
 
+    // (#230) GATE_LEVEL: the synthesized netlist is elaborated at the module defaults
+    // (ratified basis) and has no parameters to override; run_tests.sh --gate-level
+    // drives only the ratified basis.
+`ifdef GATE_LEVEL
+    gc_ctrl_top dut (
+`else
     gc_ctrl_top #(.N_ROWS(N_ROWS), .T_ROW(T_ROW), .T_ACC(T_ACC), .INTERVAL(INTERVAL), .GUARD(GUARD)) dut (
+`endif
         .rst_n(rst_n), .clk(clk), .sclk(sclk), .cs_n(cs_n), .mosi(mosi), .miso(miso),
         .req_valid(req_valid), .req_we(req_we), .req_row(req_row), .req_accept(req_accept),
         .op_busy(op_busy), .op_is_refresh(op_is_refresh), .op_is_write(op_is_write),
@@ -70,10 +77,12 @@ module tb_ctrl_integ;
         .en_eff(en_eff), .ivl_eff(ivl_eff), .sweep_active(sweep_active), .sweep_done(sweep_done),
         .refresh_ok(refresh_ok), .data_lost(data_lost), .cfg_reject(cfg_reject), .busy(busy));
 
-    // SPI-committed state (the protocol model's registers), observed only
-    wire        spi_en  = dut.u_spi.refresh_en;
-    wire [15:0] spi_ivl = dut.u_spi.interval;
-    wire        spi_tog = dut.u_spi.sweep_tog;
+    // SPI-committed state (the protocol model's registers), observed only.
+    // Read from the gc_ctrl_top wires u_spi drives: a routed netlist is flat
+    // and has no u_spi instance (#619).
+    wire        spi_en  = dut.spi_en;
+    wire [15:0] spi_ivl = dut.spi_ivl;
+    wire        spi_tog = dut.spi_tog;
 
     // ---------------- bookkeeping ----------------
     integer errors = 0, checks = 0, cyc = 0, k;
@@ -313,7 +322,10 @@ module tb_ctrl_integ;
 
     initial begin
         rng = SEED;
-        #0.1 rst_n = 0;
+        // (#273) the SPI slave's frame flops clear on negedge (rst_n & ~cs_n); cs_n is high
+        // at time 0 so that signal is already 0 (no edge). Pulse cs_n once before reset so
+        // the flops see a clear edge; the pulse ends before rst_n falls at 0.1 ns.
+        #0.02 cs_n = 0; #0.02 cs_n = 1; #0.06 rst_n = 0;
         bench_reset; n_resets = 0; n_cancel = 0; rej_rep = 0;
         #(5.1 + PH) rst_n = 1;
         traffic_on = (TRAFFIC != 0);

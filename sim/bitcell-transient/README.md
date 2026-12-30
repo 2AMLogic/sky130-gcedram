@@ -119,8 +119,10 @@ instants, so the waveform and the sampling points cannot drift apart.
 
 ### `rbl` bias: `VDD`/2 = 0.9 V (an explicit choice)
 
-No sense amplifier exists yet (#24 item 2), so there is no designed
-bitline precharge level to adopt. `VDD`/2 is chosen because it keeps `M_RD`
+A schematic-level sense latch exists (`design/sense_latch.sch`, #109),
+but its sizes are provisional and its offset/yield is not validated
+(`offset_yield_validated: false`), so there is still no designed bitline
+precharge level to adopt. `VDD`/2 is chosen because it keeps `M_RD`
 in saturation for a stored '1' across the whole corner grid (the retained
 '1' levels below run 0.865 V … 1.223 V, and with `rwl` pulled to 0 V the
 device sees `Vds` = 0.9 V > `Vgs - Vth`), so `i_read_a` reads as a
@@ -679,15 +681,172 @@ reading `notes`: `c_sn_ff`/`c_sn_source` for `--c-sn-ff`, `tmax_s` for
 |---|---|
 | `tb_bitcell_transient.spice.tmpl` | ngspice `.tran` testbench template; includes `design/gain_cell_2t.spice` verbatim, declares the phase timing in a `.param` block the driver parses back out |
 | `run_bitcell_transient.py` | Sweep driver: renders decks, invokes `ngspice -b`, measures every recorded scalar, sizes the hold window from `sim/leakage/`, appends rows via `sim/_evidence_common.append_result` |
+| `gen_bitcell_transient.py`, `bitcell_d{1,0}.spice`, `request_*.json` | Issue #182: generator, inlined decks and `klt sim` batch requests for the `f6eeac7` re-qualification |
+| `reduce_bitcell_transient.py`, `test_gen_bitcell_transient.py` | Reducer (klt reports -> CSV rows) and the generator/reducer tests |
 | `results/bitcell_transient_results.csv` | Append-only recorded results, one row per (corner, temperature, stored value) plus the committed override/sensitivity runs |
 
 The PDK version pin (same `open_pdks` commit as `sim/leakage/` and
 `design/`) and the corner/temperature grid are documented in
 [`../../docs/pdk-pin.md`](../../docs/pdk-pin.md), not a local `pdk.json`.
 
-## Re-qualification under open_pdks `f6eeac7` (issue #168): NOT yet done
+## Re-qualification under open_pdks `f6eeac7` (issue #182): batch grid runs
 
-The records here are all `c6d73a3`. The re-run is deferred: this driver sizes a hold window per
-(corner, temperature, stored value) from the leakage rows, grows it and retries, and reduces `wrdata` waveforms
-in Python, so it does not map onto a single `klt sim` corner request. Expressing it as batch requests needs a
-per-point window design and `.meas`-based reductions with their own convergence check; that is tracked in #182. Until then nothing in this directory may be cited as a `f6eeac7` result.
+**Status: qualified since 2026-12-19 (run `20261219T1846Z`, "Stamp-matched re-run" below).** The same committed
+requests have run on the batch fleet twice. The 2026-12-19 run's 20 reports all show
+`environment.remote.worker_environment.pdk_stamp_comparison.status = match` with the worker's `pdk.stamp_text`
+naming the full pin, so its 30 rows are the `f6eeac7`-qualified evidence. The first run, of 2026-11-02
+(`20261102T1845Z`), met a fleet that still stamped open_pdks `c6d73a3` (`pdk_stamp_comparison.status = mismatch`
+in every report), so those rows are NOT `f6eeac7` evidence: they are recorded as "run under the fleet's stamped
+PDK", with `pdk_open_pdks_commit` = `fleet-stamp:c6d73a35f524070e85faff4a6a9eef49553ebc2b` (never the repo pin)
+and each row's `notes` saying so. The fleet's PDK was a worker-spec change in 2AMLogic/2am
+`infra/aws/loom-worker/`, outside this repo; nothing here was worked around.
+
+The `c6d73a3` rows above are untouched. Each fleet run appended 30 rows (15 corners x stored 1/0) through
+`reduce_bitcell_transient.py`; the raw `klt sim` reports are `results/klt_report_*_20261102T1845Z.json` (ngspice 46)
+and `results/klt_report_*_20261219T1846Z.json` (ngspice 47), 20 each. A row's `notes` name its paired hold and read
+requests; the batch job id is in each report's `environment.remote.job_id`. When adding a fleet reduction,
+register the CSV group's `(timestamp_utc, repo_git_sha)` and its archive run ID in `BITCELL_REPORT_RUNS` in
+`scripts/build_item8_retention_table.py` so the item-8 table can link both reports.
+
+### How the grid is expressed
+
+* `gen_bitcell_transient.py` writes `bitcell_d1.spice` / `bitcell_d0.spice` (circuit bodies; the two device cards are
+  copied verbatim from `design/gain_cell_2t.spice`, whose sha256 is in the header, so there is no absolute `.include`;
+  timing and bias are parsed from the template's `.param` block) and the requests:
+  `request_hold_d1_<corner>_<temp>.json` (15, stored '1'), `request_hold_d0_<temp>.json` (3, stored '0'),
+  `request_read_d{1,0}.json` (2, the separate fine `tmax = TEDGE/10` read-phase run, all 15 PVT points).
+* The `.tran` window is fixed at generation time from `f6eeac7` leakage rows only (same
+  `HOLD_WINDOW_SLACK x C_est x dV / I_leak` seed as the driver; stored '1' per corner and temperature). The driver's
+  grow-up-to-3-times loop cannot run on the fleet; the reducer instead checks that the crossing fell inside the window
+  (none exceeded it). The stored-'0' request uses the per-temperature maximum window of the five corners, so its
+  `hold_window_s` differs from the stored-'1' row at the same point (recorded per row).
+* `.meas` cards reproduce `measure()`. One thing a `.meas` card cannot do: read another `.meas` result, so the
+  data-dependent threshold `v_sn_hold_start_v - delta_V` cannot be a `WHEN` target. The stored-'1' requests therefore record
+  the first falling crossing of a fixed 25 mV level ladder (50-400 mV) and the reducer takes a cubic through the four
+  nearest rungs. Thresholds at or below the 0.05 V floor stay blank (unreachable), as before.
+* The hold-end sample is taken 1 ns inside `tstop`: ngspice rejects `AT=` exactly on the last point ("out of interval").
+
+### `.meas` vs Python equivalence (local single-corner probe, tt / 27 C / stored '1')
+
+Local `klt sim --backend local` (ngspice 46, `--pdk-root` at the `f6eeac7` tree), same window and `tmax` as the
+Python `run_tran()` + `measure()` on the same tree; one `ngspice` run each, no local grid:
+
+| Quantity | max relative difference |
+|---|---|
+| `v_sn_end_wl_pulse_v`, `v_sn_after_write_settled_v`, `v_sn_read_gate_v`, `v_sn_hold_start_v` | <= 1.9e-9 |
+| `dvdt_hold_start_v_per_s` (secant from `.meas` samples) | 1.8e-7 |
+| `v_sn_hold_end_v` (1 ns back-off) | 7.1e-7 |
+| `t_ret_tran_s` (cubic over the ladder vs exact interpolated crossing) | 5.5e-5 (linear interpolation would be 2.1e-3) |
+
+The fleet runner honoured every `.meas` form used (`FIND ... AT`, `WHEN ... FALL=1 TD=`). The read-phase currents come
+from `.meas FIND i(vrbl) AT=`; the reducer takes the magnitude.
+
+### Stamp-matched re-run, 2026-12-19 (run ID `20261219T1846Z`): qualified `f6eeac7` evidence
+
+**All 20 reports of this run pass with `environment.remote.worker_environment.pdk_stamp_comparison.status = match`
+and the worker's `pdk.stamp_text` = `open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7`, the full repo pin.** The
+30 rows it appends carry `pdk_open_pdks_commit` = `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` and
+`ngspice_version` = `ngspice-47 (klt sim batch)`: the first bitcell-transient rows qualified under the pin, and the
+first recorded on the pinned simulator major (`NGSPICE_VERSION_PIN`, issue #300 — the 2026-11-02 run and the
+2026-09-10 sweep above are ngspice-46). One reducer invocation appended them (`timestamp_utc`
+`2026-12-19T20:22:25+00:00`, `repo_git_sha` `8c3b2c32`).
+
+* **Submit.** The "Reproduce" command below: client klt `0.10.8.dev155+gf99d271725ce` with `PDK_ROOT` at the pinned
+  tree, `--wait-for-capacity 600`, 20 batch jobs on aws-batch-fleet Spot `m6i.4xlarge` (runner klt `0.10.0`,
+  ngspice 47). Job ids and launch times are in the table below.
+* **Submit failures, reported and not worked around.** 18 members launched and passed in the first set. Two —
+  `request_hold_d1_ss_tm40` and `request_read_d1` — were accepted but never launched: other clients' jobs kept the
+  fleet at its shared vCPU budget (`BATCH_MAX_VCPU` = 224, enforced; the provisioner's read-only `admission`
+  preview: "224 vCPU already running + 1 instance(s) of up to 32 vCPU exceeds BATCH_MAX_VCPU=224"), so no instance
+  booted within the 600 s wait and each came back `error.code = not_launched`. The same batch-set command was
+  re-issued for those requests unchanged (19:35, 19:48, 20:00 and 20:18 UTC) until each launched. Every job that
+  never launched was cancelled without running (`klt-sim-c6dee5c880aa`, `klt-sim-b70d0bd3bd04`,
+  `klt-sim-a2704b7a0294`, `klt-sim-3c3a9a7898ca`, `klt-sim-001dcaeb2146`, `klt-sim-98576cdd9e6b`), and nothing ran
+  locally: the archived reports are all fleet reports.
+* **Diagnostics.** Each report carries the report-level warning `batch_ngspice_init_unverified`
+  (`options.ngspice_init`, job `request_identity = digest_reported`): a batch corner report cannot show that
+  ngspice applied the init file. The worker reported the requested lines (`worker_environment.ngspice_init`:
+  `set measureprec=12`, `set numdgt=12`) and every measurement is printed to 12 significant digits. No corner
+  carries a diagnostic.
+
+| Report stem (`results/klt_report_<stem>_20261219T1846Z.json`) | Corners | Batch job | Launched (UTC, 2026-12-19) |
+|---|---:|---|---|
+| `hold_d0_tm40` | 5 | `klt-sim-4b5e94c8fd67` | 18:46:51 |
+| `hold_d0_t27` | 5 | `klt-sim-8f0d0410f1bc` | 18:46:51 |
+| `hold_d0_t125` | 5 | `klt-sim-6f4ecad8d77f` | 18:46:51 |
+| `hold_d1_tt_tm40` | 1 | `klt-sim-376ceea9a3ae` | 18:55:06 |
+| `hold_d1_tt_t27` | 1 | `klt-sim-b674eb24a498` | 18:55:33 |
+| `hold_d1_tt_t125` | 1 | `klt-sim-1e439414c6da` | 18:53:23 |
+| `hold_d1_ss_tm40` | 1 | `klt-sim-b5ecab6e4539` | 20:18:48 |
+| `hold_d1_ss_t27` | 1 | `klt-sim-1f83d234f8d8` | 18:57:47 |
+| `hold_d1_ss_t125` | 1 | `klt-sim-99bbbe600fff` | 18:53:36 |
+| `hold_d1_ff_tm40` | 1 | `klt-sim-32a69a00636d` | 18:48:23 |
+| `hold_d1_ff_t27` | 1 | `klt-sim-439791bd173c` | 18:48:23 |
+| `hold_d1_ff_t125` | 1 | `klt-sim-bef77fb2473b` | 18:46:51 |
+| `hold_d1_sf_tm40` | 1 | `klt-sim-c69fcf436348` | 18:49:44 |
+| `hold_d1_sf_t27` | 1 | `klt-sim-2830f184bbf6` | 18:49:47 |
+| `hold_d1_sf_t125` | 1 | `klt-sim-60d2bae82de1` | 18:49:47 |
+| `hold_d1_fs_tm40` | 1 | `klt-sim-9c3d64691f1d` | 18:49:37 |
+| `hold_d1_fs_t27` | 1 | `klt-sim-5a8b506fa246` | 18:48:23 |
+| `hold_d1_fs_t125` | 1 | `klt-sim-57d6b67e14d4` | 18:48:10 |
+| `read_d0` | 15 | `klt-sim-cf0dab3f0994` | 18:57:42 |
+| `read_d1` | 15 | `klt-sim-8526c8747a3b` | 19:54:04 |
+
+#### What the qualified rows say
+
+Electrically the same decks as the 2026-11-02 run (only the header's design-netlist digest line changed
+since), same windows and reductions; `delta_V` = 0.9 V, the same ASSUMPTION as everywhere in this document.
+
+| Corner | T (°C) | retained '1' | retained '0' | `i_read_a` '1' | `i_read_a` '0' | ratio | `i_rbl_deselect_a` | threshold | `t_ret_tran_s` | `t_ret_linear_extrap_s` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `fs` | -40 | 0.8712 V | -0.1143 V | `3.2214e-08 A` | `8.8389e-13 A` | 3.64e+04 | `9.6616e-13 A` | -0.0288 V | **blank — write-margin failure** | `1.4700e-03 s` |
+| `fs` | 27 | 0.9399 V | -0.1223 V | `6.0315e-07 A` | `7.1849e-13 A` | 8.39e+05 | `9.7242e-13 A` | +0.0399 V | **blank — write-margin failure** | `1.3567e-03 s` |
+| `fs` | 125 | 1.0355 V | -0.1288 V | `4.3840e-06 A` | `6.9589e-11 A` | 6.3e+04 | `8.4900e-12 A` | +0.1353 V | `1.6069e-04 s` | `1.5027e-04 s` |
+| `ss` | -40 | 0.9039 V | -0.1210 V | `2.2127e-07 A` | `8.8408e-13 A` | 2.5e+05 | `9.6760e-13 A` | +0.0039 V | **blank — write-margin failure** | `1.3892e-03 s` |
+| `ss` | 27 | 0.9682 V | -0.1279 V | `1.7640e-06 A` | `7.1056e-13 A` | 2.48e+06 | `9.7339e-13 A` | +0.0682 V | `3.7408e-03 s` | `1.2926e-03 s` |
+| `ss` | 125 | 1.0564 V | -0.1305 V | `7.1592e-06 A` | `6.7783e-11 A` | 1.06e+05 | `8.4798e-12 A` | +0.1562 V | `1.5934e-04 s` | `1.5195e-04 s` |
+| `tt` | -40 | 0.9676 V | -0.1235 V | `2.4048e-06 A` | `8.4944e-13 A` | 2.83e+06 | `9.7670e-13 A` | +0.0676 V | `3.6717e-03 s` | `1.2706e-03 s` |
+| `tt` | 27 | 1.0362 V | -0.1248 V | `8.2546e-06 A` | `1.5925e-12 A` | 5.18e+06 | `9.8047e-13 A` | +0.1362 V | `2.7198e-03 s` | `1.1654e-03 s` |
+| `tt` | 125 | 1.1322 V | -0.1198 V | `1.9027e-05 A` | `9.6994e-11 A` | 1.96e+05 | `5.9538e-12 A` | +0.2319 V | `1.0970e-04 s` | `8.9485e-05 s` |
+| `ff` | -40 | 1.0245 V | -0.1233 V | `1.0590e-05 A` | `4.6300e-13 A` | 2.29e+07 | `9.8593e-13 A` | +0.1245 V | `2.8175e-03 s` | `1.1777e-03 s` |
+| `ff` | 27 | 1.0972 V | -0.1188 V | `2.1723e-05 A` | `1.4467e-11 A` | 1.5e+06 | `6.4988e-13 A` | +0.1972 V | `1.9542e-03 s` | `9.3480e-04 s` |
+| `ff` | 125 | 1.1990 V | -0.1103 V | `3.6638e-05 A` | `1.4453e-10 A` | 2.53e+05 | `4.4419e-10 A` | +0.2982 V | `4.0598e-05 s` | `2.6109e-05 s` |
+| `sf` | -40 | 1.0636 V | -0.1161 V | `1.8856e-05 A` | `1.0543e-12 A` | 1.79e+07 | `9.8772e-13 A` | +0.1636 V | `2.4277e-03 s` | `1.1074e-03 s` |
+| `sf` | 27 | 1.1325 V | -0.1062 V | `2.9115e-05 A` | `3.8552e-11 A` | 7.55e+05 | `1.0867e-12 A` | +0.2325 V | `1.5029e-03 s` | `7.7149e-04 s` |
+| `sf` | **125** | 1.2300 V | -0.0994 V | `4.1975e-05 A` | `1.5779e-10 A` | 2.66e+05 | `1.6102e-09 A` | +0.3288 V | **`2.5175e-05 s`** | `1.6800e-05 s` |
+
+* Worst-case retention is again `sf`/125 °C: `t_ret_tran_s` = 2.517476e-05 s, `t_ret_linear_extrap_s` = 1.680028e-05 s,
+  and the same three stored-'1' corners are write-margin failures (`fs`/-40 °C, `fs`/27 °C, `ss`/-40 °C: the
+  threshold sits at or below the 0.05 V floor, so `t_ret_tran_s` is blank). The findings above — the worst-case
+  corner, the three write-margin failures and the conservative `t_ret_linear_extrap_s` column — are unchanged
+  under the qualified pin.
+* **Numerically identical to the 2026-11-02 run.** All 465 measurement values in the 20 reports equal the
+  2026-11-02 reports' to every reported digit, so the 30 rows equal the `fleet-stamp:c6d73a3` rows in every measured
+  column. Between the two runs both the worker's PDK stamp (`c6d73a3` -> `f6eeac7`) and the engine (ngspice 46 -> 47)
+  changed, and neither moved a reported digit of this deck. The qualification therefore rests on the worker stamp,
+  not on a numeric change — the same caveat `sim/leakage/README.md` records for its own re-run. A local
+  single-corner probe (tt / 27 °C / stored '1', ngspice 47 at the pinned tree, a different ngspice build from the
+  fleet's) reproduces the fleet report's 21 values for that point exactly.
+* **Not point-for-point comparable with the 2026-09-10 tables above** (ngspice 46, `c6d73a3`): those rows use the
+  earlier extraction (`c_sn_ff` 0.605354 fF against 0.672741 fF here) and hold windows seeded from the pre-repin
+  leakage rows. Stored-'1' write ceilings agree within 0.17 % and retained levels within 0.7 % (at most 7.3 mV);
+  `t_ret_tran_s` is within 5.1 % on the twelve crossing corners (`sf`/125 °C: 2.517476e-05 s against 2.395817e-05 s).
+  The tables and the cross-check above keep their 2026-09-10 values.
+
+### Reproduce
+
+```bash
+python3 -I sim/bitcell-transient/gen_bitcell_transient.py        # rewrite decks + requests
+python3 -I sim/bitcell-transient/test_gen_bitcell_transient.py   # fails if committed files are stale
+PDK_ROOT=~/.ciel/ciel/sky130/versions/f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7 klt sim --format json --wait-for-capacity 600 --batch-set \
+    sim/bitcell-transient/request_*.json            # batch fleet; reports land in sim/bitcell-transient/.klt/sim/<request>/report.json
+# copy each report to results/klt_report_<request minus "request_">_<RUN_ID>.json, then reduce from a directory
+# holding ONLY this run's 20 copies -- results/ already holds earlier runs of the same stems:
+python3 -I sim/bitcell-transient/reduce_bitcell_transient.py --reports-dir <this-run-only> --dry-run   # 30 rows, pdk column = the pin
+python3 -I sim/bitcell-transient/reduce_bitcell_transient.py --reports-dir <this-run-only>
+```
+
+(Do not pass `--pdk-root` to a batch run: klt refuses to forward a host path to the runner.) Run the reducer once per
+set of reports; it appends, it does not de-duplicate. A member the fleet leaves `not_launched` (its job was accepted
+but no instance launched within the capacity wait) is re-submitted with the same command after cancelling the
+never-launched job; `--attach` cannot help, because nothing is running to attach to.

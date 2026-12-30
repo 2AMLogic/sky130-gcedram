@@ -28,18 +28,15 @@ consistency_check.json (declared-change-only proof per instance against its lega
 """
 from __future__ import annotations
 
-import argparse
-import hashlib
-import json
 import re
 import sys
-from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-from _evidence_common import sha256_hex as sha  # noqa: E402
+from _evidence_common import PROPOSED_RANGE_STATUS, c_sn_provenance_json, fmt_g6, write_summary_json  # noqa: E402
+from klt_request import find_at  # noqa: E402
 import gen_refresh_replay as GR  # noqa: E402
 import replay_lib as L  # noqa: E402
 from replay_lib import ic_tokens, inst_lines  # noqa: E402
@@ -133,10 +130,10 @@ def physical_instance(golden: dict, vt: dict, base: str, kind: str, sn: float, p
 def prep_lines(inst: dict) -> list[str]:
     """Declared ideal preparation driver (physical regime only): data source -> 100 ohm switch (existing swwbl model) -> WBL."""
     n, lab = inst["name"], inst["sn"]
-    data = f"pwl(0 {S._fmt(lab)} {PREP_WBL_RETURN_NS * 1e-9:.4e} {S._fmt(lab)} {(PREP_WBL_RETURN_NS + L.T_EDGE_NS) * 1e-9:.4e} 0)"
+    data = f"pwl(0 {fmt_g6(lab)} {PREP_WBL_RETURN_NS * 1e-9:.4e} {fmt_g6(lab)} {(PREP_WBL_RETURN_NS + L.T_EDGE_NS) * 1e-9:.4e} 0)"
     ctl = L.pwl_text(L.edges_to_pwl(1, [(PREP_SW_OPEN_NS, 0)], False))
     return [f"* preparation driver (physical regime; write {'ENABLED' if inst['prep_write'] else 'DELETED (init negative control)'}): "
-            f"WBL <- {S._fmt(lab)} V until {PREP_WBL_RETURN_NS:g} ns, then 0 V; switch open at {PREP_SW_OPEN_NS:g} ns",
+            f"WBL <- {fmt_g6(lab)} V until {PREP_WBL_RETURN_NS:g} ns, then 0 V; switch open at {PREP_SW_OPEN_NS:g} ns",
             f"vpw_{n} wpd_{n} 0 {data}", f"vpc_{n} pctl_{n} 0 {ctl}", f"spw_{n} wpd_{n} wbl_{n} pctl_{n} 0 swwbl"]
 
 
@@ -151,7 +148,7 @@ def build_deck(c_sn_f: float, insts: list[dict]) -> str:
             for t in toks:
                 m = re.match(r"v\(sn_(\S+)_0\)=(\S+)$", t)
                 if m and m.group(1) in by and by[m.group(1)]["regime"] == "physical":
-                    t = f"v(sn_{m.group(1)}_0)={S._fmt(by[m.group(1)]['sn_ic_row0_v'])}"
+                    t = f"v(sn_{m.group(1)}_0)={fmt_g6(by[m.group(1)]['sn_ic_row0_v'])}"
                 new.append(t)
             out.append(".ic " + " ".join(new))
             continue
@@ -162,12 +159,11 @@ def build_deck(c_sn_f: float, insts: list[dict]) -> str:
             if inst["regime"] == "physical":
                 out += prep_lines(inst)
             if inst.get("pin_ic"):
-                extra_ic.append(f"v(rwls_{inst['name']})={S._fmt(GEN.VDD_V)}")
+                extra_ic.append(f"v(rwls_{inst['name']})={fmt_g6(GEN.VDD_V)}")
     if out and out[-1] == "":
         out.pop()
     out.append("* explicit idle-high RWL pin initial conditions (pin_ic and physical regimes ONLY; legacy has none)")
-    for k in range(0, len(extra_ic), 4):
-        out.append(".ic " + " ".join(extra_ic[k:k + 4]))
+    out += S.ic_lines(extra_ic, per_line=4)
     out.append("")
     return "\n".join(out)
 
@@ -175,47 +171,29 @@ def build_deck(c_sn_f: float, insts: list[dict]) -> str:
 # ---- request -----------------------------------------------------------------------------------------------------------------
 def extra_meas(p: dict) -> list[dict]:
     n = p["name"]
-    m = [{"name": f"snpre_{n}", "unit": "V", "spice": f".meas tran snpre_{n} FIND v(sn_{n}_0) AT={p['t_pre_read_ns']:.6g}n"},
-         {"name": f"snini_{n}", "unit": "V", "spice": f".meas tran snini_{n} FIND v(sn_{n}_0) AT={p['t_post_init_ns']:.6g}n"}]
+    sn0 = f"sn_{n}_0"
+    m = [find_at(f"snpre_{n}", sn0, f"{p['t_pre_read_ns']:.6g}n"),
+         find_at(f"snini_{n}", sn0, f"{p['t_post_init_ns']:.6g}n")]
     if p["t_op_start_probe_ns"] is not None:
-        m.append({"name": f"snos_{n}", "unit": "V", "spice": f".meas tran snos_{n} FIND v(sn_{n}_0) AT={p['t_op_start_probe_ns']:.6g}n"})
+        m.append(find_at(f"snos_{n}", sn0, f"{p['t_op_start_probe_ns']:.6g}n"))
     return m
 
 
 def build_request(insts: list[dict]) -> dict:
-    req = GR.build_request(insts)
-    for p in insts:
-        if p["kind"] != "ref":
-            req["measurements"] += extra_meas(p)
-    req["netlist"] = "init_control.spice"
-    return req
+    return GR.build_request(insts, netlist="init_control.spice", extra_meas=extra_meas)
 
 
 # ---- verification: every instance differs from its legacy counterpart ONLY by its regime's declared changes ------------------
-SRC = ("vctl_", "vrs_", "ven_", "venb_", "vww_", "vwc_")
 PREP = ("vpw_", "vpc_", "spw_")
-NODE_OF = {"vctl_": "ctl", "vrs_": "rwls", "ven_": "en", "vww_": "wwl", "vwc_": "wbc"}
-
-
-def _split(lines: list[str]):
-    src, prep, other = {}, {}, []
-    for ln in lines:
-        pre = ln.split("_", 1)[0] + "_"
-        if pre in SRC:
-            src[pre] = ln
-        elif pre in PREP:
-            prep[pre] = ln
-        else:
-            other.append(ln)
-    return src, prep, other
+NODE_INVERT = {pin["node"]: pin["invert"] for pin in L.PIN_MAP.values()}
 
 
 def expected_ics(leg_ics: dict, inst: dict) -> dict:
     want = dict(leg_ics)
     if inst["pin_ic"]:
-        want["rwls_@"] = S._fmt(GEN.VDD_V)
+        want["rwls_@"] = fmt_g6(GEN.VDD_V)
     if inst["regime"] == "physical":
-        want["sn_@_0"] = S._fmt(inst["sn_ic_row0_v"])
+        want["sn_@_0"] = fmt_g6(inst["sn_ic_row0_v"])
     return want
 
 
@@ -226,8 +204,8 @@ def verify(deck: str, insts: list[dict]) -> dict:
         n = i["name"]
         f = []
         leg = by[i["legacy_name"]]
-        ls, lp, lo = _split(inst_lines(deck, leg["name"]))
-        s, p, o = _split(inst_lines(deck, n))
+        ls, _, lo = L.split_inst_lines(inst_lines(deck, leg["name"]), PREP)
+        s, p, o = L.split_inst_lines(inst_lines(deck, n), PREP)
         if o != lo:
             f.append(dict(kind="structure_changed"))
         if ic_tokens(deck, n) != expected_ics(ic_tokens(deck, leg["name"]), i):
@@ -241,7 +219,7 @@ def verify(deck: str, insts: list[dict]) -> dict:
             want = {k: v for k, v in zip(PREP, [ln.replace(i["name"], "@") for ln in prep_lines(i)[1:]])}
             if p != want:
                 f.append(dict(kind="preparation_driver_not_declared_one", got=p, expected=want))
-            # venb_ (latch-header half of the enable) is not in NODE_OF: it must be the exact complement of the ven_ waveform
+            # venb_ (latch-header half of the enable) is not in SRC_NODE_MAP: it must be the exact complement of the ven_ waveform
             # (verified against the shifted legacy one in the loop below) on the legacy instance's own source terminals
             if s.get("venb_") is None:
                 f.append(dict(kind="source_missing", source="venb_"))
@@ -251,12 +229,12 @@ def verify(deck: str, insts: list[dict]) -> dict:
                 try:
                     bi, be = L.pwl_to_edges(s["venb_"].split(None, 3)[3], True)
                     ei, ee = L.pwl_to_edges(s["ven_"].split(None, 3)[3], False)
-                    if bi != ei or len(be) != len(ee) or any(a[1] != b[1] or abs(a[0] - b[0]) > L.TIME_TOL_NS for a, b in zip(be, ee)):
+                    if not GR.edges_match(bi, be, ei, ee):
                         f.append(dict(kind="enb_not_complement_of_en", source="venb_", got=[bi, be], expected=[ei, ee]))
                 except (KeyError, IndexError, ValueError) as ex:
                     f.append(dict(kind="source_unparsable", source="venb_", detail=str(ex)))
-            for pre, node in NODE_OF.items():
-                inv = L.PIN_MAP[next(k for k, v in L.PIN_MAP.items() if v["node"] == node)]["invert"]
+            for pre, node in L.SRC_NODE_MAP.items():
+                inv = NODE_INVERT[node]
                 try:
                     gi, ge = L.pwl_to_edges(s[pre].split(None, 3)[3], inv)
                     li, le = L.pwl_to_edges(ls[pre].split(None, 3)[3], inv)
@@ -271,39 +249,26 @@ def verify(deck: str, insts: list[dict]) -> dict:
                     li = raw_init
                 if node == "wwl" and i["prep_write"]:
                     exp = prep_wwl_edges() + exp
-                if gi != li or len(ge) != len(exp) or any(a[1] != b[1] or abs(a[0] - b[0]) > L.TIME_TOL_NS for a, b in zip(ge, exp)):
+                if not GR.edges_match(gi, ge, li, exp):
                     f.append(dict(kind="source_not_legacy_shifted_plus_declared", source=pre, got=[gi, ge], expected=[li, exp]))
         res[n] = dict(regime=i["regime"], base=i["base"], variant=i["variant"], legacy_instance=leg["name"], declared_changes_only=not f, findings=f)
     return res
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("trace", type=Path, help="golden RTL trace JSON (export_rtl_trace.py)")
-    ap.add_argument("--run-id", default=datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
-    ap.add_argument("--results-dir", type=Path, default=RESULTS_DIR)
-    a = ap.parse_args(argv)
-    run_dir = a.results_dir / a.run_id
-    if run_dir.exists():
-        print(f"refusing to reuse existing run directory {run_dir}", file=sys.stderr)
+    opened = GR.open_gen_run(argv, description=__doc__.split("\n")[0], default_results_dir=RESULTS_DIR)
+    if opened is None:
         return 2
-    golden = json.loads(a.trace.read_text())
+    a, run_dir, golden, c_sn_ff, prov = opened
     insts = build_instances(golden)
-    c_sn_ff, prov = S.load_extracted_c_sn(S.EXTRACT_JSON, "sn")
     deck = build_deck(c_sn_ff * 1e-15, insts)
     req = build_request(insts)
     check = verify(deck, insts)
     legacy_ctl = [i for i in insts if i["regime"] == "legacy"]
-    ctl_check = GR.verify_deck(deck, legacy_ctl, golden)
-    for n, c in ctl_check.items():
-        check[n] = dict(check[n], deck_matches_trace=c["deck_matches_trace"], trace_matches_golden_rtl=c["trace_matches_golden_rtl"])
-    run_dir.mkdir(parents=True)
-    (run_dir / "rtl_trace.json").write_text(json.dumps(golden, indent=1) + "\n")
-    (run_dir / "init_control.spice").write_text(deck)
-    (run_dir / "request.json").write_text(json.dumps(req, indent=1) + "\n")
-    (run_dir / "consistency_check.json").write_text(json.dumps(check, indent=1) + "\n")
+    GR.merge_control_checks(check, deck, legacy_ctl, golden)
+    deck_hash, request_hash = GR.write_run_files(run_dir, golden=golden, deck=deck, req=req, check=check)
     man = dict(
-        run_id=a.run_id, status="PROPOSED_OPERATING_RANGE_NOT_RATIFIED", issue=139,
+        run_id=a.run_id, status=PROPOSED_RANGE_STATUS, issue=139,
         regimes=dict(
             legacy="unchanged #131 control instances: SN = label (.ic), no RWL pin IC, tran uic",
             pin_ic="legacy + explicit idle-high RWL pin IC (the #134 ic_artifact_check change); nothing else",
@@ -324,19 +289,18 @@ def main(argv=None) -> int:
             snos="physical only: SN at op start - 0.1 ns (after the WBL return and switch open)",
             dec="signed latch decision d = V(rbl) - V(ref) just before the op WWL rise (stored '1' -> d <= -0.9 V, '0' -> d >= +0.9 V)",
             snend="SN at the gating restore probe (#131 control value, +T_PREP in the physical regime)"),
-        deck_sha256=hashlib.sha256(deck.encode()).hexdigest(), request_sha256=hashlib.sha256((json.dumps(req, indent=1) + "\n").encode()).hexdigest(),
+        deck_sha256=deck_hash, request_sha256=request_hash,
         patterns=[dict(kind=k, sn_v=v) for k, v in GR.PATTERNS],
         instances=[dict(name=p["name"], kind=p["kind"], sn_v=p["sn"], variant=p["variant"], regime=p["regime"], base=p["base"],
                         legacy_instance=p["legacy_name"], prep_write=p["prep_write"], init_negative=p["init_negative"], pin_ic=p["pin_ic"],
                         sn_ic_row0_v=p["sn_ic_row0_v"], t_prep_ns=p["t_prep_ns"], t_pre_read_ns=p["t_pre_read_ns"], t_post_init_ns=p["t_post_init_ns"],
                         t_op_start_probe_ns=p["t_op_start_probe_ns"], t_dec_ns=p["t_dec_ns"], t_wwl_rise_ns=p["t_wwl_rise_ns"],
                         t_wwl_fall_ns=p["t_wwl_fall_ns"], t_release_ns=p["t_release_ns"], t_meas_ns=p["t_meas_ns"]) for p in insts],
-        assumptions=dict(cycle_ns=1.0, vdd_v=L.VDD_V, c_rbl_f=S.C_RBL_F, c_wbl_f=GEN.C_WBL_F, c_sn_ff=c_sn_ff, c_sn_provenance=str(prov),
+        assumptions=dict(cycle_ns=1.0, vdd_v=L.VDD_V, c_rbl_f=S.C_RBL_F, c_wbl_f=GEN.C_WBL_F, c_sn_ff=c_sn_ff, c_sn_provenance=c_sn_provenance_json(prov),
                          circuit="sim/refresh-op circuit body via gen_refresh_replay.build_netlist (ideal drivers, 100 ohm switches, 4-row column)"),
-        pins=GR.pins(golden))
-    for f in ("gen_init_control.py", "analyze_init_control.py", "gen_rwl_driver_sweep.py", "replay_lib.py"):
-        man["pins"]["source_sha256"][f"sim/refresh-replay/{f}"] = sha(HERE / f) if (HERE / f).exists() else None
-    (run_dir / "manifest.json").write_text(json.dumps(man, indent=1) + "\n")
+        pins=GR.pins(golden, extra_files=("sim/refresh-replay/gen_init_control.py", "sim/refresh-replay/analyze_init_control.py",
+                                          "sim/refresh-replay/gen_rwl_driver_sweep.py")))
+    write_summary_json(run_dir / "manifest.json", man)
     bad = [n for n, c in check.items() if not c["declared_changes_only"] or not c.get("deck_matches_trace", True)]
     print(f"wrote {run_dir} ({len(insts)} instances); mismatches: {bad or 'none'}")
     return 1 if bad else 0

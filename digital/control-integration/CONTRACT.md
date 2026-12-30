@@ -19,7 +19,7 @@ with no evidence yet).
 | Time base | 1 `clk` cycle = 1 ns, inherited from #74. This is not a clock-rate claim | ASSUMPTION |
 | Reset | one asynchronous active-low `rst_n` resets both domains | ASSUMPTION |
 | `N_ROWS`, `T_ROW`, `T_ACC`, `GUARD` | 32, 34, 34, 2 cycles. These are the parameter defaults of [`refresh_sched.v`](../refresh-scheduler/refresh_sched.v); `params.py` reads them from that file | ASSUMPTION (from #74) |
-| Upper interval bound `INTERVAL` | 5029 cycles (ratified basis). 2751 cycles is an unratified stress variant | SOURCED via [`../refresh-scheduler/params.py`](../refresh-scheduler/params.py) from the retention CSV ([`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) Sec. 7) |
+| Upper interval bound `INTERVAL` | 5029 cycles (ratified) or 3058 cycles (qualified extracted stress variant, unratified) | SOURCED via [`../refresh-scheduler/params.py`](../refresh-scheduler/params.py) from the retention CSV ([`spec/retention-refresh-budget.md`](../../spec/retention-refresh-budget.md) Sec. 7) |
 
 ## 2. Configuration transfer (SPI to scheduler)
 
@@ -128,12 +128,13 @@ with no evidence yet).
 
 ## 7. Not established here
 
-Physical CDC safety. Synthesis, timing, and the maximum `sclk` rate. The real
+Physical CDC safety, timing, and the maximum `sclk` rate. The real
 `N_ROWS`/`T_ROW`/`T_ACC`. The memory datapath (read/write data), and with it
 any finer-grained recovery of data validity than "reset clears DATA_LOST".
 Multi-bank refresh. Any production or ratified specification. Re-check this
 contract whenever an item in [`../spi-control/SPEC.md`](../spi-control/SPEC.md)
-Sec. 5 changes.
+Sec. 5 changes. The [synthesis report](synth/gc_ctrl_top.synth.report.json)
+covers `gc_ctrl_top` at the ratified interval.
 
 Analog phase strobes (precharge, RWL, sense, WWL) are proposed separately in
 [`../phase-control/CONTRACT.md`](../phase-control/CONTRACT.md); they are not

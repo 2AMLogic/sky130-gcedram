@@ -1,0 +1,12 @@
+{
+  "schema": "klt.sta.request/1",
+  "verilog": "run/gc_ctrl_top_synth.v",
+  "hdl_toplevel": "gc_ctrl_top",
+  "pdk": { "cell_library": "sky130_fd_sc_hd", "corner": "ss_100C_1v60" },
+  "constraints": {
+    "clock_port": "clk",
+    "clock_period_ns": 1.0,
+    "wire_load_model": "Small",
+    "wire_load_mode": "top"
+  }
+}

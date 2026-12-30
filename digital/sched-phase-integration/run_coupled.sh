@@ -65,7 +65,7 @@ if [ "${1:-}" != "--no-negative" ]; then
     fi
     out="$(LINES_MAX=6 run_one "$basis" huge 1 1 0 0 2>&1)"; rc=$?
     echo "$out" | sed "s/^/[$basis huge bench] /"
-    if [ "$rc" -ne 0 ] && echo "$out" | grep -q '^CONFIG_REJECT: infeasible'; then
+    if [ "$rc" -ne 0 ] && grep -q '^CONFIG_REJECT: infeasible' <<<"$out"; then
       echo "[$basis huge bench] expected rejection observed"
     else
       echo "[$basis huge bench] INFEASIBLE COMBINATION WAS NOT REJECTED"; fail=1
@@ -83,7 +83,7 @@ if [ "${1:-}" != "--no-negative" ]; then
     IFS=: read -r nname nset trx tax gx nsc <<< "$n"
     for chk in 1 0; do
       out="$(LINES_MAX=4 run_one ratified "$nset" "$nsc" "$chk" "$trx" "$tax" "$gx" 2>&1)"; rc=$?
-      first="$(echo "$out" | grep -m1 -E '^(CONFIG_REJECT|VIOLATION)')"
+      first="$(grep -m1 -E '^(CONFIG_REJECT|VIOLATION)' <<<"$out")"
       if [ "$rc" -ne 0 ] && [ -n "$first" ]; then
         echo "[neg $nname $nset gate=$chk] failed as required: $first"
       else

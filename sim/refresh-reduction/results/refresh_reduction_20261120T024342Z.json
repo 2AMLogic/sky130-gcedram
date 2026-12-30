@@ -1,0 +1,74 @@
+{
+ "basis_refresh_op_run_id": "20261120T024342Z",
+ "status": "PROPOSED_OPERATING_RANGE_NOT_RATIFIED",
+ "scope": "27 C and 125 C, tt/ss/ff/sf/fs global corners, VDD=1.8 V, per spec/operating-range-decision-PROPOSED.md",
+ "restore_fraction_ASSUMPTION": 0.95,
+ "ceiling_ASSUMPTION": 0.5,
+ "intervals_s": {
+  "assumed": 5.029945e-06,
+  "extracted": 3.05826e-06
+ },
+ "phase_split_22ns": [
+  {
+   "phase": "precharge_on",
+   "ns": 2.0,
+   "basis": "assumed"
+  },
+  {
+   "phase": "precharge_gap",
+   "ns": 2.0,
+   "basis": "assumed"
+  },
+  {
+   "phase": "sense",
+   "ns": 10.0,
+   "basis": "searched_in_simulation"
+  },
+  {
+   "phase": "latch_delay",
+   "ns": 1.0,
+   "basis": "assumed"
+  },
+  {
+   "phase": "write_pulse",
+   "ns": 5.0,
+   "basis": "searched_in_simulation"
+  },
+  {
+   "phase": "guard",
+   "ns": 2.0,
+   "basis": "assumed"
+  }
+ ],
+ "row_time_by_sense": [
+  {
+   "sense_ns": 10.0,
+   "worst_min_pass_wb_ns": 5.0,
+   "slowest_corners": [
+    "fs/125C",
+    "fs/27C",
+    "ss/125C",
+    "ss/27C"
+   ],
+   "highest_failing_wb_ns": 3.0,
+   "t_row_pass_ns": 22.0
+  },
+  {
+   "sense_ns": 2.0,
+   "worst_min_pass_wb_ns": 5.0,
+   "slowest_corners": [
+    "fs/125C",
+    "fs/27C",
+    "ss/125C",
+    "ss/27C"
+   ],
+   "highest_failing_wb_ns": 3.0,
+   "t_row_pass_ns": 14.0
+  }
+ ],
+ "claims": {
+  "new_simulation_run": false,
+  "mismatch_or_offset_studied": false,
+  "spec_changed": false
+ }
+}

@@ -1,0 +1,3186 @@
+{
+ "netlist": "sense_stage_crbl_2f_p244_l293_opstart.spice",
+ "engine": "ngspice",
+ "backend": "batch",
+ "models": {
+  "pdk": "sky130A",
+  "lib": "libs.tech/combined/sky130.lib.spice"
+ },
+ "corners": {
+  "process": [
+   "tt",
+   "ss",
+   "ff",
+   "sf",
+   "fs"
+  ],
+  "temperature_c": [
+   27,
+   125
+  ]
+ },
+ "analysis": {
+  "kind": "tran",
+  "args": "10p 40n 0 50p"
+ },
+ "measurements": [
+  {
+   "name": "din_st_m100mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_m100mv FIND v(d_st_m100mv) AT=20n"
+  },
+  {
+   "name": "dend_st_m100mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_m100mv FIND v(d_st_m100mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_m100mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_m100mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_m100mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_m50mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_m50mv FIND v(d_st_m50mv) AT=20n"
+  },
+  {
+   "name": "dend_st_m50mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_m50mv FIND v(d_st_m50mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_m50mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_m50mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_m50mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_m20mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_m20mv FIND v(d_st_m20mv) AT=20n"
+  },
+  {
+   "name": "dend_st_m20mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_m20mv FIND v(d_st_m20mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_m20mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_m20mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_m20mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_m10mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_m10mv FIND v(d_st_m10mv) AT=20n"
+  },
+  {
+   "name": "dend_st_m10mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_m10mv FIND v(d_st_m10mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_m10mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_m10mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_m10mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_m5mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_m5mv FIND v(d_st_m5mv) AT=20n"
+  },
+  {
+   "name": "dend_st_m5mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_m5mv FIND v(d_st_m5mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_m5mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_m5mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_m5mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_m2mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_m2mv FIND v(d_st_m2mv) AT=20n"
+  },
+  {
+   "name": "dend_st_m2mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_m2mv FIND v(d_st_m2mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_m2mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_m2mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_m2mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_m1mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_m1mv FIND v(d_st_m1mv) AT=20n"
+  },
+  {
+   "name": "dend_st_m1mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_m1mv FIND v(d_st_m1mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_m1mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_m1mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_m1mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_p1mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_p1mv FIND v(d_st_p1mv) AT=20n"
+  },
+  {
+   "name": "dend_st_p1mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_p1mv FIND v(d_st_p1mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_p1mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_p1mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_p1mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_p2mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_p2mv FIND v(d_st_p2mv) AT=20n"
+  },
+  {
+   "name": "dend_st_p2mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_p2mv FIND v(d_st_p2mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_p2mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_p2mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_p2mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_p5mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_p5mv FIND v(d_st_p5mv) AT=20n"
+  },
+  {
+   "name": "dend_st_p5mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_p5mv FIND v(d_st_p5mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_p5mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_p5mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_p5mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_p10mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_p10mv FIND v(d_st_p10mv) AT=20n"
+  },
+  {
+   "name": "dend_st_p10mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_p10mv FIND v(d_st_p10mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_p10mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_p10mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_p10mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_p20mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_p20mv FIND v(d_st_p20mv) AT=20n"
+  },
+  {
+   "name": "dend_st_p20mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_p20mv FIND v(d_st_p20mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_p20mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_p20mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_p20mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_p50mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_p50mv FIND v(d_st_p50mv) AT=20n"
+  },
+  {
+   "name": "dend_st_p50mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_p50mv FIND v(d_st_p50mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_p50mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_p50mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_p50mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_st_p100mv",
+   "unit": "V",
+   "spice": ".meas tran din_st_p100mv FIND v(d_st_p100mv) AT=20n"
+  },
+  {
+   "name": "dend_st_p100mv",
+   "unit": "V",
+   "spice": ".meas tran dend_st_p100mv FIND v(d_st_p100mv) AT=40n"
+  },
+  {
+   "name": "tdec_st_p100mv",
+   "unit": "s",
+   "spice": ".meas tran tdec_st_p100mv TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_st_p100mv) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "din_cell0_r020_n100",
+   "unit": "V",
+   "spice": ".meas tran din_cell0_r020_n100 FIND v(d_cell0_r020_n100) AT=20n"
+  },
+  {
+   "name": "dend_cell0_r020_n100",
+   "unit": "V",
+   "spice": ".meas tran dend_cell0_r020_n100 FIND v(d_cell0_r020_n100) AT=40n"
+  },
+  {
+   "name": "tdec_cell0_r020_n100",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell0_r020_n100 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell0_r020_n100) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell0_r020_n100_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r020_n100_t0 FIND v(sn_cell0_r020_n100_0) AT=0"
+  },
+  {
+   "name": "vsn_cell0_r020_n100_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r020_n100_preread FIND v(sn_cell0_r020_n100_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell0_r020_n100_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r020_n100_sense FIND v(sn_cell0_r020_n100_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell0_r020_n100_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r020_n100_end FIND v(sn_cell0_r020_n100_0) AT=40n"
+  },
+  {
+   "name": "din_cell0_r020_0000",
+   "unit": "V",
+   "spice": ".meas tran din_cell0_r020_0000 FIND v(d_cell0_r020_0000) AT=20n"
+  },
+  {
+   "name": "dend_cell0_r020_0000",
+   "unit": "V",
+   "spice": ".meas tran dend_cell0_r020_0000 FIND v(d_cell0_r020_0000) AT=40n"
+  },
+  {
+   "name": "tdec_cell0_r020_0000",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell0_r020_0000 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell0_r020_0000) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell0_r020_0000_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r020_0000_t0 FIND v(sn_cell0_r020_0000_0) AT=0"
+  },
+  {
+   "name": "vsn_cell0_r020_0000_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r020_0000_preread FIND v(sn_cell0_r020_0000_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell0_r020_0000_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r020_0000_sense FIND v(sn_cell0_r020_0000_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell0_r020_0000_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r020_0000_end FIND v(sn_cell0_r020_0000_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0300",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0300 FIND v(d_cell1_r020_0300) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0300",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0300 FIND v(d_cell1_r020_0300) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0300",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0300 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0300) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0300_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0300_t0 FIND v(sn_cell1_r020_0300_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0300_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0300_preread FIND v(sn_cell1_r020_0300_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0300_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0300_sense FIND v(sn_cell1_r020_0300_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0300_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0300_end FIND v(sn_cell1_r020_0300_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0350",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0350 FIND v(d_cell1_r020_0350) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0350",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0350 FIND v(d_cell1_r020_0350) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0350",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0350 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0350) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0350_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0350_t0 FIND v(sn_cell1_r020_0350_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0350_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0350_preread FIND v(sn_cell1_r020_0350_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0350_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0350_sense FIND v(sn_cell1_r020_0350_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0350_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0350_end FIND v(sn_cell1_r020_0350_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0400",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0400 FIND v(d_cell1_r020_0400) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0400",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0400 FIND v(d_cell1_r020_0400) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0400",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0400 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0400) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0400_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0400_t0 FIND v(sn_cell1_r020_0400_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0400_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0400_preread FIND v(sn_cell1_r020_0400_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0400_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0400_sense FIND v(sn_cell1_r020_0400_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0400_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0400_end FIND v(sn_cell1_r020_0400_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0450",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0450 FIND v(d_cell1_r020_0450) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0450",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0450 FIND v(d_cell1_r020_0450) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0450",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0450 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0450) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0450_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0450_t0 FIND v(sn_cell1_r020_0450_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0450_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0450_preread FIND v(sn_cell1_r020_0450_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0450_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0450_sense FIND v(sn_cell1_r020_0450_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0450_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0450_end FIND v(sn_cell1_r020_0450_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0500",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0500 FIND v(d_cell1_r020_0500) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0500",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0500 FIND v(d_cell1_r020_0500) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0500",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0500 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0500) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0500_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0500_t0 FIND v(sn_cell1_r020_0500_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0500_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0500_preread FIND v(sn_cell1_r020_0500_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0500_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0500_sense FIND v(sn_cell1_r020_0500_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0500_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0500_end FIND v(sn_cell1_r020_0500_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0550",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0550 FIND v(d_cell1_r020_0550) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0550",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0550 FIND v(d_cell1_r020_0550) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0550",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0550 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0550) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0550_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0550_t0 FIND v(sn_cell1_r020_0550_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0550_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0550_preread FIND v(sn_cell1_r020_0550_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0550_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0550_sense FIND v(sn_cell1_r020_0550_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0550_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0550_end FIND v(sn_cell1_r020_0550_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0600",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0600 FIND v(d_cell1_r020_0600) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0600",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0600 FIND v(d_cell1_r020_0600) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0600",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0600 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0600) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0600_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0600_t0 FIND v(sn_cell1_r020_0600_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0600_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0600_preread FIND v(sn_cell1_r020_0600_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0600_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0600_sense FIND v(sn_cell1_r020_0600_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0600_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0600_end FIND v(sn_cell1_r020_0600_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0650",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0650 FIND v(d_cell1_r020_0650) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0650",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0650 FIND v(d_cell1_r020_0650) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0650",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0650 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0650) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0650_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0650_t0 FIND v(sn_cell1_r020_0650_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0650_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0650_preread FIND v(sn_cell1_r020_0650_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0650_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0650_sense FIND v(sn_cell1_r020_0650_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0650_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0650_end FIND v(sn_cell1_r020_0650_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0700",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0700 FIND v(d_cell1_r020_0700) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0700",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0700 FIND v(d_cell1_r020_0700) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0700",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0700 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0700) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0700_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0700_t0 FIND v(sn_cell1_r020_0700_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0700_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0700_preread FIND v(sn_cell1_r020_0700_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0700_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0700_sense FIND v(sn_cell1_r020_0700_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0700_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0700_end FIND v(sn_cell1_r020_0700_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0750",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0750 FIND v(d_cell1_r020_0750) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0750",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0750 FIND v(d_cell1_r020_0750) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0750",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0750 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0750) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0750_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0750_t0 FIND v(sn_cell1_r020_0750_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0750_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0750_preread FIND v(sn_cell1_r020_0750_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0750_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0750_sense FIND v(sn_cell1_r020_0750_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0750_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0750_end FIND v(sn_cell1_r020_0750_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0800",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0800 FIND v(d_cell1_r020_0800) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0800",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0800 FIND v(d_cell1_r020_0800) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0800",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0800 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0800) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0800_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0800_t0 FIND v(sn_cell1_r020_0800_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0800_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0800_preread FIND v(sn_cell1_r020_0800_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0800_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0800_sense FIND v(sn_cell1_r020_0800_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0800_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0800_end FIND v(sn_cell1_r020_0800_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0850",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0850 FIND v(d_cell1_r020_0850) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0850",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0850 FIND v(d_cell1_r020_0850) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0850",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0850 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0850) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0850_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0850_t0 FIND v(sn_cell1_r020_0850_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0850_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0850_preread FIND v(sn_cell1_r020_0850_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0850_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0850_sense FIND v(sn_cell1_r020_0850_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0850_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0850_end FIND v(sn_cell1_r020_0850_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0900",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0900 FIND v(d_cell1_r020_0900) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0900",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0900 FIND v(d_cell1_r020_0900) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0900",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0900 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0900) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0900_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0900_t0 FIND v(sn_cell1_r020_0900_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0900_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0900_preread FIND v(sn_cell1_r020_0900_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0900_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0900_sense FIND v(sn_cell1_r020_0900_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0900_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0900_end FIND v(sn_cell1_r020_0900_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_0950",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_0950 FIND v(d_cell1_r020_0950) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_0950",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_0950 FIND v(d_cell1_r020_0950) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_0950",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_0950 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_0950) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_0950_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0950_t0 FIND v(sn_cell1_r020_0950_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_0950_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0950_preread FIND v(sn_cell1_r020_0950_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_0950_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0950_sense FIND v(sn_cell1_r020_0950_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_0950_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_0950_end FIND v(sn_cell1_r020_0950_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_1000",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_1000 FIND v(d_cell1_r020_1000) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_1000",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_1000 FIND v(d_cell1_r020_1000) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_1000",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_1000 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_1000) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_1000_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1000_t0 FIND v(sn_cell1_r020_1000_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_1000_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1000_preread FIND v(sn_cell1_r020_1000_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_1000_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1000_sense FIND v(sn_cell1_r020_1000_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_1000_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1000_end FIND v(sn_cell1_r020_1000_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_1050",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_1050 FIND v(d_cell1_r020_1050) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_1050",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_1050 FIND v(d_cell1_r020_1050) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_1050",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_1050 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_1050) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_1050_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1050_t0 FIND v(sn_cell1_r020_1050_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_1050_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1050_preread FIND v(sn_cell1_r020_1050_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_1050_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1050_sense FIND v(sn_cell1_r020_1050_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_1050_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1050_end FIND v(sn_cell1_r020_1050_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_1100",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_1100 FIND v(d_cell1_r020_1100) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_1100",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_1100 FIND v(d_cell1_r020_1100) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_1100",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_1100 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_1100) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_1100_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1100_t0 FIND v(sn_cell1_r020_1100_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_1100_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1100_preread FIND v(sn_cell1_r020_1100_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_1100_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1100_sense FIND v(sn_cell1_r020_1100_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_1100_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1100_end FIND v(sn_cell1_r020_1100_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_1150",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_1150 FIND v(d_cell1_r020_1150) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_1150",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_1150 FIND v(d_cell1_r020_1150) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_1150",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_1150 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_1150) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_1150_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1150_t0 FIND v(sn_cell1_r020_1150_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_1150_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1150_preread FIND v(sn_cell1_r020_1150_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_1150_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1150_sense FIND v(sn_cell1_r020_1150_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_1150_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1150_end FIND v(sn_cell1_r020_1150_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r020_1200",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r020_1200 FIND v(d_cell1_r020_1200) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r020_1200",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r020_1200 FIND v(d_cell1_r020_1200) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r020_1200",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r020_1200 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r020_1200) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r020_1200_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1200_t0 FIND v(sn_cell1_r020_1200_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r020_1200_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1200_preread FIND v(sn_cell1_r020_1200_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r020_1200_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1200_sense FIND v(sn_cell1_r020_1200_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r020_1200_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r020_1200_end FIND v(sn_cell1_r020_1200_0) AT=40n"
+  },
+  {
+   "name": "din_cell0_r050_n100",
+   "unit": "V",
+   "spice": ".meas tran din_cell0_r050_n100 FIND v(d_cell0_r050_n100) AT=20n"
+  },
+  {
+   "name": "dend_cell0_r050_n100",
+   "unit": "V",
+   "spice": ".meas tran dend_cell0_r050_n100 FIND v(d_cell0_r050_n100) AT=40n"
+  },
+  {
+   "name": "tdec_cell0_r050_n100",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell0_r050_n100 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell0_r050_n100) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell0_r050_n100_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r050_n100_t0 FIND v(sn_cell0_r050_n100_0) AT=0"
+  },
+  {
+   "name": "vsn_cell0_r050_n100_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r050_n100_preread FIND v(sn_cell0_r050_n100_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell0_r050_n100_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r050_n100_sense FIND v(sn_cell0_r050_n100_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell0_r050_n100_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r050_n100_end FIND v(sn_cell0_r050_n100_0) AT=40n"
+  },
+  {
+   "name": "din_cell0_r050_0000",
+   "unit": "V",
+   "spice": ".meas tran din_cell0_r050_0000 FIND v(d_cell0_r050_0000) AT=20n"
+  },
+  {
+   "name": "dend_cell0_r050_0000",
+   "unit": "V",
+   "spice": ".meas tran dend_cell0_r050_0000 FIND v(d_cell0_r050_0000) AT=40n"
+  },
+  {
+   "name": "tdec_cell0_r050_0000",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell0_r050_0000 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell0_r050_0000) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell0_r050_0000_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r050_0000_t0 FIND v(sn_cell0_r050_0000_0) AT=0"
+  },
+  {
+   "name": "vsn_cell0_r050_0000_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r050_0000_preread FIND v(sn_cell0_r050_0000_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell0_r050_0000_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r050_0000_sense FIND v(sn_cell0_r050_0000_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell0_r050_0000_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r050_0000_end FIND v(sn_cell0_r050_0000_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0300",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0300 FIND v(d_cell1_r050_0300) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0300",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0300 FIND v(d_cell1_r050_0300) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0300",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0300 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0300) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0300_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0300_t0 FIND v(sn_cell1_r050_0300_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0300_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0300_preread FIND v(sn_cell1_r050_0300_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0300_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0300_sense FIND v(sn_cell1_r050_0300_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0300_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0300_end FIND v(sn_cell1_r050_0300_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0350",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0350 FIND v(d_cell1_r050_0350) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0350",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0350 FIND v(d_cell1_r050_0350) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0350",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0350 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0350) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0350_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0350_t0 FIND v(sn_cell1_r050_0350_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0350_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0350_preread FIND v(sn_cell1_r050_0350_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0350_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0350_sense FIND v(sn_cell1_r050_0350_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0350_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0350_end FIND v(sn_cell1_r050_0350_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0400",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0400 FIND v(d_cell1_r050_0400) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0400",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0400 FIND v(d_cell1_r050_0400) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0400",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0400 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0400) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0400_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0400_t0 FIND v(sn_cell1_r050_0400_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0400_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0400_preread FIND v(sn_cell1_r050_0400_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0400_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0400_sense FIND v(sn_cell1_r050_0400_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0400_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0400_end FIND v(sn_cell1_r050_0400_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0450",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0450 FIND v(d_cell1_r050_0450) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0450",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0450 FIND v(d_cell1_r050_0450) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0450",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0450 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0450) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0450_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0450_t0 FIND v(sn_cell1_r050_0450_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0450_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0450_preread FIND v(sn_cell1_r050_0450_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0450_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0450_sense FIND v(sn_cell1_r050_0450_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0450_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0450_end FIND v(sn_cell1_r050_0450_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0500",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0500 FIND v(d_cell1_r050_0500) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0500",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0500 FIND v(d_cell1_r050_0500) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0500",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0500 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0500) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0500_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0500_t0 FIND v(sn_cell1_r050_0500_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0500_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0500_preread FIND v(sn_cell1_r050_0500_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0500_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0500_sense FIND v(sn_cell1_r050_0500_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0500_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0500_end FIND v(sn_cell1_r050_0500_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0550",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0550 FIND v(d_cell1_r050_0550) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0550",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0550 FIND v(d_cell1_r050_0550) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0550",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0550 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0550) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0550_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0550_t0 FIND v(sn_cell1_r050_0550_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0550_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0550_preread FIND v(sn_cell1_r050_0550_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0550_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0550_sense FIND v(sn_cell1_r050_0550_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0550_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0550_end FIND v(sn_cell1_r050_0550_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0600",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0600 FIND v(d_cell1_r050_0600) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0600",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0600 FIND v(d_cell1_r050_0600) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0600",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0600 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0600) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0600_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0600_t0 FIND v(sn_cell1_r050_0600_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0600_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0600_preread FIND v(sn_cell1_r050_0600_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0600_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0600_sense FIND v(sn_cell1_r050_0600_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0600_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0600_end FIND v(sn_cell1_r050_0600_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0650",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0650 FIND v(d_cell1_r050_0650) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0650",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0650 FIND v(d_cell1_r050_0650) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0650",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0650 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0650) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0650_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0650_t0 FIND v(sn_cell1_r050_0650_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0650_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0650_preread FIND v(sn_cell1_r050_0650_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0650_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0650_sense FIND v(sn_cell1_r050_0650_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0650_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0650_end FIND v(sn_cell1_r050_0650_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0700",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0700 FIND v(d_cell1_r050_0700) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0700",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0700 FIND v(d_cell1_r050_0700) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0700",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0700 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0700) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0700_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0700_t0 FIND v(sn_cell1_r050_0700_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0700_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0700_preread FIND v(sn_cell1_r050_0700_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0700_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0700_sense FIND v(sn_cell1_r050_0700_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0700_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0700_end FIND v(sn_cell1_r050_0700_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0750",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0750 FIND v(d_cell1_r050_0750) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0750",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0750 FIND v(d_cell1_r050_0750) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0750",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0750 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0750) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0750_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0750_t0 FIND v(sn_cell1_r050_0750_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0750_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0750_preread FIND v(sn_cell1_r050_0750_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0750_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0750_sense FIND v(sn_cell1_r050_0750_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0750_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0750_end FIND v(sn_cell1_r050_0750_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0800",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0800 FIND v(d_cell1_r050_0800) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0800",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0800 FIND v(d_cell1_r050_0800) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0800",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0800 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0800) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0800_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0800_t0 FIND v(sn_cell1_r050_0800_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0800_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0800_preread FIND v(sn_cell1_r050_0800_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0800_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0800_sense FIND v(sn_cell1_r050_0800_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0800_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0800_end FIND v(sn_cell1_r050_0800_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0850",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0850 FIND v(d_cell1_r050_0850) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0850",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0850 FIND v(d_cell1_r050_0850) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0850",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0850 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0850) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0850_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0850_t0 FIND v(sn_cell1_r050_0850_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0850_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0850_preread FIND v(sn_cell1_r050_0850_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0850_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0850_sense FIND v(sn_cell1_r050_0850_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0850_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0850_end FIND v(sn_cell1_r050_0850_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0900",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0900 FIND v(d_cell1_r050_0900) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0900",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0900 FIND v(d_cell1_r050_0900) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0900",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0900 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0900) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0900_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0900_t0 FIND v(sn_cell1_r050_0900_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0900_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0900_preread FIND v(sn_cell1_r050_0900_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0900_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0900_sense FIND v(sn_cell1_r050_0900_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0900_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0900_end FIND v(sn_cell1_r050_0900_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_0950",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_0950 FIND v(d_cell1_r050_0950) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_0950",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_0950 FIND v(d_cell1_r050_0950) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_0950",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_0950 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_0950) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_0950_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0950_t0 FIND v(sn_cell1_r050_0950_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_0950_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0950_preread FIND v(sn_cell1_r050_0950_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_0950_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0950_sense FIND v(sn_cell1_r050_0950_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_0950_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_0950_end FIND v(sn_cell1_r050_0950_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_1000",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_1000 FIND v(d_cell1_r050_1000) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_1000",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_1000 FIND v(d_cell1_r050_1000) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_1000",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_1000 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_1000) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_1000_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1000_t0 FIND v(sn_cell1_r050_1000_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_1000_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1000_preread FIND v(sn_cell1_r050_1000_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_1000_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1000_sense FIND v(sn_cell1_r050_1000_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_1000_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1000_end FIND v(sn_cell1_r050_1000_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_1050",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_1050 FIND v(d_cell1_r050_1050) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_1050",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_1050 FIND v(d_cell1_r050_1050) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_1050",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_1050 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_1050) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_1050_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1050_t0 FIND v(sn_cell1_r050_1050_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_1050_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1050_preread FIND v(sn_cell1_r050_1050_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_1050_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1050_sense FIND v(sn_cell1_r050_1050_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_1050_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1050_end FIND v(sn_cell1_r050_1050_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_1100",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_1100 FIND v(d_cell1_r050_1100) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_1100",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_1100 FIND v(d_cell1_r050_1100) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_1100",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_1100 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_1100) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_1100_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1100_t0 FIND v(sn_cell1_r050_1100_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_1100_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1100_preread FIND v(sn_cell1_r050_1100_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_1100_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1100_sense FIND v(sn_cell1_r050_1100_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_1100_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1100_end FIND v(sn_cell1_r050_1100_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_1150",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_1150 FIND v(d_cell1_r050_1150) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_1150",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_1150 FIND v(d_cell1_r050_1150) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_1150",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_1150 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_1150) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_1150_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1150_t0 FIND v(sn_cell1_r050_1150_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_1150_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1150_preread FIND v(sn_cell1_r050_1150_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_1150_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1150_sense FIND v(sn_cell1_r050_1150_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_1150_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1150_end FIND v(sn_cell1_r050_1150_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r050_1200",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r050_1200 FIND v(d_cell1_r050_1200) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r050_1200",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r050_1200 FIND v(d_cell1_r050_1200) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r050_1200",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r050_1200 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r050_1200) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r050_1200_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1200_t0 FIND v(sn_cell1_r050_1200_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r050_1200_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1200_preread FIND v(sn_cell1_r050_1200_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r050_1200_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1200_sense FIND v(sn_cell1_r050_1200_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r050_1200_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r050_1200_end FIND v(sn_cell1_r050_1200_0) AT=40n"
+  },
+  {
+   "name": "din_cell0_r100_n100",
+   "unit": "V",
+   "spice": ".meas tran din_cell0_r100_n100 FIND v(d_cell0_r100_n100) AT=20n"
+  },
+  {
+   "name": "dend_cell0_r100_n100",
+   "unit": "V",
+   "spice": ".meas tran dend_cell0_r100_n100 FIND v(d_cell0_r100_n100) AT=40n"
+  },
+  {
+   "name": "tdec_cell0_r100_n100",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell0_r100_n100 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell0_r100_n100) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell0_r100_n100_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r100_n100_t0 FIND v(sn_cell0_r100_n100_0) AT=0"
+  },
+  {
+   "name": "vsn_cell0_r100_n100_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r100_n100_preread FIND v(sn_cell0_r100_n100_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell0_r100_n100_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r100_n100_sense FIND v(sn_cell0_r100_n100_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell0_r100_n100_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r100_n100_end FIND v(sn_cell0_r100_n100_0) AT=40n"
+  },
+  {
+   "name": "din_cell0_r100_0000",
+   "unit": "V",
+   "spice": ".meas tran din_cell0_r100_0000 FIND v(d_cell0_r100_0000) AT=20n"
+  },
+  {
+   "name": "dend_cell0_r100_0000",
+   "unit": "V",
+   "spice": ".meas tran dend_cell0_r100_0000 FIND v(d_cell0_r100_0000) AT=40n"
+  },
+  {
+   "name": "tdec_cell0_r100_0000",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell0_r100_0000 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell0_r100_0000) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell0_r100_0000_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r100_0000_t0 FIND v(sn_cell0_r100_0000_0) AT=0"
+  },
+  {
+   "name": "vsn_cell0_r100_0000_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r100_0000_preread FIND v(sn_cell0_r100_0000_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell0_r100_0000_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r100_0000_sense FIND v(sn_cell0_r100_0000_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell0_r100_0000_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r100_0000_end FIND v(sn_cell0_r100_0000_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0300",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0300 FIND v(d_cell1_r100_0300) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0300",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0300 FIND v(d_cell1_r100_0300) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0300",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0300 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0300) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0300_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0300_t0 FIND v(sn_cell1_r100_0300_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0300_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0300_preread FIND v(sn_cell1_r100_0300_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0300_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0300_sense FIND v(sn_cell1_r100_0300_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0300_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0300_end FIND v(sn_cell1_r100_0300_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0350",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0350 FIND v(d_cell1_r100_0350) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0350",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0350 FIND v(d_cell1_r100_0350) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0350",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0350 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0350) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0350_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0350_t0 FIND v(sn_cell1_r100_0350_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0350_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0350_preread FIND v(sn_cell1_r100_0350_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0350_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0350_sense FIND v(sn_cell1_r100_0350_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0350_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0350_end FIND v(sn_cell1_r100_0350_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0400",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0400 FIND v(d_cell1_r100_0400) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0400",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0400 FIND v(d_cell1_r100_0400) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0400",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0400 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0400) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0400_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0400_t0 FIND v(sn_cell1_r100_0400_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0400_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0400_preread FIND v(sn_cell1_r100_0400_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0400_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0400_sense FIND v(sn_cell1_r100_0400_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0400_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0400_end FIND v(sn_cell1_r100_0400_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0450",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0450 FIND v(d_cell1_r100_0450) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0450",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0450 FIND v(d_cell1_r100_0450) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0450",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0450 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0450) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0450_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0450_t0 FIND v(sn_cell1_r100_0450_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0450_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0450_preread FIND v(sn_cell1_r100_0450_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0450_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0450_sense FIND v(sn_cell1_r100_0450_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0450_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0450_end FIND v(sn_cell1_r100_0450_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0500",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0500 FIND v(d_cell1_r100_0500) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0500",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0500 FIND v(d_cell1_r100_0500) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0500",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0500 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0500) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0500_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0500_t0 FIND v(sn_cell1_r100_0500_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0500_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0500_preread FIND v(sn_cell1_r100_0500_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0500_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0500_sense FIND v(sn_cell1_r100_0500_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0500_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0500_end FIND v(sn_cell1_r100_0500_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0550",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0550 FIND v(d_cell1_r100_0550) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0550",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0550 FIND v(d_cell1_r100_0550) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0550",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0550 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0550) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0550_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0550_t0 FIND v(sn_cell1_r100_0550_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0550_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0550_preread FIND v(sn_cell1_r100_0550_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0550_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0550_sense FIND v(sn_cell1_r100_0550_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0550_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0550_end FIND v(sn_cell1_r100_0550_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0600",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0600 FIND v(d_cell1_r100_0600) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0600",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0600 FIND v(d_cell1_r100_0600) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0600",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0600 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0600) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0600_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0600_t0 FIND v(sn_cell1_r100_0600_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0600_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0600_preread FIND v(sn_cell1_r100_0600_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0600_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0600_sense FIND v(sn_cell1_r100_0600_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0600_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0600_end FIND v(sn_cell1_r100_0600_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0650",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0650 FIND v(d_cell1_r100_0650) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0650",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0650 FIND v(d_cell1_r100_0650) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0650",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0650 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0650) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0650_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0650_t0 FIND v(sn_cell1_r100_0650_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0650_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0650_preread FIND v(sn_cell1_r100_0650_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0650_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0650_sense FIND v(sn_cell1_r100_0650_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0650_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0650_end FIND v(sn_cell1_r100_0650_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0700",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0700 FIND v(d_cell1_r100_0700) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0700",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0700 FIND v(d_cell1_r100_0700) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0700",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0700 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0700) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0700_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0700_t0 FIND v(sn_cell1_r100_0700_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0700_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0700_preread FIND v(sn_cell1_r100_0700_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0700_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0700_sense FIND v(sn_cell1_r100_0700_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0700_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0700_end FIND v(sn_cell1_r100_0700_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0750",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0750 FIND v(d_cell1_r100_0750) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0750",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0750 FIND v(d_cell1_r100_0750) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0750",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0750 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0750) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0750_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0750_t0 FIND v(sn_cell1_r100_0750_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0750_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0750_preread FIND v(sn_cell1_r100_0750_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0750_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0750_sense FIND v(sn_cell1_r100_0750_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0750_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0750_end FIND v(sn_cell1_r100_0750_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0800",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0800 FIND v(d_cell1_r100_0800) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0800",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0800 FIND v(d_cell1_r100_0800) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0800",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0800 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0800) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0800_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0800_t0 FIND v(sn_cell1_r100_0800_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0800_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0800_preread FIND v(sn_cell1_r100_0800_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0800_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0800_sense FIND v(sn_cell1_r100_0800_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0800_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0800_end FIND v(sn_cell1_r100_0800_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0850",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0850 FIND v(d_cell1_r100_0850) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0850",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0850 FIND v(d_cell1_r100_0850) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0850",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0850 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0850) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0850_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0850_t0 FIND v(sn_cell1_r100_0850_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0850_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0850_preread FIND v(sn_cell1_r100_0850_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0850_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0850_sense FIND v(sn_cell1_r100_0850_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0850_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0850_end FIND v(sn_cell1_r100_0850_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0900",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0900 FIND v(d_cell1_r100_0900) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0900",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0900 FIND v(d_cell1_r100_0900) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0900",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0900 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0900) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0900_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0900_t0 FIND v(sn_cell1_r100_0900_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0900_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0900_preread FIND v(sn_cell1_r100_0900_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0900_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0900_sense FIND v(sn_cell1_r100_0900_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0900_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0900_end FIND v(sn_cell1_r100_0900_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_0950",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_0950 FIND v(d_cell1_r100_0950) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_0950",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_0950 FIND v(d_cell1_r100_0950) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_0950",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_0950 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_0950) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_0950_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0950_t0 FIND v(sn_cell1_r100_0950_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_0950_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0950_preread FIND v(sn_cell1_r100_0950_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_0950_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0950_sense FIND v(sn_cell1_r100_0950_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_0950_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_0950_end FIND v(sn_cell1_r100_0950_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_1000",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_1000 FIND v(d_cell1_r100_1000) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_1000",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_1000 FIND v(d_cell1_r100_1000) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_1000",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_1000 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_1000) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_1000_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1000_t0 FIND v(sn_cell1_r100_1000_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_1000_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1000_preread FIND v(sn_cell1_r100_1000_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_1000_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1000_sense FIND v(sn_cell1_r100_1000_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_1000_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1000_end FIND v(sn_cell1_r100_1000_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_1050",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_1050 FIND v(d_cell1_r100_1050) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_1050",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_1050 FIND v(d_cell1_r100_1050) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_1050",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_1050 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_1050) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_1050_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1050_t0 FIND v(sn_cell1_r100_1050_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_1050_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1050_preread FIND v(sn_cell1_r100_1050_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_1050_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1050_sense FIND v(sn_cell1_r100_1050_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_1050_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1050_end FIND v(sn_cell1_r100_1050_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_1100",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_1100 FIND v(d_cell1_r100_1100) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_1100",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_1100 FIND v(d_cell1_r100_1100) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_1100",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_1100 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_1100) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_1100_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1100_t0 FIND v(sn_cell1_r100_1100_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_1100_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1100_preread FIND v(sn_cell1_r100_1100_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_1100_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1100_sense FIND v(sn_cell1_r100_1100_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_1100_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1100_end FIND v(sn_cell1_r100_1100_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_1150",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_1150 FIND v(d_cell1_r100_1150) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_1150",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_1150 FIND v(d_cell1_r100_1150) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_1150",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_1150 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_1150) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_1150_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1150_t0 FIND v(sn_cell1_r100_1150_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_1150_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1150_preread FIND v(sn_cell1_r100_1150_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_1150_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1150_sense FIND v(sn_cell1_r100_1150_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_1150_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1150_end FIND v(sn_cell1_r100_1150_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r100_1200",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r100_1200 FIND v(d_cell1_r100_1200) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r100_1200",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r100_1200 FIND v(d_cell1_r100_1200) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r100_1200",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r100_1200 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r100_1200) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r100_1200_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1200_t0 FIND v(sn_cell1_r100_1200_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r100_1200_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1200_preread FIND v(sn_cell1_r100_1200_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r100_1200_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1200_sense FIND v(sn_cell1_r100_1200_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r100_1200_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r100_1200_end FIND v(sn_cell1_r100_1200_0) AT=40n"
+  },
+  {
+   "name": "din_cell0_r200_n100",
+   "unit": "V",
+   "spice": ".meas tran din_cell0_r200_n100 FIND v(d_cell0_r200_n100) AT=20n"
+  },
+  {
+   "name": "dend_cell0_r200_n100",
+   "unit": "V",
+   "spice": ".meas tran dend_cell0_r200_n100 FIND v(d_cell0_r200_n100) AT=40n"
+  },
+  {
+   "name": "tdec_cell0_r200_n100",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell0_r200_n100 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell0_r200_n100) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell0_r200_n100_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r200_n100_t0 FIND v(sn_cell0_r200_n100_0) AT=0"
+  },
+  {
+   "name": "vsn_cell0_r200_n100_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r200_n100_preread FIND v(sn_cell0_r200_n100_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell0_r200_n100_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r200_n100_sense FIND v(sn_cell0_r200_n100_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell0_r200_n100_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r200_n100_end FIND v(sn_cell0_r200_n100_0) AT=40n"
+  },
+  {
+   "name": "din_cell0_r200_0000",
+   "unit": "V",
+   "spice": ".meas tran din_cell0_r200_0000 FIND v(d_cell0_r200_0000) AT=20n"
+  },
+  {
+   "name": "dend_cell0_r200_0000",
+   "unit": "V",
+   "spice": ".meas tran dend_cell0_r200_0000 FIND v(d_cell0_r200_0000) AT=40n"
+  },
+  {
+   "name": "tdec_cell0_r200_0000",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell0_r200_0000 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell0_r200_0000) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell0_r200_0000_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r200_0000_t0 FIND v(sn_cell0_r200_0000_0) AT=0"
+  },
+  {
+   "name": "vsn_cell0_r200_0000_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r200_0000_preread FIND v(sn_cell0_r200_0000_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell0_r200_0000_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r200_0000_sense FIND v(sn_cell0_r200_0000_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell0_r200_0000_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell0_r200_0000_end FIND v(sn_cell0_r200_0000_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0300",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0300 FIND v(d_cell1_r200_0300) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0300",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0300 FIND v(d_cell1_r200_0300) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0300",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0300 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0300) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0300_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0300_t0 FIND v(sn_cell1_r200_0300_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0300_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0300_preread FIND v(sn_cell1_r200_0300_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0300_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0300_sense FIND v(sn_cell1_r200_0300_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0300_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0300_end FIND v(sn_cell1_r200_0300_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0350",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0350 FIND v(d_cell1_r200_0350) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0350",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0350 FIND v(d_cell1_r200_0350) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0350",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0350 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0350) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0350_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0350_t0 FIND v(sn_cell1_r200_0350_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0350_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0350_preread FIND v(sn_cell1_r200_0350_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0350_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0350_sense FIND v(sn_cell1_r200_0350_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0350_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0350_end FIND v(sn_cell1_r200_0350_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0400",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0400 FIND v(d_cell1_r200_0400) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0400",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0400 FIND v(d_cell1_r200_0400) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0400",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0400 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0400) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0400_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0400_t0 FIND v(sn_cell1_r200_0400_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0400_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0400_preread FIND v(sn_cell1_r200_0400_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0400_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0400_sense FIND v(sn_cell1_r200_0400_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0400_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0400_end FIND v(sn_cell1_r200_0400_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0450",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0450 FIND v(d_cell1_r200_0450) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0450",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0450 FIND v(d_cell1_r200_0450) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0450",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0450 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0450) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0450_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0450_t0 FIND v(sn_cell1_r200_0450_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0450_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0450_preread FIND v(sn_cell1_r200_0450_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0450_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0450_sense FIND v(sn_cell1_r200_0450_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0450_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0450_end FIND v(sn_cell1_r200_0450_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0500",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0500 FIND v(d_cell1_r200_0500) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0500",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0500 FIND v(d_cell1_r200_0500) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0500",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0500 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0500) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0500_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0500_t0 FIND v(sn_cell1_r200_0500_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0500_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0500_preread FIND v(sn_cell1_r200_0500_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0500_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0500_sense FIND v(sn_cell1_r200_0500_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0500_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0500_end FIND v(sn_cell1_r200_0500_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0550",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0550 FIND v(d_cell1_r200_0550) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0550",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0550 FIND v(d_cell1_r200_0550) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0550",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0550 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0550) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0550_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0550_t0 FIND v(sn_cell1_r200_0550_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0550_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0550_preread FIND v(sn_cell1_r200_0550_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0550_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0550_sense FIND v(sn_cell1_r200_0550_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0550_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0550_end FIND v(sn_cell1_r200_0550_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0600",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0600 FIND v(d_cell1_r200_0600) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0600",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0600 FIND v(d_cell1_r200_0600) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0600",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0600 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0600) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0600_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0600_t0 FIND v(sn_cell1_r200_0600_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0600_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0600_preread FIND v(sn_cell1_r200_0600_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0600_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0600_sense FIND v(sn_cell1_r200_0600_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0600_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0600_end FIND v(sn_cell1_r200_0600_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0650",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0650 FIND v(d_cell1_r200_0650) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0650",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0650 FIND v(d_cell1_r200_0650) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0650",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0650 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0650) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0650_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0650_t0 FIND v(sn_cell1_r200_0650_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0650_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0650_preread FIND v(sn_cell1_r200_0650_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0650_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0650_sense FIND v(sn_cell1_r200_0650_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0650_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0650_end FIND v(sn_cell1_r200_0650_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0700",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0700 FIND v(d_cell1_r200_0700) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0700",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0700 FIND v(d_cell1_r200_0700) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0700",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0700 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0700) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0700_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0700_t0 FIND v(sn_cell1_r200_0700_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0700_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0700_preread FIND v(sn_cell1_r200_0700_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0700_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0700_sense FIND v(sn_cell1_r200_0700_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0700_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0700_end FIND v(sn_cell1_r200_0700_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0750",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0750 FIND v(d_cell1_r200_0750) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0750",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0750 FIND v(d_cell1_r200_0750) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0750",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0750 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0750) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0750_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0750_t0 FIND v(sn_cell1_r200_0750_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0750_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0750_preread FIND v(sn_cell1_r200_0750_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0750_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0750_sense FIND v(sn_cell1_r200_0750_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0750_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0750_end FIND v(sn_cell1_r200_0750_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0800",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0800 FIND v(d_cell1_r200_0800) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0800",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0800 FIND v(d_cell1_r200_0800) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0800",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0800 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0800) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0800_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0800_t0 FIND v(sn_cell1_r200_0800_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0800_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0800_preread FIND v(sn_cell1_r200_0800_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0800_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0800_sense FIND v(sn_cell1_r200_0800_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0800_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0800_end FIND v(sn_cell1_r200_0800_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0850",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0850 FIND v(d_cell1_r200_0850) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0850",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0850 FIND v(d_cell1_r200_0850) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0850",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0850 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0850) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0850_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0850_t0 FIND v(sn_cell1_r200_0850_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0850_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0850_preread FIND v(sn_cell1_r200_0850_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0850_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0850_sense FIND v(sn_cell1_r200_0850_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0850_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0850_end FIND v(sn_cell1_r200_0850_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0900",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0900 FIND v(d_cell1_r200_0900) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0900",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0900 FIND v(d_cell1_r200_0900) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0900",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0900 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0900) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0900_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0900_t0 FIND v(sn_cell1_r200_0900_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0900_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0900_preread FIND v(sn_cell1_r200_0900_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0900_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0900_sense FIND v(sn_cell1_r200_0900_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0900_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0900_end FIND v(sn_cell1_r200_0900_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_0950",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_0950 FIND v(d_cell1_r200_0950) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_0950",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_0950 FIND v(d_cell1_r200_0950) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_0950",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_0950 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_0950) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_0950_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0950_t0 FIND v(sn_cell1_r200_0950_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_0950_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0950_preread FIND v(sn_cell1_r200_0950_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_0950_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0950_sense FIND v(sn_cell1_r200_0950_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_0950_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_0950_end FIND v(sn_cell1_r200_0950_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_1000",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_1000 FIND v(d_cell1_r200_1000) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_1000",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_1000 FIND v(d_cell1_r200_1000) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_1000",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_1000 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_1000) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_1000_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1000_t0 FIND v(sn_cell1_r200_1000_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_1000_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1000_preread FIND v(sn_cell1_r200_1000_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_1000_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1000_sense FIND v(sn_cell1_r200_1000_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_1000_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1000_end FIND v(sn_cell1_r200_1000_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_1050",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_1050 FIND v(d_cell1_r200_1050) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_1050",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_1050 FIND v(d_cell1_r200_1050) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_1050",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_1050 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_1050) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_1050_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1050_t0 FIND v(sn_cell1_r200_1050_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_1050_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1050_preread FIND v(sn_cell1_r200_1050_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_1050_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1050_sense FIND v(sn_cell1_r200_1050_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_1050_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1050_end FIND v(sn_cell1_r200_1050_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_1100",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_1100 FIND v(d_cell1_r200_1100) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_1100",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_1100 FIND v(d_cell1_r200_1100) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_1100",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_1100 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_1100) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_1100_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1100_t0 FIND v(sn_cell1_r200_1100_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_1100_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1100_preread FIND v(sn_cell1_r200_1100_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_1100_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1100_sense FIND v(sn_cell1_r200_1100_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_1100_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1100_end FIND v(sn_cell1_r200_1100_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_1150",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_1150 FIND v(d_cell1_r200_1150) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_1150",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_1150 FIND v(d_cell1_r200_1150) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_1150",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_1150 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_1150) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_1150_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1150_t0 FIND v(sn_cell1_r200_1150_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_1150_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1150_preread FIND v(sn_cell1_r200_1150_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_1150_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1150_sense FIND v(sn_cell1_r200_1150_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_1150_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1150_end FIND v(sn_cell1_r200_1150_0) AT=40n"
+  },
+  {
+   "name": "din_cell1_r200_1200",
+   "unit": "V",
+   "spice": ".meas tran din_cell1_r200_1200 FIND v(d_cell1_r200_1200) AT=20n"
+  },
+  {
+   "name": "dend_cell1_r200_1200",
+   "unit": "V",
+   "spice": ".meas tran dend_cell1_r200_1200 FIND v(d_cell1_r200_1200) AT=40n"
+  },
+  {
+   "name": "tdec_cell1_r200_1200",
+   "unit": "s",
+   "spice": ".meas tran tdec_cell1_r200_1200 TRIG v(en) VAL=0.9 RISE=1 TARG v(dabs_cell1_r200_1200) VAL=0.9 RISE=1"
+  },
+  {
+   "name": "vsn_cell1_r200_1200_t0",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1200_t0 FIND v(sn_cell1_r200_1200_0) AT=0"
+  },
+  {
+   "name": "vsn_cell1_r200_1200_preread",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1200_preread FIND v(sn_cell1_r200_1200_0) AT=9.5n"
+  },
+  {
+   "name": "vsn_cell1_r200_1200_sense",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1200_sense FIND v(sn_cell1_r200_1200_0) AT=20n"
+  },
+  {
+   "name": "vsn_cell1_r200_1200_end",
+   "unit": "V",
+   "spice": ".meas tran vsn_cell1_r200_1200_end FIND v(sn_cell1_r200_1200_0) AT=40n"
+  }
+ ],
+ "options": {
+  "timeout_s": 900,
+  "keep_artifacts": false,
+  "waveforms": false
+ },
+ "batch": {
+  "capacity_wait_s": 600
+ }
+}

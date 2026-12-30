@@ -40,7 +40,8 @@ The operator ruling on [#24](https://github.com/2AMLogic/sky130-gcedram/issues/2
 (2026-10-08, outcome C) is that the block carries a restricted
 operating-temperature range. The one canonical wording of that restriction is
 [`spec/operating-range-decision-PROPOSED.md`](spec/operating-range-decision-PROPOSED.md);
-it is **proposed, not ratified**, and this README does not restate it. This
+its status changes from proposed to ratified only on the operator's merge
+of [PR #390](https://github.com/2AMLogic/sky130-gcedram/pull/390). This
 macro is not a drop-in SRAM replacement.
 
 **Built agent-native.** Every specification, decision record, testbench, and
@@ -92,7 +93,7 @@ chain and rationale: [`spec/retention-refresh-budget.md`](spec/retention-refresh
 | Refresh budget | Refresh interval ≤ **~5.03 µs** (worst case, 2x margin assumption); bandwidth-overhead formula ratified, numeric percentage pending array/periphery design. See [`spec/retention-refresh-budget.md`](spec/retention-refresh-budget.md) § 7. |
 | Supply | sky130 standard 1.8 V core; boosted wordline is a design decision to record |
 | Density vs SRAM | Must beat a 6T SRAM bitcell on area to justify existing. Comparison against public [OpenRAM](https://openram.org/)/sky130 SRAM cell data performed: see [`spec/density-vs-sram.md`](spec/density-vs-sram.md) (decision issue #100) |
-| Temperature range | **Restricted (outcome C, #24, 2026-10-08); not the full model-corner range.** Wording lives only in [`spec/operating-range-decision-PROPOSED.md`](spec/operating-range-decision-PROPOSED.md) — proposed, not ratified. Evidence: [`sim/loaded-column/cold-corner/`](sim/loaded-column/cold-corner/README.md). Retention claims at worst case, never typical. |
+| Temperature range | **Restricted (outcome C, #24, 2026-10-08); not the full model-corner range.** The [operating-range record](spec/operating-range-decision-PROPOSED.md) gives the claim and its ratification status. Evidence: [`sim/loaded-column/cold-corner/`](sim/loaded-column/cold-corner/README.md). Retention claims at worst case, never typical. |
 
 Maturity ladder: retention study → spec ratified → bitcell + array simulated
 across PVT → sense/refresh periphery → layout DRC/LVS-clean → post-layout
@@ -100,7 +101,7 @@ re-verification → shuttle seat → measured silicon. **Current position: the
 bitcell is simulated across PVT (write/read/hold) and laid out DRC-clean
 with a matching LVS, but its loaded-column read does not hold over the full
 temperature range, so any operating-range claim is restricted as described
-in the proposed (not ratified)
+in the
 [operating-range record](spec/operating-range-decision-PROPOSED.md). The open
 frontier is the macro: array, sense amplifier and refresh-controller design
 ([#24](https://github.com/2AMLogic/sky130-gcedram/issues/24)), then
@@ -115,6 +116,25 @@ sim/           testbenches + PVT corner results (ngspice)
 layout/        GDS + DRC/LVS reports (klayout-tools driven)
 measurements/  silicon characterization (empty until tape-out)
 ```
+
+## Reproducing the digital regressions
+
+The digital partition (refresh scheduler, SPI control, phase sequencer and
+their integration benches) is checked by behavioral Verilog regressions under
+`digital/`. From a clean checkout:
+
+```
+digital/ci/install_iverilog.sh "$HOME/iverilog" /tmp/iverilog-build   # pinned Icarus Verilog v13_0
+export PATH="$HOME/iverilog/bin:$PATH"
+digital/ci/run_digital_regressions.sh /tmp/digital-logs               # 14 suites, serial
+```
+
+The driver runs every suite even after a failure and exits non-zero if any
+failed; per-suite logs and `summary.txt` land in the log directory. An uncached
+run takes about 17 minutes (CI measured 16m38s, see
+`.github/workflows/digital-regressions.yml`). This is **behavioral regression
+only**: it is not CDC, synthesis, timing or macro signoff evidence. Pin,
+suite list and scope are in [digital/ci/README.md](digital/ci/README.md).
 
 ## License
 

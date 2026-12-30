@@ -1,0 +1,2451 @@
+{
+  "run_id": "worker-probe",
+  "backend": "batch",
+  "generated_utc": "2026-12-25T23:34:59+00:00",
+  "repo_git_sha": "ae996aff",
+  "pdk_open_pdks_commit": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+  "client_klt_version": "0.10.0",
+  "local_preflight": "preflight_20261220T232457Z",
+  "local_receipt_sha256": "4aa40af5836e729ac30abd1664b36038adb6bccc2f29ce7568ed00290c266d3d",
+  "harness_sha256": {
+    "gen_column_requests.py": "795c0b4a217698949d4644f035f54b1fbbb61783bab7349048036a700295e0f0",
+    "gen_variant_requests.py": "32407ae6b4d30b8cf3f1d22a2595bb5268764f10d565764ef4b0bf57afe342f9",
+    "reduce_column_results.py": "cd3e18601ed2fb4b2d66d9f320b7267ac4d89fad7049f64489c4fe2edf1fad78",
+    "reduce_variant_results.py": "1ba1dd27a093f87a3fd48b4f2b250ce99dc7ed039b3188c9fa4567a7f65dc31b",
+    "run_loaded_column.py": "be84a9fabff5e6a4d5d6f2986b7b5da06b6fca33336e1308db8fd4d91d4c717f",
+    "run_variants.py": "60474f85ddc1e9dfa24e89dd20bae8e6d1ba91eed0ba38666632a439d58a1062",
+    "variants.py": "70142d818d55805a22e5c87e5cbf1f5e9ffce77ada3ad307e58dd0827e57e234",
+    "klt/probes/attr_force_sn1_0p9_fresh_sel1.spice": "ae2387fd903724df0c97168d7a353c95d0eeeb0707a9341204ae92485c6dd40f",
+    "klt/probes/baseline_refresh_bound_sel0.spice": "294a11ded88b4f36fecedb938c527be40b74a94b1de491abfdc3079505428af4",
+    "klt/probes/rem_wr_lvt_fresh_sel0.spice": "a5f3d86a3961596a9192ceeaaf11f9ecac0bc623abac4ada6b87bcf4d44dcbf1",
+    "klt/probes/request_attr_force_sn1_0p9_fresh_sel1_fs_-40.json": "32b61b87fdbef5e80b2fa044fd2670d546e8f73adc086d848f4741f29671fe6e",
+    "klt/probes/request_baseline_refresh_bound_sel0_ss_-40.json": "20288815b30f6deff748c8e38a52cdb673aa9f511a3ef979ff5f4208b10657ba",
+    "klt/probes/request_rem_wr_lvt_fresh_sel0_ss_-40.json": "37b13999273bb3086cc3f64a2ad7c3b481ed946489a3ecef613fda2a14efa954"
+  },
+  "probes": [
+    {
+      "variant_id": "baseline",
+      "variant_sha": "2142923eb0404b3c",
+      "corner": "ss",
+      "temp_c": -40,
+      "age": "refresh_bound",
+      "sel_row": 0,
+      "job_id": "klt-sim-3cf0ed0afec1",
+      "region": "us-east-1",
+      "instance_id": "i-0a512d29f973e6ce9",
+      "instance_type": "m6i.4xlarge",
+      "ami_id": "ami-001472b34c8e75632",
+      "client_submitted_at": "2026-12-24T13:38:03.239430Z",
+      "client_launched_at": "2026-12-24T13:44:58.539402Z",
+      "client_status_terminal_at": "2026-12-24T13:45:29.921054Z",
+      "client_klt_version": "0.10.0",
+      "runner_klt_version": "0.10.0",
+      "ngspice_version": "** ngspice-47 : Circuit level simulation program",
+      "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "worker_pdk_stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+      "worker_cpu": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "runtime_s": 6.179,
+      "cases": 16,
+      "vectors": 145,
+      "timepoints": 10331,
+      "tstop_s": 5.075945e-06,
+      "files": {
+        "waveform": {
+          "name": "waveform.raw.json",
+          "bytes": 32217308,
+          "sha256": "365f5309acfbf6d15af7811287170da20f5d5b8eee554938ca750f8c35b06175"
+        },
+        "raw": {
+          "name": "waveform.raw",
+          "bytes": 34913349,
+          "sha256": "3fe6381ca6337d651747ffd96231da3181b329244b8c16fa6352c89661bd9a32"
+        }
+      },
+      "report": {
+        "name": "report_baseline_refresh_bound_sel0_ss_-40.json.gz",
+        "bytes": 24335,
+        "sha256": "eaa3462eb116e6a5b02cec0d34a1efde2c2c4393cb441bd21273eee430586219"
+      },
+      "checks": {
+        "report_pass": true,
+        "client_pin": true,
+        "runner_recorded": true,
+        "engine": true,
+        "pdk_stamp_comparison_match": true,
+        "worker_stamp_names_pin": true,
+        "models_library": true,
+        "deck_is_committed_probe": true,
+        "cases": true,
+        "vectors": true,
+        "timepoints": true,
+        "tstop": true,
+        "waveform_bytes": true,
+        "raw_bytes": true,
+        "waveform_identical_to_local": true,
+        "raw_identical_to_local_modulo_date": true,
+        "control_comparison_matches_local": true,
+        "absolute_threshold_reproduces_phase2": true,
+        "matches_local_phase2_comparisons": true
+      },
+      "case_rows": [
+        {
+          "pattern_rows3210": "0000",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989618e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.370817e-01",
+          "worst_control_rel_diff": 0.005109524671694777,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0001",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "7.514844e-01",
+          "latency_s": "6.309895e-09",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.441739e-01",
+          "worst_control_rel_diff": 5.51484308923227e-05,
+          "worst_control_field": "latency_s"
+        },
+        {
+          "pattern_rows3210": "0010",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989616e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.370803e-01",
+          "worst_control_rel_diff": 0.005232958441354614,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0011",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "7.514704e-01",
+          "latency_s": "6.309184e-09",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.441744e-01",
+          "worst_control_rel_diff": 5.515464538404165e-05,
+          "worst_control_field": "latency_s"
+        },
+        {
+          "pattern_rows3210": "0100",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989616e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.370803e-01",
+          "worst_control_rel_diff": 0.005232958441354614,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0101",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "7.514704e-01",
+          "latency_s": "6.309184e-09",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.441744e-01",
+          "worst_control_rel_diff": 5.515464538404165e-05,
+          "worst_control_field": "latency_s"
+        },
+        {
+          "pattern_rows3210": "0110",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989615e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.370788e-01",
+          "worst_control_rel_diff": 0.005373110060505825,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0111",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "7.514565e-01",
+          "latency_s": "6.308473e-09",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.441750e-01",
+          "worst_control_rel_diff": 5.5002361772846814e-05,
+          "worst_control_field": "latency_s"
+        },
+        {
+          "pattern_rows3210": "1000",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989616e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.370803e-01",
+          "worst_control_rel_diff": 0.005248584256448772,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1001",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "7.514705e-01",
+          "latency_s": "6.309186e-09",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.441744e-01",
+          "worst_control_rel_diff": 5.5154627901219043e-05,
+          "worst_control_field": "latency_s"
+        },
+        {
+          "pattern_rows3210": "1010",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989615e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.370788e-01",
+          "worst_control_rel_diff": 0.0050475660719125825,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1011",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "7.514565e-01",
+          "latency_s": "6.308475e-09",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.441750e-01",
+          "worst_control_rel_diff": 5.516084378973545e-05,
+          "worst_control_field": "latency_s"
+        },
+        {
+          "pattern_rows3210": "1100",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989615e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.370788e-01",
+          "worst_control_rel_diff": 0.0050475660719125825,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1101",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "7.514565e-01",
+          "latency_s": "6.308475e-09",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.441750e-01",
+          "worst_control_rel_diff": 5.516084378973545e-05,
+          "worst_control_field": "latency_s"
+        },
+        {
+          "pattern_rows3210": "1110",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989613e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.370774e-01",
+          "worst_control_rel_diff": 0.005497255847793954,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1111",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "7.514425e-01",
+          "latency_s": "6.307764e-09",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.441756e-01",
+          "worst_control_rel_diff": 5.50085437621138e-05,
+          "worst_control_field": "latency_s"
+        }
+      ],
+      "control_worst_by_field": {
+        "v_sn_r0_wl_off_v": {
+          "field": "v_sn_r0_wl_off_v",
+          "abs_diff": 2.700000000053354e-09,
+          "rel_diff": 4.793449378695024e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1110"
+          ]
+        },
+        "v_sn_r1_wl_off_v": {
+          "field": "v_sn_r1_wl_off_v",
+          "abs_diff": 2.699999999944934e-09,
+          "rel_diff": 4.793518310964647e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1101"
+          ]
+        },
+        "v_sn_r2_wl_off_v": {
+          "field": "v_sn_r2_wl_off_v",
+          "abs_diff": 2.6000000000192536e-09,
+          "rel_diff": 4.616046157655116e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1011"
+          ]
+        },
+        "v_sn_r3_wl_off_v": {
+          "field": "v_sn_r3_wl_off_v",
+          "abs_diff": 2.6000000000192536e-09,
+          "rel_diff": 4.616110901743511e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0101"
+          ]
+        },
+        "v_sn_r0_after_write_v": {
+          "field": "v_sn_r0_after_write_v",
+          "abs_diff": 2.5999999999637424e-06,
+          "rel_diff": 2.881561398385996e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0001"
+          ]
+        },
+        "v_sn_r1_after_write_v": {
+          "field": "v_sn_r1_after_write_v",
+          "abs_diff": 2.700000000022129e-06,
+          "rel_diff": 2.992316728105722e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1110"
+          ]
+        },
+        "v_sn_r2_after_write_v": {
+          "field": "v_sn_r2_after_write_v",
+          "abs_diff": 2.5999999999637424e-06,
+          "rel_diff": 2.8814426008474353e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0100"
+          ]
+        },
+        "v_sn_r3_after_write_v": {
+          "field": "v_sn_r3_after_write_v",
+          "abs_diff": 2.5999999999637424e-06,
+          "rel_diff": 2.881382247785954e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1000"
+          ]
+        },
+        "v_sn_r0_preread_v": {
+          "field": "v_sn_r0_preread_v",
+          "abs_diff": 2.5999999999637424e-06,
+          "rel_diff": 2.8922799263800654e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0001"
+          ]
+        },
+        "v_sn_r1_preread_v": {
+          "field": "v_sn_r1_preread_v",
+          "abs_diff": 2.6000000000747647e-06,
+          "rel_diff": 2.8922204055212986e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0010"
+          ]
+        },
+        "v_sn_r2_preread_v": {
+          "field": "v_sn_r2_preread_v",
+          "abs_diff": 2.5999999999637424e-06,
+          "rel_diff": 2.8921605651501353e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0100"
+          ]
+        },
+        "v_sn_r3_preread_v": {
+          "field": "v_sn_r3_preread_v",
+          "abs_diff": 2.6000000000747647e-06,
+          "rel_diff": 2.892101049203943e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1000"
+          ]
+        },
+        "v_rbl_preread_float_v": {
+          "field": null,
+          "abs_diff": 0.0,
+          "rel_diff": 0.0,
+          "key": null
+        },
+        "i_into_rbl_r0_preread_a": {
+          "field": "i_into_rbl_r0_preread_a",
+          "abs_diff": 3.0000000001162085e-18,
+          "rel_diff": 1.6065874369768998e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0101"
+          ]
+        },
+        "i_into_rbl_r1_preread_a": {
+          "field": "i_into_rbl_r1_preread_a",
+          "abs_diff": 3.0000000001162085e-18,
+          "rel_diff": 1.6421358933773254e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1100"
+          ]
+        },
+        "i_into_rbl_r2_preread_a": {
+          "field": "i_into_rbl_r2_preread_a",
+          "abs_diff": 1.99999999994284e-18,
+          "rel_diff": 1.0451515939830832e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1101"
+          ]
+        },
+        "i_into_rbl_r3_preread_a": {
+          "field": "i_into_rbl_r3_preread_a",
+          "abs_diff": 1.99999999994284e-18,
+          "rel_diff": 1.116003546627376e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0110"
+          ]
+        },
+        "i_desel_sum_preread_a": {
+          "field": "i_desel_sum_preread_a",
+          "abs_diff": 3.99999999988568e-18,
+          "rel_diff": 7.074412204573749e-07,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1100"
+          ]
+        },
+        "i_into_rbl_r0_sense_a": {
+          "field": "i_into_rbl_r0_sense_a",
+          "abs_diff": 6.0000000000068035e-12,
+          "rel_diff": 1.65441434973018e-05,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1001"
+          ]
+        },
+        "i_into_rbl_r1_sense_a": {
+          "field": "i_into_rbl_r1_sense_a",
+          "abs_diff": 2.819999999999376e-15,
+          "rel_diff": 4.1908713014622665e-05,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0001"
+          ]
+        },
+        "i_into_rbl_r2_sense_a": {
+          "field": "i_into_rbl_r2_sense_a",
+          "abs_diff": 2.829999999992224e-15,
+          "rel_diff": 4.205732547201507e-05,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0001"
+          ]
+        },
+        "i_into_rbl_r3_sense_a": {
+          "field": "i_into_rbl_r3_sense_a",
+          "abs_diff": 2.8300000000051487e-15,
+          "rel_diff": 4.2054438058421616e-05,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0011"
+          ]
+        },
+        "i_desel_sum_sense_a": {
+          "field": "i_desel_sum_sense_a",
+          "abs_diff": 9.599999999984126e-15,
+          "rel_diff": 4.210216089333824e-05,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1111"
+          ]
+        },
+        "v_rbl_sense_v": {
+          "field": "v_rbl_sense_v",
+          "abs_diff": 6.900000000031881e-06,
+          "rel_diff": 9.182254986206497e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1111"
+          ]
+        },
+        "v_rbl_end_v": {
+          "field": "v_rbl_end_v",
+          "abs_diff": 1.0300000000018628e-05,
+          "rel_diff": 1.58377793157966e-05,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1111"
+          ]
+        },
+        "dv_rbl_sense_v": {
+          "field": "dv_rbl_sense_v",
+          "abs_diff": 6.900000000004125e-06,
+          "rel_diff": 4.6459922257091195e-05,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0001"
+          ]
+        },
+        "latency_s": {
+          "field": "latency_s",
+          "abs_diff": 3.480000000000902e-13,
+          "rel_diff": 5.516084378973545e-05,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1011"
+          ]
+        },
+        "dv_sn_sel_read_disturb_v": {
+          "field": "dv_sn_sel_read_disturb_v",
+          "abs_diff": 1.5352999999999648e-08,
+          "rel_diff": 0.005497255847793954,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1110"
+          ]
+        },
+        "dv_sn_unsel_worst_signed_v": {
+          "field": "dv_sn_unsel_worst_signed_v",
+          "abs_diff": 5.48000000000092e-10,
+          "rel_diff": 0.0003446837872194598,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0000"
+          ]
+        },
+        "status": {
+          "field": null,
+          "abs_diff": 0.0,
+          "rel_diff": 0.0,
+          "key": null
+        },
+        "v_sn_sel_sense_v": {
+          "field": "v_sn_sel_sense_v",
+          "abs_diff": 1.900000000110147e-06,
+          "rel_diff": 2.5531666726152942e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "0001"
+          ]
+        }
+      },
+      "local_worst_by_field": {
+        "v_sn_r0_wl_off_v": {
+          "worker_abs_diff": 2.700000000053354e-09,
+          "local_abs_diff": 2.700000000053354e-09,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_wl_off_v": {
+          "worker_abs_diff": 2.699999999944934e-09,
+          "local_abs_diff": 2.699999999944934e-09,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_wl_off_v": {
+          "worker_abs_diff": 2.6000000000192536e-09,
+          "local_abs_diff": 2.6000000000192536e-09,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_wl_off_v": {
+          "worker_abs_diff": 2.6000000000192536e-09,
+          "local_abs_diff": 2.6000000000192536e-09,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r0_after_write_v": {
+          "worker_abs_diff": 2.5999999999637424e-06,
+          "local_abs_diff": 2.5999999999637424e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_after_write_v": {
+          "worker_abs_diff": 2.700000000022129e-06,
+          "local_abs_diff": 2.700000000022129e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_after_write_v": {
+          "worker_abs_diff": 2.5999999999637424e-06,
+          "local_abs_diff": 2.5999999999637424e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_after_write_v": {
+          "worker_abs_diff": 2.5999999999637424e-06,
+          "local_abs_diff": 2.5999999999637424e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r0_preread_v": {
+          "worker_abs_diff": 2.5999999999637424e-06,
+          "local_abs_diff": 2.5999999999637424e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_preread_v": {
+          "worker_abs_diff": 2.6000000000747647e-06,
+          "local_abs_diff": 2.6000000000747647e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_preread_v": {
+          "worker_abs_diff": 2.5999999999637424e-06,
+          "local_abs_diff": 2.5999999999637424e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_preread_v": {
+          "worker_abs_diff": 2.6000000000747647e-06,
+          "local_abs_diff": 2.6000000000747647e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_preread_float_v": {
+          "worker_abs_diff": 0.0,
+          "local_abs_diff": 0.0,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r0_preread_a": {
+          "worker_abs_diff": 3.0000000001162085e-18,
+          "local_abs_diff": 3.0000000001162085e-18,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r1_preread_a": {
+          "worker_abs_diff": 3.0000000001162085e-18,
+          "local_abs_diff": 3.0000000001162085e-18,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r2_preread_a": {
+          "worker_abs_diff": 1.99999999994284e-18,
+          "local_abs_diff": 1.99999999994284e-18,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r3_preread_a": {
+          "worker_abs_diff": 1.99999999994284e-18,
+          "local_abs_diff": 1.99999999994284e-18,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_desel_sum_preread_a": {
+          "worker_abs_diff": 3.99999999988568e-18,
+          "local_abs_diff": 3.99999999988568e-18,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r0_sense_a": {
+          "worker_abs_diff": 6.0000000000068035e-12,
+          "local_abs_diff": 6.0000000000068035e-12,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r1_sense_a": {
+          "worker_abs_diff": 2.819999999999376e-15,
+          "local_abs_diff": 2.819999999999376e-15,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r2_sense_a": {
+          "worker_abs_diff": 2.829999999992224e-15,
+          "local_abs_diff": 2.829999999992224e-15,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r3_sense_a": {
+          "worker_abs_diff": 2.8300000000051487e-15,
+          "local_abs_diff": 2.8300000000051487e-15,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_desel_sum_sense_a": {
+          "worker_abs_diff": 9.599999999984126e-15,
+          "local_abs_diff": 9.599999999984126e-15,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_sense_v": {
+          "worker_abs_diff": 6.900000000031881e-06,
+          "local_abs_diff": 6.900000000031881e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_end_v": {
+          "worker_abs_diff": 1.0300000000018628e-05,
+          "local_abs_diff": 1.0300000000018628e-05,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_rbl_sense_v": {
+          "worker_abs_diff": 6.900000000004125e-06,
+          "local_abs_diff": 6.900000000004125e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "latency_s": {
+          "worker_abs_diff": 3.480000000000902e-13,
+          "local_abs_diff": 3.480000000000902e-13,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_sn_sel_read_disturb_v": {
+          "worker_abs_diff": 1.5352999999999648e-08,
+          "local_abs_diff": 1.5352999999999648e-08,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_sn_unsel_worst_signed_v": {
+          "worker_abs_diff": 5.48000000000092e-10,
+          "local_abs_diff": 5.48000000000092e-10,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "status": {
+          "worker_abs_diff": 0.0,
+          "local_abs_diff": 0.0,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_sel_sense_v": {
+          "worker_abs_diff": 1.900000000110147e-06,
+          "local_abs_diff": 1.900000000110147e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        }
+      },
+      "phase2_reference_run": "20261114T091445Z",
+      "absolute_threshold_vs_phase2": {
+        "n_compared": 16,
+        "n_bit_identical": 15,
+        "missing_reference": 0,
+        "rel_tol": 2e-06,
+        "worst": {
+          "field": "dv_sn_sel_read_disturb_v",
+          "abs_diff": 1.000000000239362e-12,
+          "rel_diff": 3.565672558011217e-07,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1100"
+          ]
+        },
+        "ok": true
+      },
+      "waveform_vs_phase2": {
+        "n_compared": 16,
+        "n_bit_identical": 7,
+        "missing_reference": 0,
+        "rel_tol": 2e-06,
+        "worst": {
+          "field": "latency_s",
+          "abs_diff": 4.3000000000472275e-14,
+          "rel_diff": 6.816995689831178e-06,
+          "key": [
+            "ss",
+            "-40",
+            "refresh_bound",
+            "0",
+            "1111"
+          ]
+        },
+        "ok": false
+      },
+      "ok": true,
+      "failed_checks": []
+    },
+    {
+      "variant_id": "attr_force_sn1_0p9",
+      "variant_sha": "fdae1f1c354a71f5",
+      "corner": "fs",
+      "temp_c": -40,
+      "age": "fresh",
+      "sel_row": 1,
+      "job_id": "klt-sim-02b1dba8b1a8",
+      "region": "us-east-1",
+      "instance_id": "i-0383495663df8395e",
+      "instance_type": "m6i.4xlarge",
+      "ami_id": "ami-001472b34c8e75632",
+      "client_submitted_at": "2026-12-24T12:57:46.405914Z",
+      "client_launched_at": "2026-12-24T13:06:08.598117Z",
+      "client_status_terminal_at": "2026-12-24T13:06:40.288874Z",
+      "client_klt_version": "0.10.0",
+      "runner_klt_version": "0.10.0",
+      "ngspice_version": "** ngspice-47 : Circuit level simulation program",
+      "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "worker_pdk_stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+      "worker_cpu": "Intel(R) Xeon(R) Platinum 8375C CPU @ 2.90GHz",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "runtime_s": 3.922,
+      "cases": 16,
+      "vectors": 145,
+      "timepoints": 450,
+      "tstop_s": 1.35e-07,
+      "files": {
+        "waveform": {
+          "name": "waveform.raw.json",
+          "bytes": 1446694,
+          "sha256": "65d6d949aacfda1eb5f7c536a6964c4033ff49356a2e6f9ca7bd4cc20f19bdb9"
+        },
+        "raw": {
+          "name": "waveform.raw",
+          "bytes": 1520033,
+          "sha256": "8b10ce6a8008b8e41c809dedb0c4e6adca7444793e8b0e119cb50358308a820b"
+        }
+      },
+      "report": {
+        "name": "report_attr_force_sn1_0p9_fresh_sel1_fs_-40.json.gz",
+        "bytes": 24337,
+        "sha256": "c6dfd9204d5afef11932d684853ebd6f6e1d4b7e0f551ec0de6c774a39973622"
+      },
+      "checks": {
+        "report_pass": true,
+        "client_pin": true,
+        "runner_recorded": true,
+        "engine": true,
+        "pdk_stamp_comparison_match": true,
+        "worker_stamp_names_pin": true,
+        "models_library": true,
+        "deck_is_committed_probe": true,
+        "cases": true,
+        "vectors": true,
+        "timepoints": true,
+        "tstop": true,
+        "waveform_bytes": true,
+        "raw_bytes": true,
+        "waveform_identical_to_local": true,
+        "raw_identical_to_local_modulo_date": true,
+        "control_comparison_matches_local": true
+      },
+      "case_rows": [
+        {
+          "pattern_rows3210": "0000",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.988915e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-1.217569e-01",
+          "worst_control_rel_diff": 0.01933398228239088,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0001",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.988914e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-1.217567e-01",
+          "worst_control_rel_diff": 0.01960219759135817,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0010",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "8.404970e-01",
+          "latency_s": "1.795214e-08",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.519541e-01",
+          "worst_control_rel_diff": 0.0010661147521027082,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0011",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "8.404931e-01",
+          "latency_s": "1.795088e-08",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.519539e-01",
+          "worst_control_rel_diff": 0.001065930610828049,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0100",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.988914e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-1.217567e-01",
+          "worst_control_rel_diff": 0.01960231934969,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0101",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.988912e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-1.217565e-01",
+          "worst_control_rel_diff": 0.01987879080734767,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0110",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "8.404931e-01",
+          "latency_s": "1.795088e-08",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.519539e-01",
+          "worst_control_rel_diff": 0.001065930610828049,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0111",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "8.404893e-01",
+          "latency_s": "1.794961e-08",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.519536e-01",
+          "worst_control_rel_diff": 0.0010659869110806687,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1000",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.988914e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-1.217563e-01",
+          "worst_control_rel_diff": 0.03218076685108893,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1001",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.988912e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-1.217561e-01",
+          "worst_control_rel_diff": 0.032929788061562826,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1010",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "8.404931e-01",
+          "latency_s": "1.795088e-08",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.519539e-01",
+          "worst_control_rel_diff": 0.0010658963795245546,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1011",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "8.404893e-01",
+          "latency_s": "1.794961e-08",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.519536e-01",
+          "worst_control_rel_diff": 0.0010659526800236379,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1100",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.988912e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-1.217561e-01",
+          "worst_control_rel_diff": 0.032929582190159484,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1101",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.988911e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-1.217559e-01",
+          "worst_control_rel_diff": 0.03371417599084942,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1110",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "8.404893e-01",
+          "latency_s": "1.794961e-08",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.519536e-01",
+          "worst_control_rel_diff": 0.0010659526800236379,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1111",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "8.404854e-01",
+          "latency_s": "1.794835e-08",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "7.519533e-01",
+          "worst_control_rel_diff": 0.001065888711020238,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        }
+      ],
+      "control_worst_by_field": {
+        "v_sn_r0_wl_off_v": {
+          "field": "v_sn_r0_wl_off_v",
+          "abs_diff": 5.740000000001549e-15,
+          "rel_diff": 0.00022035868558737293,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1110"
+          ]
+        },
+        "v_sn_r1_wl_off_v": {
+          "field": "v_sn_r1_wl_off_v",
+          "abs_diff": 7.790000000001686e-11,
+          "rel_diff": 0.00032936530586797426,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1101"
+          ]
+        },
+        "v_sn_r2_wl_off_v": {
+          "field": "v_sn_r2_wl_off_v",
+          "abs_diff": 7.78999999999904e-11,
+          "rel_diff": 0.00032938299250575637,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1001"
+          ]
+        },
+        "v_sn_r3_wl_off_v": {
+          "field": "v_sn_r3_wl_off_v",
+          "abs_diff": 7.78999999999904e-11,
+          "rel_diff": 0.0003293877278335184,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0001"
+          ]
+        },
+        "v_sn_r0_after_write_v": {
+          "field": "v_sn_r0_after_write_v",
+          "abs_diff": 7.790000000001686e-11,
+          "rel_diff": 0.00032938313177827085,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0010"
+          ]
+        },
+        "v_sn_r1_after_write_v": {
+          "field": "v_sn_r1_after_write_v",
+          "abs_diff": 1.5580000000003373e-10,
+          "rel_diff": 0.0003294231078258788,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0101"
+          ]
+        },
+        "v_sn_r2_after_write_v": {
+          "field": "v_sn_r2_after_write_v",
+          "abs_diff": 7.78999999999904e-11,
+          "rel_diff": 0.00032938856349372766,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0001"
+          ]
+        },
+        "v_sn_r3_after_write_v": {
+          "field": "v_sn_r3_after_write_v",
+          "abs_diff": 7.800000000000904e-11,
+          "rel_diff": 0.0003298003819765319,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0100"
+          ]
+        },
+        "v_sn_r0_preread_v": {
+          "field": "v_sn_r0_preread_v",
+          "abs_diff": 7.78999999999904e-11,
+          "rel_diff": 0.0003293848030561768,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0010"
+          ]
+        },
+        "v_sn_r1_preread_v": {
+          "field": "v_sn_r1_preread_v",
+          "abs_diff": 1.557999999999808e-10,
+          "rel_diff": 0.0003294248491633408,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0101"
+          ]
+        },
+        "v_sn_r2_preread_v": {
+          "field": "v_sn_r2_preread_v",
+          "abs_diff": 7.790000000001686e-11,
+          "rel_diff": 0.00032939023482697865,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0001"
+          ]
+        },
+        "v_sn_r3_preread_v": {
+          "field": "v_sn_r3_preread_v",
+          "abs_diff": 1.557999999999808e-10,
+          "rel_diff": 0.0003294248491633408,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0101"
+          ]
+        },
+        "v_rbl_preread_float_v": {
+          "field": null,
+          "abs_diff": 0.0,
+          "rel_diff": 0.0,
+          "key": null
+        },
+        "i_into_rbl_r0_preread_a": {
+          "field": "i_into_rbl_r0_preread_a",
+          "abs_diff": 9.9999999997142e-19,
+          "rel_diff": 5.55555246897874e-07,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0000"
+          ]
+        },
+        "i_into_rbl_r1_preread_a": {
+          "field": "i_into_rbl_r1_preread_a",
+          "abs_diff": 9.9999999997142e-19,
+          "rel_diff": 5.555555555396778e-07,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0001"
+          ]
+        },
+        "i_into_rbl_r2_preread_a": {
+          "field": "i_into_rbl_r2_preread_a",
+          "abs_diff": 9.9999999997142e-19,
+          "rel_diff": 5.55555246897874e-07,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0000"
+          ]
+        },
+        "i_into_rbl_r3_preread_a": {
+          "field": "i_into_rbl_r3_preread_a",
+          "abs_diff": 9.9999999997142e-19,
+          "rel_diff": 5.555555555396778e-07,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0001"
+          ]
+        },
+        "i_desel_sum_preread_a": {
+          "field": "i_desel_sum_preread_a",
+          "abs_diff": 3.0000000001162085e-18,
+          "rel_diff": 5.417919334976062e-07,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0111"
+          ]
+        },
+        "i_into_rbl_r0_sense_a": {
+          "field": "i_into_rbl_r0_sense_a",
+          "abs_diff": 1.8649999999999724e-14,
+          "rel_diff": 0.0005755728724635359,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0011"
+          ]
+        },
+        "i_into_rbl_r1_sense_a": {
+          "field": "i_into_rbl_r1_sense_a",
+          "abs_diff": 4.170000000001817e-11,
+          "rel_diff": 0.00014298626646062757,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1111"
+          ]
+        },
+        "i_into_rbl_r2_sense_a": {
+          "field": "i_into_rbl_r2_sense_a",
+          "abs_diff": 1.8649999999999724e-14,
+          "rel_diff": 0.0005755419661130681,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0111"
+          ]
+        },
+        "i_into_rbl_r3_sense_a": {
+          "field": "i_into_rbl_r3_sense_a",
+          "abs_diff": 1.8649999999999724e-14,
+          "rel_diff": 0.000575571096146597,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1010"
+          ]
+        },
+        "i_desel_sum_sense_a": {
+          "field": "i_desel_sum_sense_a",
+          "abs_diff": 5.594999999999917e-14,
+          "rel_diff": 0.000575509346343779,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1111"
+          ]
+        },
+        "v_rbl_sense_v": {
+          "field": "v_rbl_sense_v",
+          "abs_diff": 1.3800000000063761e-05,
+          "rel_diff": 1.64190835439423e-05,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1111"
+          ]
+        },
+        "v_rbl_end_v": {
+          "field": "v_rbl_end_v",
+          "abs_diff": 2.469999999998862e-05,
+          "rel_diff": 3.1161054585953e-05,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1111"
+          ]
+        },
+        "dv_rbl_sense_v": {
+          "field": "dv_rbl_sense_v",
+          "abs_diff": 1.377999999999796e-05,
+          "rel_diff": 0.00023150360922187337,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1011"
+          ]
+        },
+        "latency_s": {
+          "field": "latency_s",
+          "abs_diff": 4.809999999998043e-12,
+          "rel_diff": 0.0002679912081053714,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1111"
+          ]
+        },
+        "dv_sn_sel_read_disturb_v": {
+          "field": "dv_sn_sel_read_disturb_v",
+          "abs_diff": 1.546859999999997e-08,
+          "rel_diff": 0.03371417599084942,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1101"
+          ]
+        },
+        "dv_sn_unsel_worst_signed_v": {
+          "field": "dv_sn_unsel_worst_signed_v",
+          "abs_diff": 1.7229999999994819e-06,
+          "rel_diff": 0.00023139322491911403,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "0010"
+          ]
+        },
+        "status": {
+          "field": null,
+          "abs_diff": 0.0,
+          "rel_diff": 0.0,
+          "key": null
+        },
+        "v_sn_sel_sense_v": {
+          "field": "v_sn_sel_sense_v",
+          "abs_diff": 9.09999999998412e-06,
+          "rel_diff": 1.2101668913211778e-05,
+          "key": [
+            "fs",
+            "-40",
+            "fresh",
+            "1",
+            "1111"
+          ]
+        }
+      },
+      "local_worst_by_field": {
+        "v_sn_r0_wl_off_v": {
+          "worker_abs_diff": 5.740000000001549e-15,
+          "local_abs_diff": 5.740000000001549e-15,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_wl_off_v": {
+          "worker_abs_diff": 7.790000000001686e-11,
+          "local_abs_diff": 7.790000000001686e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_wl_off_v": {
+          "worker_abs_diff": 7.78999999999904e-11,
+          "local_abs_diff": 7.78999999999904e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_wl_off_v": {
+          "worker_abs_diff": 7.78999999999904e-11,
+          "local_abs_diff": 7.78999999999904e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r0_after_write_v": {
+          "worker_abs_diff": 7.790000000001686e-11,
+          "local_abs_diff": 7.790000000001686e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_after_write_v": {
+          "worker_abs_diff": 1.5580000000003373e-10,
+          "local_abs_diff": 1.5580000000003373e-10,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_after_write_v": {
+          "worker_abs_diff": 7.78999999999904e-11,
+          "local_abs_diff": 7.78999999999904e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_after_write_v": {
+          "worker_abs_diff": 7.800000000000904e-11,
+          "local_abs_diff": 7.800000000000904e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r0_preread_v": {
+          "worker_abs_diff": 7.78999999999904e-11,
+          "local_abs_diff": 7.78999999999904e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_preread_v": {
+          "worker_abs_diff": 1.557999999999808e-10,
+          "local_abs_diff": 1.557999999999808e-10,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_preread_v": {
+          "worker_abs_diff": 7.790000000001686e-11,
+          "local_abs_diff": 7.790000000001686e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_preread_v": {
+          "worker_abs_diff": 1.557999999999808e-10,
+          "local_abs_diff": 1.557999999999808e-10,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_preread_float_v": {
+          "worker_abs_diff": 0.0,
+          "local_abs_diff": 0.0,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r0_preread_a": {
+          "worker_abs_diff": 9.9999999997142e-19,
+          "local_abs_diff": 9.9999999997142e-19,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r1_preread_a": {
+          "worker_abs_diff": 9.9999999997142e-19,
+          "local_abs_diff": 9.9999999997142e-19,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r2_preread_a": {
+          "worker_abs_diff": 9.9999999997142e-19,
+          "local_abs_diff": 9.9999999997142e-19,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r3_preread_a": {
+          "worker_abs_diff": 9.9999999997142e-19,
+          "local_abs_diff": 9.9999999997142e-19,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_desel_sum_preread_a": {
+          "worker_abs_diff": 3.0000000001162085e-18,
+          "local_abs_diff": 3.0000000001162085e-18,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r0_sense_a": {
+          "worker_abs_diff": 1.8649999999999724e-14,
+          "local_abs_diff": 1.8649999999999724e-14,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r1_sense_a": {
+          "worker_abs_diff": 4.170000000001817e-11,
+          "local_abs_diff": 4.170000000001817e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r2_sense_a": {
+          "worker_abs_diff": 1.8649999999999724e-14,
+          "local_abs_diff": 1.8649999999999724e-14,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r3_sense_a": {
+          "worker_abs_diff": 1.8649999999999724e-14,
+          "local_abs_diff": 1.8649999999999724e-14,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_desel_sum_sense_a": {
+          "worker_abs_diff": 5.594999999999917e-14,
+          "local_abs_diff": 5.594999999999917e-14,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_sense_v": {
+          "worker_abs_diff": 1.3800000000063761e-05,
+          "local_abs_diff": 1.3800000000063761e-05,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_end_v": {
+          "worker_abs_diff": 2.469999999998862e-05,
+          "local_abs_diff": 2.469999999998862e-05,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_rbl_sense_v": {
+          "worker_abs_diff": 1.377999999999796e-05,
+          "local_abs_diff": 1.377999999999796e-05,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "latency_s": {
+          "worker_abs_diff": 4.809999999998043e-12,
+          "local_abs_diff": 4.809999999998043e-12,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_sn_sel_read_disturb_v": {
+          "worker_abs_diff": 1.546859999999997e-08,
+          "local_abs_diff": 1.546859999999997e-08,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_sn_unsel_worst_signed_v": {
+          "worker_abs_diff": 1.7229999999994819e-06,
+          "local_abs_diff": 1.7229999999994819e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "status": {
+          "worker_abs_diff": 0.0,
+          "local_abs_diff": 0.0,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_sel_sense_v": {
+          "worker_abs_diff": 9.09999999998412e-06,
+          "local_abs_diff": 9.09999999998412e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        }
+      },
+      "ok": true,
+      "failed_checks": []
+    },
+    {
+      "variant_id": "rem_wr_lvt",
+      "variant_sha": "f61af2a97e5e9247",
+      "corner": "ss",
+      "temp_c": -40,
+      "age": "fresh",
+      "sel_row": 0,
+      "job_id": "klt-sim-1950087595c4",
+      "region": "us-east-1",
+      "instance_id": "i-0b3083f5c374570a8",
+      "instance_type": "c7i.4xlarge",
+      "ami_id": "ami-001472b34c8e75632",
+      "client_submitted_at": "2026-12-25T23:24:49.002659Z",
+      "client_launched_at": "2026-12-25T23:32:22.953454Z",
+      "client_status_terminal_at": "2026-12-25T23:32:54.955488Z",
+      "client_klt_version": "0.10.0",
+      "runner_klt_version": "0.10.0",
+      "ngspice_version": "** ngspice-47 : Circuit level simulation program",
+      "worker_pdk_stamp": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "worker_pdk_stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
+      "worker_cpu": "Intel(R) Xeon(R) Platinum 8488C",
+      "worker_ngspice_sha256": "b53a1e335ff21d2f323fcc433dc74e6d3f28f8e1004ed3525c8511c3cf784c9e",
+      "runtime_s": 3.475,
+      "cases": 16,
+      "vectors": 145,
+      "timepoints": 450,
+      "tstop_s": 1.35e-07,
+      "files": {
+        "waveform": {
+          "name": "waveform.raw.json",
+          "bytes": 1415133,
+          "sha256": "4cda4f8300f87d6ebb5ad53195f2198910620ffdf420205e5589900f96c6c1a7"
+        },
+        "raw": {
+          "name": "waveform.raw",
+          "bytes": 1526414,
+          "sha256": "4bdf432acda0cfc485d39abe92603f35070aa7e5e9b85528de44dcfc620fdb9a"
+        }
+      },
+      "report": {
+        "name": "report_rem_wr_lvt_fresh_sel0_ss_-40.json.gz",
+        "bytes": 24160,
+        "sha256": "c18e5cc59570bb1d9cb8ad9c7f5ab09d818bca8aa45fbf422b09d8d987d1084d"
+      },
+      "checks": {
+        "report_pass": true,
+        "client_pin": true,
+        "runner_recorded": true,
+        "engine": true,
+        "pdk_stamp_comparison_match": true,
+        "worker_stamp_names_pin": true,
+        "models_library": true,
+        "deck_is_committed_probe": true,
+        "cases": true,
+        "vectors": true,
+        "timepoints": true,
+        "tstop": true,
+        "waveform_bytes": true,
+        "raw_bytes": true,
+        "waveform_identical_to_local": true,
+        "raw_identical_to_local_modulo_date": true,
+        "control_comparison_matches_local": true
+      },
+      "case_rows": [
+        {
+          "pattern_rows3210": "0000",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989144e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.399280e-01",
+          "worst_control_rel_diff": 0.029672757794250024,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0001",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "2.754660e-01",
+          "latency_s": "8.476182e-10",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "8.132651e-01",
+          "worst_control_rel_diff": 0.00037075328667700443,
+          "worst_control_field": "v_rbl_end_v"
+        },
+        {
+          "pattern_rows3210": "0010",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989142e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.399261e-01",
+          "worst_control_rel_diff": 0.02971031368340052,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0011",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "2.763475e-01",
+          "latency_s": "8.475398e-10",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "8.133278e-01",
+          "worst_control_rel_diff": 0.0013859402241115538,
+          "worst_control_field": "i_into_rbl_r1_sense_a"
+        },
+        {
+          "pattern_rows3210": "0100",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989142e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.399261e-01",
+          "worst_control_rel_diff": 0.02971031368340052,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0101",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "2.763480e-01",
+          "latency_s": "8.475398e-10",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "8.133278e-01",
+          "worst_control_rel_diff": 0.0013881382502278093,
+          "worst_control_field": "i_into_rbl_r2_sense_a"
+        },
+        {
+          "pattern_rows3210": "0110",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989140e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.399243e-01",
+          "worst_control_rel_diff": 0.029747964759674384,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "0111",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "2.771966e-01",
+          "latency_s": "8.474614e-10",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "8.133883e-01",
+          "worst_control_rel_diff": 0.001361334437743531,
+          "worst_control_field": "i_into_rbl_r2_sense_a"
+        },
+        {
+          "pattern_rows3210": "1000",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989142e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.399261e-01",
+          "worst_control_rel_diff": 0.03020542988678225,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1001",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "2.763486e-01",
+          "latency_s": "8.475399e-10",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "8.133279e-01",
+          "worst_control_rel_diff": 0.0013852614034199065,
+          "worst_control_field": "i_into_rbl_r3_sense_a"
+        },
+        {
+          "pattern_rows3210": "1010",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989140e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.399243e-01",
+          "worst_control_rel_diff": 0.030346162507456236,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1011",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "2.771972e-01",
+          "latency_s": "8.474615e-10",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "8.133883e-01",
+          "worst_control_rel_diff": 0.0013586688476274675,
+          "worst_control_field": "i_into_rbl_r1_sense_a"
+        },
+        {
+          "pattern_rows3210": "1100",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989140e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.399243e-01",
+          "worst_control_rel_diff": 0.030262815217961248,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1101",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "2.771977e-01",
+          "latency_s": "8.474615e-10",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "8.133883e-01",
+          "worst_control_rel_diff": 0.001360881232202761,
+          "worst_control_field": "i_into_rbl_r2_sense_a"
+        },
+        {
+          "pattern_rows3210": "1110",
+          "stored_value": "0",
+          "status": "ok",
+          "v_rbl_sense_v": "8.989139e-01",
+          "latency_s": "",
+          "latency_reason": "rbl_0 never fell 0.1 V below its pre-read level within the 20 ns read window plus tail",
+          "v_sn_sel_sense_v": "-2.399224e-01",
+          "worst_control_rel_diff": 0.03031773899273644,
+          "worst_control_field": "dv_sn_sel_read_disturb_v"
+        },
+        {
+          "pattern_rows3210": "1111",
+          "stored_value": "1",
+          "status": "ok",
+          "v_rbl_sense_v": "2.780158e-01",
+          "latency_s": "8.473830e-10",
+          "latency_reason": "",
+          "v_sn_sel_sense_v": "8.134466e-01",
+          "worst_control_rel_diff": 0.0012941384370057474,
+          "worst_control_field": "i_into_rbl_r2_sense_a"
+        }
+      ],
+      "control_worst_by_field": {
+        "v_sn_r0_wl_off_v": {
+          "field": "v_sn_r0_wl_off_v",
+          "abs_diff": 5.200000000016823e-08,
+          "rel_diff": 4.524642770766651e-05,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1110"
+          ]
+        },
+        "v_sn_r1_wl_off_v": {
+          "field": "v_sn_r1_wl_off_v",
+          "abs_diff": 5.3000000000075556e-08,
+          "rel_diff": 4.611727361646052e-05,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1101"
+          ]
+        },
+        "v_sn_r2_wl_off_v": {
+          "field": "v_sn_r2_wl_off_v",
+          "abs_diff": 5.199999999995139e-08,
+          "rel_diff": 4.524788444382204e-05,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1000"
+          ]
+        },
+        "v_sn_r3_wl_off_v": {
+          "field": "v_sn_r3_wl_off_v",
+          "abs_diff": 5.199999999995139e-08,
+          "rel_diff": 4.524859316028478e-05,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0000"
+          ]
+        },
+        "v_sn_r0_after_write_v": {
+          "field": "v_sn_r0_after_write_v",
+          "abs_diff": 5.999999999950489e-06,
+          "rel_diff": 5.883021990687656e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0001"
+          ]
+        },
+        "v_sn_r1_after_write_v": {
+          "field": "v_sn_r1_after_write_v",
+          "abs_diff": 5.999999999950489e-06,
+          "rel_diff": 5.88289509028331e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0010"
+          ]
+        },
+        "v_sn_r2_after_write_v": {
+          "field": "v_sn_r2_after_write_v",
+          "abs_diff": 5.900000000003125e-06,
+          "rel_diff": 5.037942538425519e-05,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1000"
+          ]
+        },
+        "v_sn_r3_after_write_v": {
+          "field": "v_sn_r3_after_write_v",
+          "abs_diff": 5.999999999950489e-06,
+          "rel_diff": 5.882641305897828e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1000"
+          ]
+        },
+        "v_sn_r0_preread_v": {
+          "field": "v_sn_r0_preread_v",
+          "abs_diff": 6.000000000172534e-06,
+          "rel_diff": 5.883056601056728e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0001"
+          ]
+        },
+        "v_sn_r1_preread_v": {
+          "field": "v_sn_r1_preread_v",
+          "abs_diff": 5.999999999950489e-06,
+          "rel_diff": 5.882923930803568e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0110"
+          ]
+        },
+        "v_sn_r2_preread_v": {
+          "field": "v_sn_r2_preread_v",
+          "abs_diff": 5.900000000003125e-06,
+          "rel_diff": 5.037968349606932e-05,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1000"
+          ]
+        },
+        "v_sn_r3_preread_v": {
+          "field": "v_sn_r3_preread_v",
+          "abs_diff": 5.999999999950489e-06,
+          "rel_diff": 5.882681679221769e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1000"
+          ]
+        },
+        "v_rbl_preread_float_v": {
+          "field": null,
+          "abs_diff": 0.0,
+          "rel_diff": 0.0,
+          "key": null
+        },
+        "i_into_rbl_r0_preread_a": {
+          "field": "i_into_rbl_r0_preread_a",
+          "abs_diff": 1.0000000001733684e-18,
+          "rel_diff": 5.265352716360548e-07,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0011"
+          ]
+        },
+        "i_into_rbl_r1_preread_a": {
+          "field": "i_into_rbl_r1_preread_a",
+          "abs_diff": 9.9999999997142e-19,
+          "rel_diff": 5.5298509648286e-07,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0000"
+          ]
+        },
+        "i_into_rbl_r2_preread_a": {
+          "field": "i_into_rbl_r2_preread_a",
+          "abs_diff": 1.4000000000326895e-16,
+          "rel_diff": 2.5691882393439052e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1011"
+          ]
+        },
+        "i_into_rbl_r3_preread_a": {
+          "field": "i_into_rbl_r3_preread_a",
+          "abs_diff": 9.9999999997142e-19,
+          "rel_diff": 7.941619566017651e-07,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0000"
+          ]
+        },
+        "i_desel_sum_preread_a": {
+          "field": "i_desel_sum_preread_a",
+          "abs_diff": 1.9999999998620607e-16,
+          "rel_diff": 1.0208123215426419e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1010"
+          ]
+        },
+        "i_into_rbl_r0_sense_a": {
+          "field": "i_into_rbl_r0_sense_a",
+          "abs_diff": 3.699999999975079e-12,
+          "rel_diff": 6.3035653987670884e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1111"
+          ]
+        },
+        "i_into_rbl_r1_sense_a": {
+          "field": "i_into_rbl_r1_sense_a",
+          "abs_diff": 1.3347999999999942e-11,
+          "rel_diff": 0.0013859402241115538,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0011"
+          ]
+        },
+        "i_into_rbl_r2_sense_a": {
+          "field": "i_into_rbl_r2_sense_a",
+          "abs_diff": 1.3378999999999898e-11,
+          "rel_diff": 0.0013881382502278093,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0101"
+          ]
+        },
+        "i_into_rbl_r3_sense_a": {
+          "field": "i_into_rbl_r3_sense_a",
+          "abs_diff": 1.3361000000000777e-11,
+          "rel_diff": 0.0013852614034199065,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1001"
+          ]
+        },
+        "i_desel_sum_sense_a": {
+          "field": "i_desel_sum_sense_a",
+          "abs_diff": 2.537000000000071e-11,
+          "rel_diff": 0.001347982436378667,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0111"
+          ]
+        },
+        "v_rbl_sense_v": {
+          "field": "v_rbl_sense_v",
+          "abs_diff": 3.16000000000205e-05,
+          "rel_diff": 0.00011470154367958377,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0001"
+          ]
+        },
+        "v_rbl_end_v": {
+          "field": "v_rbl_end_v",
+          "abs_diff": 3.1690000000000884e-05,
+          "rel_diff": 0.00037075328667700443,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0001"
+          ]
+        },
+        "dv_rbl_sense_v": {
+          "field": "dv_rbl_sense_v",
+          "abs_diff": 3.159999999990948e-05,
+          "rel_diff": 5.059776617252634e-05,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0001"
+          ]
+        },
+        "latency_s": {
+          "field": "latency_s",
+          "abs_diff": 6.609999999997768e-14,
+          "rel_diff": 7.798435570113148e-05,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0011"
+          ]
+        },
+        "dv_sn_sel_read_disturb_v": {
+          "field": "dv_sn_sel_read_disturb_v",
+          "abs_diff": 3.5305999999999895e-07,
+          "rel_diff": 0.030346162507456236,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1010"
+          ]
+        },
+        "dv_sn_unsel_worst_signed_v": {
+          "field": "dv_sn_unsel_worst_signed_v",
+          "abs_diff": 3.5599999999983193e-09,
+          "rel_diff": 0.00015797010193945217,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "1010"
+          ]
+        },
+        "status": {
+          "field": null,
+          "abs_diff": 0.0,
+          "rel_diff": 0.0,
+          "key": null
+        },
+        "v_sn_sel_sense_v": {
+          "field": "v_sn_sel_sense_v",
+          "abs_diff": 2.7999999999694936e-06,
+          "rel_diff": 3.4423903072732837e-06,
+          "key": [
+            "ss",
+            "-40",
+            "fresh",
+            "0",
+            "0111"
+          ]
+        }
+      },
+      "local_worst_by_field": {
+        "v_sn_r0_wl_off_v": {
+          "worker_abs_diff": 5.200000000016823e-08,
+          "local_abs_diff": 5.200000000016823e-08,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_wl_off_v": {
+          "worker_abs_diff": 5.3000000000075556e-08,
+          "local_abs_diff": 5.3000000000075556e-08,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_wl_off_v": {
+          "worker_abs_diff": 5.199999999995139e-08,
+          "local_abs_diff": 5.199999999995139e-08,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_wl_off_v": {
+          "worker_abs_diff": 5.199999999995139e-08,
+          "local_abs_diff": 5.199999999995139e-08,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r0_after_write_v": {
+          "worker_abs_diff": 5.999999999950489e-06,
+          "local_abs_diff": 5.999999999950489e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_after_write_v": {
+          "worker_abs_diff": 5.999999999950489e-06,
+          "local_abs_diff": 5.999999999950489e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_after_write_v": {
+          "worker_abs_diff": 5.900000000003125e-06,
+          "local_abs_diff": 5.900000000003125e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_after_write_v": {
+          "worker_abs_diff": 5.999999999950489e-06,
+          "local_abs_diff": 5.999999999950489e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r0_preread_v": {
+          "worker_abs_diff": 6.000000000172534e-06,
+          "local_abs_diff": 6.000000000172534e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r1_preread_v": {
+          "worker_abs_diff": 5.999999999950489e-06,
+          "local_abs_diff": 5.999999999950489e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r2_preread_v": {
+          "worker_abs_diff": 5.900000000003125e-06,
+          "local_abs_diff": 5.900000000003125e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_r3_preread_v": {
+          "worker_abs_diff": 5.999999999950489e-06,
+          "local_abs_diff": 5.999999999950489e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_preread_float_v": {
+          "worker_abs_diff": 0.0,
+          "local_abs_diff": 0.0,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r0_preread_a": {
+          "worker_abs_diff": 1.0000000001733684e-18,
+          "local_abs_diff": 1.0000000001733684e-18,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r1_preread_a": {
+          "worker_abs_diff": 9.9999999997142e-19,
+          "local_abs_diff": 9.9999999997142e-19,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r2_preread_a": {
+          "worker_abs_diff": 1.4000000000326895e-16,
+          "local_abs_diff": 1.4000000000326895e-16,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r3_preread_a": {
+          "worker_abs_diff": 9.9999999997142e-19,
+          "local_abs_diff": 9.9999999997142e-19,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_desel_sum_preread_a": {
+          "worker_abs_diff": 1.9999999998620607e-16,
+          "local_abs_diff": 1.9999999998620607e-16,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r0_sense_a": {
+          "worker_abs_diff": 3.699999999975079e-12,
+          "local_abs_diff": 3.699999999975079e-12,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r1_sense_a": {
+          "worker_abs_diff": 1.3347999999999942e-11,
+          "local_abs_diff": 1.3347999999999942e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r2_sense_a": {
+          "worker_abs_diff": 1.3378999999999898e-11,
+          "local_abs_diff": 1.3378999999999898e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_into_rbl_r3_sense_a": {
+          "worker_abs_diff": 1.3361000000000777e-11,
+          "local_abs_diff": 1.3361000000000777e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "i_desel_sum_sense_a": {
+          "worker_abs_diff": 2.537000000000071e-11,
+          "local_abs_diff": 2.537000000000071e-11,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_sense_v": {
+          "worker_abs_diff": 3.16000000000205e-05,
+          "local_abs_diff": 3.16000000000205e-05,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_rbl_end_v": {
+          "worker_abs_diff": 3.1690000000000884e-05,
+          "local_abs_diff": 3.1690000000000884e-05,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_rbl_sense_v": {
+          "worker_abs_diff": 3.159999999990948e-05,
+          "local_abs_diff": 3.159999999990948e-05,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "latency_s": {
+          "worker_abs_diff": 6.609999999997768e-14,
+          "local_abs_diff": 6.609999999997768e-14,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_sn_sel_read_disturb_v": {
+          "worker_abs_diff": 3.5305999999999895e-07,
+          "local_abs_diff": 3.5305999999999895e-07,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "dv_sn_unsel_worst_signed_v": {
+          "worker_abs_diff": 3.5599999999983193e-09,
+          "local_abs_diff": 3.5599999999983193e-09,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "status": {
+          "worker_abs_diff": 0.0,
+          "local_abs_diff": 0.0,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        },
+        "v_sn_sel_sense_v": {
+          "worker_abs_diff": 2.7999999999694936e-06,
+          "local_abs_diff": 2.7999999999694936e-06,
+          "abs_diff_gap": 0.0,
+          "same_worst_key": true
+        }
+      },
+      "ok": true,
+      "failed_checks": []
+    }
+  ],
+  "ok": true
+}

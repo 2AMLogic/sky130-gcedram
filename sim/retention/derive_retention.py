@@ -53,6 +53,10 @@ Stdlib only, no virtualenv required. Reads (never modifies)
 sim/leakage/results/leakage_results.csv, the shipped sky130 PDK model card
 resolved from $PDK_ROOT/--pdk-root, and the committed post-layout
 parasitics-extraction JSON under layout/ -- no local model or layout edits.
+The worst-case leakage input must moreover be traceable to a batch job
+whose committed report (sim/leakage/results/klt_report_*.json) shows a
+worker PDK stamp comparison of "match" (issue #377); anything else fails
+closed.
 
 This script never overwrites sim/retention/results/retention_results.csv --
 it always appends (creating the file with a header on first run), per
@@ -79,12 +83,15 @@ REPO_ROOT = SIM_RETENTION_DIR.parent.parent
 
 sys.path.insert(0, str(SIM_RETENTION_DIR.parent))
 from _evidence_common import (
+    DELTA_V_V,
     PDK_INSTALL_HINT,
     PDK_OPEN_PDKS_COMMIT,
     append_result,
     check_pdk_revision,
+    load_json,
     repo_git_sha,
     resolve_pdk_root,
+    worker_pdk_stamp_problems,
 )
 
 LEAKAGE_CSV = SIM_RETENTION_DIR.parent / "leakage" / "results" / "leakage_results.csv"
@@ -192,12 +199,14 @@ EXTRACTED_C_SN_SOURCES = {
 
 # Sense margin: the storage-node voltage droop, from a written '1' at VDD,
 # that a read-side sense scheme can tolerate before it can no longer
-# reliably discriminate a stored '1' from a '0'. No sense-amplifier design
-# exists yet for this macro, so this repo assumes the conservative
-# half-VDD bound used as a coarse worst-case sizing rule in SRAM/DRAM
-# sensing design (absent a specific sense-amp offset/noise budget) rather
-# than a value validated against this macro's own sense circuit.
-SENSE_MARGIN_V_ASSUMPTION = 1.8 / 2.0  # VDD/2, ASSUMPTION
+# reliably discriminate a stored '1' from a '0'. A schematic-level sense
+# latch exists (design/sense_latch.sch, #109), characterized across
+# corners and for input-referred offset, but its offset/yield is not
+# validated (offset_yield_validated: false in every committed summary), so
+# this repo assumes the conservative half-VDD bound used as a coarse
+# worst-case sizing rule in SRAM/DRAM sensing design rather than a value
+# validated against this macro's own sense circuit.
+SENSE_MARGIN_V_ASSUMPTION = DELTA_V_V  # VDD/2, ASSUMPTION
 
 TOXE_RE = re.compile(r"toxe\s*=\s*\{\s*([0-9.eE+-]+)\s*\+\s*MC_MM_SWITCH")
 EPSROX_RE = re.compile(r"epsrox\s*=\s*([0-9.eE+-]+)")
@@ -225,7 +234,32 @@ def parse_toxe_epsrox(model_file: Path) -> tuple[float, float]:
     return float(toxe_match.group(1)), float(epsrox_match.group(1))
 
 
-def load_worst_case_leakage(leakage_csv: Path) -> dict:
+def matched_batch_job_ids(reports_dir: Path) -> set[str]:
+    """Batch job ids (issue #377) whose committed klt report under
+    `reports_dir` proves the run's worker PDK stamp comparison was "match"
+    and the worker's stamp text names the repo pin -- i.e. the worker
+    executed the pinned open_pdks revision, not merely the same revision
+    the submitter resolved locally. Fail closed: a report that is
+    unreadable, or whose comparison is missing, not "match", or whose
+    stamp text does not name the pin, contributes no job id."""
+    matched: set[str] = set()
+    for report_path in sorted(reports_dir.glob("klt_report_*.json*")):
+        try:
+            report = load_json(report_path)
+        except (OSError, ValueError):
+            continue
+        if not isinstance(report, dict):
+            continue
+        remote = (report.get("environment") or {}).get("remote") or {}
+        job_id = remote.get("job_id")
+        if not worker_pdk_stamp_problems(report) and job_id:
+            matched.add(job_id)
+    return matched
+
+
+def load_worst_case_leakage(
+    leakage_csv: Path, reports_dir: Path | None = None
+) -> dict:
     """Read sim/leakage/results/leakage_results.csv and return the row with
     the maximum ileak_a -- the worst-case (max leakage) measured point, per
     CLAUDE.md's 'Retention claims are made at the worst-case temperature
@@ -233,7 +267,16 @@ def load_worst_case_leakage(leakage_csv: Path) -> dict:
     is appended automatically re-derives against whatever is currently the
     worst-case row -- this is the mechanism that satisfies #3's Test Plan
     'confirm the derivation is re-run ... if #2's numbers change.'
-    """
+
+    Traceability (issue #377): among rows stamped with the current pin, only
+    rows whose `notes` cite a batch job id whose committed report (under
+    `reports_dir`, default the leakage results directory) shows a worker PDK
+    stamp comparison of "match" may supply the result. The issue #168 rows
+    cite job klt-sim-c2ed3f15ab70, whose report says "mismatch": they carry
+    the pin label without a stamp-matched run behind it, so they are
+    excluded here even on an ileak_a tie with (or a strictly larger value
+    than) a genuine run -- Python's max() returns the first maximal row in
+    file order, which is exactly how an older mislabelled row used to win."""
     if not leakage_csv.is_file():
         raise RuntimeError(
             f"leakage results not found: {leakage_csv} -- run "
@@ -252,7 +295,23 @@ def load_worst_case_leakage(leakage_csv: Path) -> dict:
             f"no rows stamped pdk_open_pdks_commit={PDK_OPEN_PDKS_COMMIT} in {leakage_csv} -- "
             "re-run the leakage grid under the current pin first (sim/leakage/README.md)"
         )
-    return max(rows, key=lambda r: float(r["ileak_a"]))
+    if reports_dir is None:
+        reports_dir = leakage_csv.parent
+    matched_jobs = matched_batch_job_ids(reports_dir)
+    traceable = [
+        r
+        for r in rows
+        if any(f"batch job {job_id}" in (r.get("notes") or "") for job_id in matched_jobs)
+    ]
+    if not traceable:
+        raise RuntimeError(
+            f"no rows in {leakage_csv} traceable to a stamp-matched batch run "
+            f"(job ids with pdk_stamp_comparison.status == 'match' among "
+            f"{reports_dir}/klt_report_*.json: {sorted(matched_jobs) or 'none'}) -- "
+            "re-run the leakage grid on a worker whose PDK stamp comparison "
+            "is 'match' first (sim/leakage/README.md, issue #377)"
+        )
+    return max(traceable, key=lambda r: float(r["ileak_a"]))
 
 
 def compute_cox_and_cgate(toxe_m: float, epsrox: float, w_um: float, l_um: float):
@@ -268,12 +327,20 @@ def compute_cox_and_cgate(toxe_m: float, epsrox: float, w_um: float, l_um: float
     return cox_area_ff_per_um2, c_gate_ff
 
 
-def load_extracted_c_sn(extract_json_path: Path, net_name: str) -> tuple[float, dict]:
+def load_extracted_c_sn(
+    extract_json_path: Path, net_name: str, *, data: dict | None = None
+) -> tuple[float, dict]:
     """EXTRACTED (issue #7): total storage-node parasitic capacitance from a
     committed post-layout `klt extract --parasitics --critical-net <net>`
     JSON report -- NOT a closed-form computation (unlike compute_cox_and_cgate)
     and NOT a qualitative margin-factor ASSUMPTION (unlike the MARGIN_FACTORS
     path 3T-min still uses).
+
+    `data` (keyword-only, issue #471): the already-parsed report, for a caller
+    that holds it (e.g. compare_array_c_sn.load_report); the file is then not
+    read again. Without it the report is read from `extract_json_path` as
+    before. Either way the path must be a committed file (it is cited in the
+    provenance) and the same `parasitics` / net checks apply.
 
     Total = the net's own lumped ground capacitance (`parasitics.nets[].
     capacitance_ff` -- junction/overlap/routing-to-substrate, from the
@@ -293,7 +360,8 @@ def load_extracted_c_sn(extract_json_path: Path, net_name: str) -> tuple[float, 
             "run the `klt extract --parasitics --critical-net "
             f"{net_name}` command documented in EXTRACTED_C_SN_SOURCES first"
         )
-    data = json.loads(extract_json_path.read_text())
+    if data is None:
+        data = json.loads(extract_json_path.read_text())
     parasitics = data.get("parasitics")
     if not parasitics:
         raise RuntimeError(
@@ -408,15 +476,12 @@ def main(argv: list[str] | None = None) -> int:
     if not check_env(leakage_csv, model_file):
         return 1
 
-    worst = load_worst_case_leakage(leakage_csv)
-    corner = worst["corner"]
     temp_c = worst["temp_c"]
     ileak_a = float(worst["ileak_a"])
     w_um = float(worst["w_um"])
     l_um = float(worst["l_um"])
     device = worst["device"]
 
-    model_file = resolve_model_file(pdk_root, args.pdk_model_variant, corner)
     toxe_m, epsrox = parse_toxe_epsrox(model_file)
     cox_ff_per_um2, c_gate_ff = compute_cox_and_cgate(toxe_m, epsrox, w_um, l_um)
 
@@ -443,7 +508,7 @@ def main(argv: list[str] | None = None) -> int:
         f"C_gate(read transistor, same geometry)={c_gate_ff:.6f} fF"
     )
     print(
-        f"ASSUMED sense margin (VDD/2, no sense-amp design exists yet): "
+        f"ASSUMED sense margin (VDD/2; latch offset/yield not validated): "
         f"delta_V={SENSE_MARGIN_V_ASSUMPTION} V"
     )
     print()
