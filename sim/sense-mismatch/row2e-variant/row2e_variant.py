@@ -61,7 +61,8 @@ import analyze_loaded_column as AL  # noqa: E402
 import gen_sense_mismatch as M  # noqa: E402
 import analyze_sense_mismatch as A  # noqa: E402
 from _evidence_common import (  # noqa: E402
-    check_new_outputs, load_json, sha256_hex, sha256_prefixed, worker_pdk_stamp_problems,
+    check_new_outputs, load_json, report_binding_problem, sha256_hex, sha256_prefixed,
+    worker_pdk_stamp_problems,
 )
 
 RESULTS = HERE / "results"
@@ -208,21 +209,10 @@ def validate_column_report(report: dict, v: str) -> tuple[str, int]:
     netlist path, deck digest, the full grid and a passing status. Anything else is refused."""
     age, sel = RR.job_of(report)
     deck = klt_dir(v) / f"lc_{age}_sel{sel}.spice"
-    expected_path = _repo_rel(deck)
-    netlist = report.get("netlist") or {}
-    if netlist.get("scope") != "repo" or netlist.get("path") != expected_path:
-        raise RR.GateError(f"{v} expects netlist {expected_path}, got {netlist}")
-    digest = sha256_prefixed(deck)
-    if ((report.get("provenance") or {}).get("input") or {}).get("content_hash") != digest:
-        raise RR.GateError(f"provenance.input.content_hash does not match {expected_path}")
-    if (report.get("environment") or {}).get("netlist_sha256") != digest.removeprefix("sha256:"):
-        raise RR.GateError(f"environment.netlist_sha256 does not match {expected_path}")
-    corners = report.get("corners") or []
-    actual = [(c.get("process"), c.get("temperature_c")) for c in corners]
-    if len(actual) != len(FULL_GRID) or set(actual) != set(FULL_GRID):
-        raise RR.GateError(f"{v} expects corners {FULL_GRID}, got {actual}")
-    if report.get("status") != "pass" or any(c.get("status") != "pass" for c in corners):
-        raise RR.GateError(f"unsuccessful report for {expected_path}")
+    problem = report_binding_problem(report, variant=v, deck=deck,
+                                     expected_path=_repo_rel(deck), points=FULL_GRID)
+    if problem:
+        raise RR.GateError(problem)
     return age, sel
 
 

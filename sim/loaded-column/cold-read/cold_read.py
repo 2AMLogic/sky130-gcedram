@@ -33,7 +33,7 @@ import analyze_loaded_column as A  # noqa: E402
 import gen_column_requests as G  # noqa: E402
 import reduce_column_results as RR  # noqa: E402
 import run_loaded_column as R  # noqa: E402
-from _evidence_common import load_json, sha256_prefixed  # noqa: E402
+from _evidence_common import load_json, report_binding_problem  # noqa: E402
 
 POINTS = [("fs", -40), ("ss", -40)]
 RESULTS_CSV = HERE / "results" / "cold_read_results.csv"
@@ -94,22 +94,10 @@ def validate_report(report, variant):
     age, sel = RR.job_of(report)
     deck = HERE / "klt" / variant / f"lc_{age}_sel{sel}.spice"
     expected_path = deck.relative_to(G.REPO).as_posix()
-    netlist = report["netlist"]
-    if netlist.get("scope") != "repo" or netlist.get("path") != expected_path:
-        raise RR.GateError(f"{variant} expects netlist {expected_path}, got {netlist}")
-    digest = sha256_prefixed(deck)
-    provenance_input = (report.get("provenance") or {}).get("input") or {}
-    if provenance_input.get("content_hash") != digest:
-        raise RR.GateError(f"provenance.input.content_hash does not match {expected_path}")
-    if (report.get("environment") or {}).get("netlist_sha256") != digest.removeprefix("sha256:"):
-        raise RR.GateError(f"environment.netlist_sha256 does not match {expected_path}")
-    corners = report.get("corners") or []
-    actual = [(c.get("process"), c.get("temperature_c")) for c in corners]
-    expected = points(variant)
-    if len(actual) != len(expected) or set(actual) != set(expected):
-        raise RR.GateError(f"{variant} expects corners {expected}, got {actual}")
-    if report.get("status") != "pass" or any(c.get("status") != "pass" for c in corners):
-        raise RR.GateError(f"unsuccessful report for {expected_path}")
+    problem = report_binding_problem(report, variant=variant, deck=deck,
+                                     expected_path=expected_path, points=points(variant))
+    if problem:
+        raise RR.GateError(problem)
     return age, sel
 
 
