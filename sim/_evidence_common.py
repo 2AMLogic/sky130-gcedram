@@ -360,6 +360,37 @@ def load_clean_corners(report: dict) -> dict[tuple[str, int], dict[str, float | 
     return out
 
 
+def report_binding_problem(
+    report: dict,
+    *,
+    variant: str,
+    deck: Path,
+    expected_path: str,
+    points: list[tuple[str, int]],
+) -> str | None:
+    """Why a klt report is not a passing run of `deck` on the corner grid
+    `points`, or None if it is one. The report must name `expected_path` in
+    repo scope, carry the deck's digest in both digest fields, cover each
+    (process, temperature_c) point exactly once, and pass overall and at every
+    corner. Only the first refusal reason is returned; the caller raises its
+    own gate error with it."""
+    netlist = report.get("netlist") or {}
+    if netlist.get("scope") != "repo" or netlist.get("path") != expected_path:
+        return f"{variant} expects netlist {expected_path}, got {netlist}"
+    digest = sha256_prefixed(deck)
+    if ((report.get("provenance") or {}).get("input") or {}).get("content_hash") != digest:
+        return f"provenance.input.content_hash does not match {expected_path}"
+    if (report.get("environment") or {}).get("netlist_sha256") != digest.removeprefix("sha256:"):
+        return f"environment.netlist_sha256 does not match {expected_path}"
+    corners = report.get("corners") or []
+    actual = [(c.get("process"), c.get("temperature_c")) for c in corners]
+    if len(actual) != len(points) or set(actual) != set(points):
+        return f"{variant} expects corners {points}, got {actual}"
+    if report.get("status") != "pass" or any(c.get("status") != "pass" for c in corners):
+        return f"unsuccessful report for {expected_path}"
+    return None
+
+
 def decided(dend: float | None, threshold_v: float) -> str:
     """Classify a sense-amp differential into the recorded bit: `"1"` if
     dend <= -threshold_v, `"0"` if dend >= +threshold_v, `"unresolved"`
