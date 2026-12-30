@@ -72,51 +72,11 @@ GMIN_S = float(G.SIM_OPTIONS.split("gmin=")[1].split()[0])
 GMIN_FLOOR_W = 2 * 2 * G.N_ROWS * G.N_COLS * GMIN_S * G.VDD_V ** 2
 N_ROWS_GRID = RO.N_ROWS_GRID   # 4 .. 1024 powers of two (refresh-overhead ASSUMPTION grid)
 ROW_WIDTH = G.N_COLS           # fixed four-column row (ASSUMPTION)
-CELLS_REF_ARRAY = G.N_ROWS * G.N_COLS
 
 
 # ---------------------------------------------------------------------------
-# pure calculation (also used by the analytic controls in the tests)
+# pure calculation
 # ---------------------------------------------------------------------------
-def energy_from_trace(t: list[float], v: list[float], i: list[float]) -> dict:
-    """Trapezoidal energy of one source from sampled (t, v, i); p = -v * i.
-
-    Gross/recovered split p at its zero crossings (linear interpolation), so they are exact
-    for piecewise-linear p. Rejects malformed input (lengths, < 2 points, non-finite values,
-    non-strictly-increasing time) with ValueError rather than integrating it.
-    """
-    if not (len(t) == len(v) == len(i)):
-        raise ValueError("t, v and i must have the same length")
-    if len(t) < 2:
-        raise ValueError("need at least two time points")
-    for seq, nm in ((t, "t"), (v, "v"), (i, "i")):
-        if any(x is None or not math.isfinite(x) for x in seq):
-            raise ValueError(f"missing or non-finite {nm} sample")
-    if any(b <= a for a, b in zip(t, t[1:])):
-        raise ValueError("time must be strictly increasing")
-    p = [-a * b for a, b in zip(v, i)]
-    net = gross = rec = 0.0
-    for k in range(len(t) - 1):
-        t0, t1, p0, p1 = t[k], t[k + 1], p[k], p[k + 1]
-        dt = t1 - t0
-        net += 0.5 * (p0 + p1) * dt
-        if p0 * p1 < 0:
-            tc = dt * p0 / (p0 - p1)
-            parts = [(p0, tc), (p1, dt - tc)]
-            for pp, d in parts:
-                if pp > 0:
-                    gross += 0.5 * pp * d
-                else:
-                    rec += -0.5 * pp * d
-        else:
-            seg = 0.5 * (p0 + p1) * dt
-            if seg >= 0:
-                gross += seg
-            else:
-                rec += -seg
-    return dict(net=net, gross=gross, rec=rec)
-
-
 def identity_ok(net: float, gross: float, rec: float) -> bool:
     return abs(net - (gross - rec)) <= IDENTITY_ABS_J + IDENTITY_REL * abs(gross)
 
