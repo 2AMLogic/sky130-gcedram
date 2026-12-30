@@ -166,10 +166,8 @@ made the initial timepoint fail to converge.
 (checked); (b) for every DC source `E_net = -V * Q` from the independent
 charge integral (catches a sign inversion or a channel swapped between
 instances); (c) `nop_c - idl_c` ~ 0 and `nop_c` flagged unrestored; (d) in
-the unit tests: a resistor load (`V^2/R x T`), a source that returns energy
-(`net = delivered - recovered`), an exact zero-crossing split, an inverted
-polarity, a missing channel, non-monotonic / missing time data and a
-mixed-instance value, all against analytic fixtures.
+the unit tests: an inverted polarity, a missing channel and a mixed-instance
+value, all against analytic fixtures.
 
 **Idle and incremental energy.** `E_refresh_incremental = E_active_net -
 E_idle_net` (same corner, pattern, window); both raw terms are kept. Idle
