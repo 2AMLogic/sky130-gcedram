@@ -2,222 +2,251 @@
 
 Chronological record of merged pull requests and closed issues. Maintained by the Loom Guide role.
 
-### 2026-10-29
+## Entries
 
-- **PR #260**: refactor: remove unused functions, imports and locals from sim scripts
-- **Issue #259** (closed): Remove dead code: 3 unused functions, 6 unused imports, 3 unused locals in sim/ scripts
-- **Issue #44** (closed): README: embed the fleet burndown chart (one line)
+## Archives
 
-### 2026-10-28
+- [2026-10](work_log/WORK_LOG_2026-10.md)
+- [2026-09](work_log/WORK_LOG_2026-09.md)
 
-- **PR #256**: refactor: single-source inst_lines/ic_tokens in replay_lib
-- **Issue #255** (closed): Dedupe inst_lines/ic_tokens: identical copies in two refresh-replay generators
-- **PR #254**: docs: refresh density-vs-sram inputs to post-#244 layout (2.79x drawn)
-- **Issue #252** (closed): spec: refresh density-vs-sram inputs for the post-#244 layout (2.79x pitch)
-- **PR #251**: sim: re-run five benches on the post-#244 layout as new dated evidence
-- **Issue #249** (closed): sim: re-run write-disturb, refresh-op, sense-stage, sense-mismatch, column-periphery on the klt-0.8.0 layout
-- **PR #248**: fix: regenerate layout with klt 0.8.0 generators for a DRC-clean cell and array
-- **Issue #244** (closed): Layout fails new klt 0.8.0 DRC rules (licon1.ongrid.1, poly.endcap.diff.1); generate --check now red
+### 2026-12-30
 
-### 2026-10-27
+- **PR #638**: Call the scheduler interval command directly from the SPI bench
+- **PR #636**: Check recorded refresh pulse failures directly
+- **PR #637**: refactor(sim): remove the test-only energy_from_trace integrator
+- **PR #635**: refactor(sim): share loaded-column report checks across cold-read and row 2e
+- **PR #390**: docs(spec): ratify the restricted operating range and flip the single-sourced evidence status
+- **Issue #626** (closed): Call the scheduler interval command directly from the SPI bench
+- **Issue #627** (closed): Remove the test-only refresh row-time classifier
+- **Issue #623** (closed): Remove the test-only energy_from_trace integrator from sim/refresh-energy
+- **Issue #634** (closed): Share loaded-column report checks across cold-read and row 2e
+- **Issue #385** (closed): Open the ratification PR for spec/operating-range-decision-PROPOSED.md and request the ee-key and market-key reviews
 
-- **PR #246**: refactor: share klt-report corner/measurement helpers in _evidence_common
-- **Issue #245** (closed): Consolidate duplicated klt-report corner/measurement helpers into sim/_evidence_common.py
-- **PR #243**: build: pin klayout-tools 0.8.0 and regenerate check evidence
-- **Issue #242** (closed): Bump klayout-tools pin c622e8addb36 → 0.8.0
-- **PR #241**: refactor: share one GDSII record reader across layout scripts
-- **Issue #239** (closed): Consolidate three hand-rolled GDSII readers in layout/ into one shared module
-- **PR #225**: ci: wire unlisted test suites into evidence-checks and npm test
-- **Issue #224** (closed): CI/npm test: wire sim/test_klt_request.py into evidence-checks
-- **PR #238**: docs: scope manifest README grep to json files
-- **Issue #220** (closed): manifests/artifacts/README.md: documented no-bucket grep matches the README itself
+### 2026-12-29
 
-### 2026-10-26
+- **PR #633**: chore(loom): resync installed Loom to v0.20.203
+- **PR #632**: chore(loom): resync installed Loom to v0.20.200
 
-- **PR #219**: feat: store new run evidence in the fleet artifact store via manifests
+### 2026-12-28
 
-### 2026-10-23
+- **PR #631**: chore(loom): resync installed Loom to v0.20.199
+- **PR #630**: chore(loom): resync installed Loom to v0.20.196
 
-- **PR #214**: feat(sim): device-inclusive C_SN of the compact v2 array
+### 2026-12-26
 
-### 2026-10-20
+- **PR #628**: chore(loom): resync installed Loom to v0.20.187
+- **PR #624**: feat(sim): verify the three G2b worker probes live on the batch fleet (part of #301)
+- **PR #625**: chore(loom): resync installed Loom to v0.20.186
 
-- **PR #209**: feat: re-characterise C_SN, parasitics and leakage for the compact bitcell layouts
-- **Issue #161** (closed): Re-characterise C_SN and array parasitics for the compact bitcell layouts from #100
-- **PR #162**: layout: add reproducible compact 2T bitcell variants (1.95 and 1.40 um^2 drawn pitch)
-- **Issue #100** (closed): Decision: 2T bitcell is 2.4x larger than public sky130 6T SRAM cell; README density requirement unmet
+### 2026-12-25
 
-### 2026-10-17
+- **PR #622**: chore(loom): resync installed Loom to v0.20.184
+- **PR #620**: Replay the controller's gate-level bench on the routed netlist
+- **PR #575**: fix(digital): use qualified retention rows for scheduler intervals
+- **PR #621**: study(sim): ways to bring 128-row refresh overhead under 50%
+- **Issue #619** (closed): Replay the controller's gate-level bench on the routed netlist, not only the synthesized one
+- **Issue #445** (closed): Use the checked retention rows for the digital scheduler stress interval
+- **Issue #618** (closed): Study banked refresh and shorter row time to bring refresh overhead under 50% at 128 rows
 
-- **PR #199**: refactor: share anchor-mutant helpers across integration mutation scripts
-- **Issue #197** (closed): Consolidate anchor-style mutant helpers left over after #191 (3 run_mutation scripts)
-- **PR #198**: refactor: share klt sim request skeleton across sim generators
-- **Issue #196** (closed): Consolidate duplicated klt sim request skeleton across 9 sim gen_ scripts
-- **PR #193**: refactor: share mutation-check harness across digital run_mutation.sh scripts
-- **Issue #191** (closed): Consolidate duplicated mutation-harness loop across digital/*/run_mutation.sh
-- **PR #188**: refactor(sim): share gzip-aware JSON report loader via _evidence_common
-- **Issue #187** (closed): Consolidate 6 copies of the gzip-aware JSON report loader into _evidence_common
-- **PR #186**: refactor(sim): share sha256 and decided() helpers via _evidence_common
-- **Issue #185** (closed): Consolidate duplicated sha256 and decided() helpers into sim/_evidence_common.py
+### 2026-12-24
 
-### 2026-10-16
+- **PR #617**: chore(loom): resync installed Loom to v0.20.176
+- **PR #223**: docs(spec): propose a four-row refresh test interval from compact-cell measurements
 
-- **PR #181**: sim: re-qualify sense-stage under open_pdks f6eeac7 (results unchanged)
-- **Issue #170** (closed): Re-qualify G3 sense-path records under open_pdks f6eeac7
-- **PR #183**: feat(sim): re-qualify G1 leakage and retention chain under open_pdks f6eeac7
-- **PR #178**: docs(layout): re-qualify G5 layout and sign-off records under open_pdks f6eeac7
-- **Issue #172** (closed): Re-verify G5 layout and sign-off evidence under open_pdks f6eeac7
+### 2026-12-22
 
-### 2026-10-15
+- **PR #616**: chore(loom): resync installed Loom to v0.20.165
+- **PR #615**: Bump Repo Skills 0.29.20 -> 0.29.29
+- **PR #614**: chore(loom): resync installed Loom to v0.20.164
 
-- **PR #176**: docs(pdk): use direct stamped-file counts and add helper row in requalification inventory
-- **Issue #175** (closed): docs(pdk): reconcile stamped-file counts in pdk-requalification-inventory.md
-- **PR #173**: docs(pdk): inventory reference records to re-qualify under open_pdks f6eeac7
-- **PR #167**: feat(pdk): re-pin open_pdks to f6eeac7 via ciel and verify PDK revision on resolve
-- **Issue #165** (closed): Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
-- **Issue #117** (closed): Isolation-gate sizing and offset study: stored-'1' sense input erodes at fs/27 C with the #114 column slice
-- **PR #160**: Isolation-gate, reference-matching and driver sweep with MC offset (#117)
-- **Issue #114** (closed): Design the column periphery (precharge, write driver, column select) to replace ideal sources in the read/write studies
-- **PR #118**: design: column-periphery slice and ideal-vs-real comparison (#114)
+### 2026-12-21
 
-### 2026-10-13
+- **PR #613**: docs: refresh the roadmap to 2026-12-21
+- **PR #612**: docs(sim): name *.spice.tmpl in the item-9 checker's candidate rule and refresh the item-10 envelope
+- **PR #611**: feat: prepare forward-pin cold-corner campaign and verify local probes
+- **Issue #374** (closed): sim/check_item9_inventory.py module docstring omits *.spice.tmpl from its stated candidate rule
+- **Issue #130** (closed): Auditor Capability Request: Python interpreter unavailable for evidence checks
 
-- **Issue #149** (closed): Geometry-matched access-device leakage: re-measure with extracted AD/AS/PD/PS (testbench passes none)
-- **PR #155**: feat(leakage): geometry-matched access-device leakage at extracted AD/AS/PD/PS (#149)
+### 2026-12-19
 
-### 2026-10-11
+- **PR #610**: feat(sim): re-qualify bitcell-transient on stamp-matched f6eeac7 run
+- **Issue #182** (closed): Re-qualify G1 bitcell-transient under open_pdks f6eeac7 (split from #168)
+- **Issue #463** (closed): Ratification key reviews are posted already truncated, dropping their findings
+- **Issue #452** (closed): [title redacted]
 
-- **Issue #156** (closed): Guard telemetry: retain confinement for unresolved scratch writes
-- **Issue #157** (closed): Define the physical SPI crossing and reset architecture before controller synthesis
-- **PR #158**: docs(digital): PROPOSED SPI crossing and reset architecture with protocol model (#157)
-- **Issue #91** (closed): Committed 4x4 array GDS no longer reproduces from generate_array.sh with current klt (0.6.0 vs 0.7.0 geometry drift)
-- **PR #153**: feat(layout): pin the array generation toolchain and compare --check output with the committed 4x4
-- **Issue #146** (closed): Integrate live SPI configuration with the duration-coupled phase sequencer
-- **PR #151**: feat(digital): SPI-configured scheduler driving the phase sequencer (#146)
-- **Issue #89** (closed): Array-context storage-node capacitance is 17-22% below the single-cell C_SN used by retention
-- **PR #150**: Array-context C_SN comparison and proposed retention-input decision (#89)
+### 2026-12-17
 
-### 2026-10-10
+- **PR #609**: Bump Repo Skills 0.27.8 -> 0.29.20
 
-- **PR #145**: test: include all evidence-checks suites in npm test
-- **Issue #78** (closed): CI: npm test omits six evidence-checks suites
-- **Issue #143** (closed): Auditor: retain gh-api-rawfield-body-literal-at guard
-- **PR #142**: Revalidate refresh sense evidence with matched physical initialization controls (#139)
-- **Issue #139** (closed): Revalidate refresh sense evidence with matched physical initialization controls
-- **Issue #132** (closed): Auditor guard review: worktree-write-confinement-unresolved-var
-- **Issue #138** (closed): Couple scheduler budgets to phase durations and verify executed-refresh deadlines
-- **PR #140**: Couple scheduler budgets to phase durations and verify executed-refresh deadlines (#138)
-- **PR #137**: feat(sim): RWL driver slew/impedance/release-delay sensitivity of late-RWL refresh restoration (#134)
-- **Issue #134** (closed): Characterize late-RWL refresh restoration sensitivity to driver slew and impedance
-- **PR #136**: feat(digital): scheduler-to-phase-sequencer integration harness and timing report
-- **Issue #135** (closed): Verify scheduler-to-phase-sequencer launch and completion timing in a behavioral integration harness
-- **PR #133**: feat(sim): refresh-replay RWL/latch release-order attribution experiment
-- **Issue #131** (closed): Isolate refresh restoration failure with controlled RWL and latch release-order experiments
-- **PR #129**: feat(sim): replay phase_seq RTL strobes in refresh-op circuit (RTL waveform fails restoration)
-- **Issue #128** (closed): Replay phase-sequencer RTL strobes in SPICE to test refresh waveform compatibility
-- **PR #126**: docs(sim): narrow 'a PR cannot weaken the check' claim
-- **Issue #72** (closed): docs(sim): narrow 'a PR cannot weaken the check' claim for the append-only guard
-- **Issue #115** (closed): Quantify refresh energy and standby power of the 2T array at the PVT corners
-- **PR #124**: feat(sim): array-boundary refresh energy and standby power of the extracted 4x4 array
-- **Issue #119** (closed): Auditor: retain rm-scope rejection for custom-template mktemp cleanup
-- **Issue #104** (closed): Auditor: worktree confinement rejects scratch-directory layout validation with shell variables
-- **Issue #62** (closed): CI: enforce append-only sim/ results mechanically
-- **Issue #110** (closed): Measure t_row_refresh_op with a closed-loop sense and write-back refresh operation
-- **PR #122**: sim: closed-loop refresh operation, measured t_row_refresh_op (#110)
+### 2026-12-16
 
-### 2026-10-09
+- **PR #608**: refactor(ci): declare digital suites once for schedule and report
+- **PR #606**: chore(loom): resync installed Loom to v0.20.144
+- **PR #605**: chore(loom): resync installed Loom to v0.20.136
+- **Issue #607** (closed): Declare digital regression suites once for scheduling and reporting
 
-- **Issue #92** (closed): Add a reproducible local auditor bootstrap for Python and pinned Icarus Verilog
-- **PR #116**: feat(ci): local auditor bootstrap for pinned Icarus Verilog
-- **Issue #108** (closed): Define the digital-to-analog phase-control contract with an ordering-checked sequencer model
-- **PR #113**: feat(digital): analog phase-control contract, sequencer and mutation suite
-- **Issue #109** (closed): Commit the sense latch as a design source (schematic and derived netlist) tied to the sense-stage deck
-- **PR #112**: design: sense latch schematic + derived netlist tied to sense-stage deck (#109)
-- **Issue #105** (closed): CI: run behavioral SPI and refresh Verilog regressions with a pinned simulator
-- **PR #106**: CI: run behavioral SPI and refresh Verilog regressions with pinned Icarus (#105)
-- **Issue #68** (closed): docs: define provenance and review for appended evidence corrections
-- **PR #103**: docs(sim): define correction-record mechanism for appended evidence
-- **Issue #98** (closed): Characterize write disturb of unselected and half-selected cells in the extracted 4x4 array
-- **PR #102**: feat(sim): write-disturb study of unselected and half-selected cells (#98)
-- **Issue #84** (closed): Auditor guard review: worktree-write-confinement
-- **Issue #93** (closed): Integrate SPI configuration with the behavioral refresh scheduler and verify transitions
-- **PR #99**: feat(digital): integrate SPI config with runtime refresh scheduler (#93)
-- **Issue #97** (closed): Density vs 6T SRAM: compute area-per-bit from the committed 4x4 array and compare against public sources
-- **PR #101**: Density vs 6T SRAM: area per bit from committed 4x4 array (#97)
-- **Issue #81** (closed): Monte Carlo mismatch study of the sense stage: input-referred offset at the restricted corners
-- **PR #95**: Monte Carlo mismatch study of the sense stage: input-referred offset at the restricted corners (#81)
-- **Issue #80** (closed): Extract read-bitline and wordline parasitics from the 4x4 array to replace the C_RBL assumption
-- **PR #90**: Extract 4x4 array bitline/wordline/sn parasitics; compare to C_RBL and C_SN assumptions (#80)
-- **Issue #83** (closed): Propose the SPI control interface spec with a behavioral SPI-slave model and testbench (#24 item 4)
-- **PR #87**: feat(digital): proposed SPI control interface model (#83)
-- **Issue #82** (closed): Draft macro-level pass conditions for epic #24 items 2-6 as a PROPOSED record
-- **PR #86**: docs(spec): PROPOSED macro-level pass conditions for epic #24 items 2-6
-- **Issue #74** (closed): Refresh scheduler behavioral model with deadline-invariant testbench (#24 item 3)
-- **PR #79**: Refresh scheduler behavioral model with deadline-invariant testbench (#24 item 3)
-- **Issue #60** (closed): Sense-stage characterization at the restricted corners (after #56)
-- **PR #77**: Sense-stage characterization at the restricted corners (#60)
-- **Issue #63** (closed): README: reflect cold-corner finding and restricted operating range by reference (after #56)
-- **PR #75**: docs(readme): reference proposed restricted operating range and cold-corner evidence
-- **Issue #67** (closed): CI: guard simulation evidence with exact byte-prefix comparisons
-- **PR #71**: ci(sim): guard simulation evidence with exact byte-prefix comparisons
-- **Issue #56** (closed): spec: write the operating-range restriction for the cold corner as a proposed decision record (outcome C, operator ruling 2026-10-08)
-- **PR #70**: spec: proposed operating-range restriction for the cold corner (outcome C)
-- **Issue #55** (closed): T1 items 3 and 4: stop the bitcell's DRC/LVS reports grading the unbuilt digital partition
-- **PR #69**: fix(signoff): scope T1 items 3/4 evidence to analog partition (met 5 -> 3)
-- **Issue #58** (closed): Consolidate duplicated waveform/SPICE helpers in sim runners into _evidence_common
-- **PR #66**: refactor(sim): consolidate duplicated SPICE/waveform helpers (#58)
-- **Issue #61** (closed): CI: run the evidence-chain Python checks (test_analysis, test_variants, check_evidence_index)
-- **PR #64**: ci: run evidence-chain Python checks (test_analysis, test_variants, check_evidence_index)
-- **Issue #59** (closed): Refresh-overhead envelope: evaluate the ratified §7 formula over N_rows x t_row_refresh_op
-- **PR #65**: feat: refresh-overhead envelope (N_rows x t_row_refresh_op) (#59)
+### 2026-12-13
 
-### 2026-10-08
+- **PR #601**: chore(loom): resync installed Loom to v0.20.125
+- **PR #604**: feat(docs): build item-8 retention evidence table and validator
+- **Issue #603** (closed): T1 item 8 — distinguish cell retention from loaded-column and refresh evidence
 
-- **Issue #54** (closed): T1 item 11 (analog): declare the array's substrate tie, re-run klt erc and LVS, and cite the power-delivery row
-- **PR #57**: feat: cite T1 item 11 (analog) via psub substrate tie; pin klt v0.6.0 (#54)
+### 2026-12-12
 
-### 2026-10-07
+- **PR #602**: ci(signoff): add pinned digital LVS freshness check for 4.digital
+- **PR #591**: test(signoff): verify DRC on the routed controller GDS
+- **Issue #593** (closed): signoff CI does not freshness-check the digital 4.digital LVS report (reference netlist leg unpinned)
+- **Issue #232** (closed): T1 item 3 (DRC clean, digital): klt drc on the routed controller GDS with coverage disclosed
 
-- **PR #52**: Reliability-source search for 1.8 V NMOS overdrive and junction injection (#51)
-- **Issue #51** (closed): [Epic #24] Obtain primary reliability evidence for the sky130 1.8 V NMOS beyond its model-validity range
-- **PR #50**: Prepare supply and reliability decision record for the sense-path contract (#49)
-- **Issue #49** (closed): [Epic #24] Prepare supply and reliability decision record for the sense-path contract
+### 2026-12-11
 
-### 2026-10-05
+- **PR #600**: docs(digital): document supply ERC evidence
+- **PR #598**: ci(signoff): check committed klt erc reports for freshness
+- **PR #599**: feat(digital): check routed power straps against their supply labels
+- **PR #594**: feat(digital): verify routed controller power delivery with ERC
+- **PR #592**: feat(digital): verify routed controller signal and power connectivity
+- **PR #590**: feat(digital): routed gc_ctrl_top GDS via klt place-and-route, cite 2.digital
+- **PR #589**: docs(digital): cite the controller netlist and refresh signoff evidence
+- **PR #588**: docs(digital): record scheduler clock setup timing on the mapped netlist
+- **PR #276**: feat(digital): synthesize gc_ctrl_top, replay bench at gate level, attest item 1 digital
+- **Issue #597** (closed): Document the digital supply-ERC evidence: pnr README inventory and the substrate-complement / undeclared-layer / negative-control rationale
+- **Issue #595** (closed): signoff CI does not freshness-check either committed klt erc report, so a supply-spec edit goes undetected
+- **Issue #596** (closed): Declare nets[].roles on the digital supply spec so item 11's severed-rail negative is measured, not unasked
+- **Issue #236** (closed): T1 item 11 (power delivery, digital): klt erc supply spec for the routed controller plus PDN and power_connectivity evidence
+- **Issue #233** (closed): T1 item 4 (LVS clean, digital): klt lvs of the routed controller against its gate-level netlist
+- **Issue #231** (closed): T1 item 2 (layout, digital): placed-and-routed refresh/SPI controller GDS from a committed klt place-and-route flow
+- **Issue #586** (closed): digital/control-integration: retire the stale "NOT synthesis" headers in gc_ctrl_top.v and refresh_sched_rt.v (with the item-1/item-9 re-attestation cascade)
+- **Issue #587** (closed): digital/control-integration: record the achievable clock period for the gc_ctrl_top netlist (unconstrained synthesis, abc_stime critical path 14.45 ns vs the benches' 1 ns ASSUMPTION)
+- **Issue #230** (closed): T1 item 1 (design sources, digital): synthesize gc_ctrl_top (SPI + config transfer + refresh scheduler) to a sky130_fd_sc_hd netlist and attest item 1
 
-- **PR #48**: Attribute cold-corner read failure and compare WL-boost / RWL-underdrive remedies
-- **Issue #47** (closed): [Epic #24] Resolve cold-corner stored-level failure before sense implementation
-- **PR #46**: Characterize loaded four-row column stored levels and read separation (#45)
-- **Issue #45** (closed): [Epic #24] Characterize achievable stored levels and loaded-column read separation
+### 2026-12-08
 
-### 2026-09-22
+- **PR #584**: fix(digital): read testbench transcripts via here-string to avoid pipefail EPIPE flake
+- **PR #582**: chore(loom): resync installed Loom to v0.20.112
+- **Issue #583** (closed): test flake: digital suites can report FAIL on a passing bench — pipefail + EPIPE in `echo "$out" | grep -q`
 
-- **Issue #35** (closed): Champion: Merge-Risk Hold Digest
-- **Issue #16** (closed): Champion: Merge-Risk Hold Digest
+### 2026-12-07
 
-### 2026-09-21
+- **PR #580**: chore(loom): resync installed Loom to v0.20.108
+- **PR #579**: ci: parallelize digital-regressions suites across up to 4 workers
+- **PR #406**: fix: compare and count PDK models from parsed device cards
+- **PR #577**: chore(loom): resync installed Loom to v0.20.103
+- **PR #576**: chore(loom): resync installed Loom to v0.20.101
+- **Issue #402** (closed): Use parsed model references once so dotted names reach the PDK closure comparison
 
-- **PR #42**: layout: add klt erc supply spec and report for the shared-tap array (issue #39, T1 item 11)
-- **Issue #39** (closed): T1 item 11 (power delivery, structural): no klt erc supply spec or report in this repo
-- **PR #41**: feat: add klt signoff block manifest with pinned DRC/LVS evidence
-- **Issue #40** (closed): Commit a klt signoff block manifest so this block's T1 state is graded, not hand-read
+### 2026-12-05
 
-### 2026-09-15
+- **PR #572**: feat(sim): grade read-device variant rd_w_0p84 for row 2e: still 0/30
+- **PR #573**: chore(loom): resync installed Loom to v0.20.92
+- **PR #571**: docs: repair pipe-split header of cold-latch results table
+- **PR #549**: feat(sim): row 2c latch grade at the cold-read boosted-wordline levels, write-gate stress assessment and boosted-rail cost estimate
+- **PR #509**: feat(sim): grade row 2e per decision at the committed reference on the Q6 grid
+- **PR #567**: chore(loom): resync installed Loom to v0.20.87
+- **Issue #507** (closed): Sense-path / bitcell margin design work after the row 2e per-decision failure at the committed reference (0 of 30 grid points pass 6 sigma)
+- **Issue #550** (closed): Render the cold-latch results table and label its signed stored-one margin
+- **Issue #534** (closed): Design: recover read margin at −40 °C (cold floor currently 27 °C)
+- **Issue #485** (closed): Row 2e: re-grade on the Q6 15-point grid at the centred reference and update the spec row
+- **Issue #565** (closed): Clean up synthetic leakage reports after reducer tests
 
-- **PR #38**: Consolidate duplicated sky130 PDK pin config across pdk.json files and hardcoded defaults
-- **Issue #37** (closed): Consolidate duplicated PDK pin config across pdk.json files and hardcoded defaults
-- **PR #36**: layout: build a shared-tap 4x4 bitcell array from the ratified 2T-min cell
-- **Issue #34** (closed): Build a shared-tap bitcell array from the ratified 2T-min bitcell (#24 item 1)
+### 2026-12-04
 
-### 2026-09-12
+- **PR #570**: Install Repo Skills 0.27.8
+- **PR #569**: test: format expected baseline CSV path with C.rel
+- **PR #563**: test: compare the gzipped retention reduction as one whole document
+- **PR #429**: docs: grade the row 2e sense-offset proxy at 10 fF
+- **PR #553**: fix(refresh-sched): fail drain-boundary regression off 5029 cycles
+- **PR #564**: test(sim): scope synthetic leakage reports to TemporaryDirectory
+- **PR #557**: fix: read bitcell stimulus cards from the SPICE template
+- **PR #558**: chore(loom): resync installed Loom to v0.20.84
+- **PR #560**: refactor: share cold-read assist overrides between screen and grid
+- **Issue #568** (closed): Remove the absolute-path assumption from the retention baseline loader test
+- **Issue #561** (closed): Simplify the gzip retention test to compare one complete provenance record
+- **Issue #391** (closed): Operator decision Q2 (macro pass conditions): offset yield target for sense row 2e
+- **Issue #551** (closed): Fix forward the EE-key points on #420 (row 3b dependency table, corner, silent-skip regression)
+- **Issue #562** (closed): Scope synthetic leakage reports to the reducer call in stamp tests
+- **Issue #556** (closed): Read bitcell stimulus cards from the SPICE template in batch and PEX deck generation
+- **Issue #559** (closed): Define the cold-read assist voltage once for each screen and grid pair
 
-- **Issue #33** (closed): Deduplicate ngspice helper functions across sim/ driver scripts
-- **PR #32**: Deduplicate ngspice-resolution helpers across leakage and bitcell-transient scripts
-- **Issue #31** (closed): Deduplicate ngspice-resolution helpers across leakage and bitcell-transient scripts
-- **PR #30**: docs: refresh stale README status and maturity-ladder position (#29)
-- **Issue #29** (closed): README: refresh stale 'no schematics/layout yet' status (T1 item 10)
+### 2026-12-03
 
-### 2026-09-10
+- **PR #533**: chore(loom): resync installed Loom to v0.20.78
+- **PR #554**: test: make the layout fixture's baseline GDS a cached property
+- **PR #543**: refactor: define the loaded-column sampling instants once in sample_times()
+- **PR #547**: test: reuse gds_records in the layout mutation fixture helper
+- **PR #548**: fix: resolve GCEDRAM_KLT_BIN before the uv check in the PEX runner
+- **PR #544**: refactor: define bitcell hold-slope fraction once in the runner
+- **PR #539**: feat(sim): cold-read variant campaign recovering −40 °C read margin
+- **PR #540**: test: inherit TestCase directly in XorEnumerationVerdict
+- **PR #537**: refactor(sim): use shared PDK model defaults in klt requests
+- **PR #536**: fix(refresh-sched): avoid posedge clk tie at end-of-window snapshot
+- **PR #420**: docs(spec): grade row 3b as report-the-measured-bound and mark Q3 resolved
+- **PR #421**: docs(spec): record operator ruling on Q5 partial-deck DRC/LVS coverage
+- **PR #530**: refactor(sim): share verbatim bitcell card reader in _evidence_common
+- **Issue #552** (closed): Load the layout test baseline only when a test consumes its bytes
+- **Issue #541** (closed): Share the seven loaded-column sampling times across the waveform reader and both request generators
+- **Issue #545** (closed): Reuse the validated GDS record reader in layout mutation tests
+- **Issue #546** (closed): Skip uv bootstrap when the bitcell/array PEX runner already has klt
+- **Issue #542** (closed): Define the bitcell hold-slope fraction once for local and batch measurements
+- **Issue #538** (closed): Drop the array GDS fixture from the in-memory XOR enumeration tests
+- **Issue #535** (closed): Use the shared PDK defaults in generated klt simulation requests
+- **Issue #478** (closed): digital/refresh-scheduler: avoid active-region posedge tie at end-of-window #1 delay in tb_refresh_sched.v
+- **Issue #392** (closed): Operator decision Q3 (macro pass conditions): foreground latency bound (row 3b) and 50% refresh-overhead ceiling (row 3c)
+- **Issue #394** (closed): Operator decision Q5 (macro pass conditions): what counts as a full DRC/LVS pass for rows 5a/5b
+- **Issue #529** (closed): Share the verbatim bitcell card reader across loaded-column and sense-stage
 
-- **PR #28**: T1 items 5/9: transient write/read/hold PVT testbench for the 2T-min bitcell
-- **Issue #27** (closed): T1 items 5/9: transient write/read/hold PVT testbench for the 2T-min bitcell (ngspice, 15 corners, append-only records)
+### 2026-12-02
+
+- **PR #525**: refactor(sim): share the loaded-column row key, measured fields, find_at cards and evidence checks
+- **PR #520**: refactor(sim): spell sense-opstart vsn_ cards through klt_request.find_at
+- **PR #516**: refactor(sim): share the bitcell-transient CSV row builder, read-sample instants, ladder reduction and JSON I/O with pex_bitcell_array
+- **PR #519**: refactor(sim): share the extracted-array and end-to-end column emitters across the deck generators
+- **PR #517**: refactor(sim): share the bitline-precharge emitter and drop redundant reads and dead parameters
+- **PR #515**: refactor(sim): share refresh replay generator I/O and verification
+- **PR #506**: feat(sim): re-run the end-to-end sense decks without uic and restate the stored-level findings on the pre-read level
+- **PR #505**: refactor(sim): adopt _evidence_common report I/O and append-only helpers in the remaining nine analyzers
+- **PR #503**: refactor: extract shared Builder geometry helpers from V1/V2 builds
+- **PR #502**: feat(sim): add the centred-reference sense deck and its Q6 15-corner Monte Carlo campaign
+- **PR #499**: refactor(layout): consolidate 2T-array LVS and compose-routing emitters
+- **PR #497**: refactor(layout): share GDSII decoders, git_source(), SHA-256 helpers
+- **PR #498**: refactor(sim): emit the single-point FIND/AT measurements through klt_request.find_at
+- **PR #496**: refactor(layout): import klayout.db lazily in compact/ and share the DRC CLI/report helpers
+- **PR #494**: refactor(sim): share klt-report I/O, append-only guards and status gates across six analyzers
+- **PR #486**: docs(spec): propose per-decision form for the row 2e sense-offset threshold
+- **Issue #504** (closed): Consolidate duplicated analysis schema/parsers, evidence-index checks, and find_at cards across sim/loaded-column/
+- **Issue #518** (closed): gen_sense_opstart still hand-writes its vsn_ FIND v(...) AT= cards (#493 find_at straggler, missed by #504/#510/#511)
+- **Issue #510** (closed): Share CSV row builder, ladder reduction, read instants, find_at, and JSON I/O across sim/bitcell-transient/ and sim/pex_bitcell_array/
+- **Issue #511** (closed): Share extracted-array and end-to-end column emitters across gen_sense_mismatch, gen_write_disturb, gen_refresh_energy, and gen_aged_read
+- **Issue #513** (closed): Consolidate duplicated precharge/PWL emitters, CSV key lookup, redundant JSON reads, and dead parameters across sim/sense-stage/, sim/refresh-op/, sim/closed-loop-refresh/, and sim/refresh-overhead/
+- **Issue #508** (closed): Share run-dir I/O, pins, and verifier helpers across the three sim/refresh-replay/ generators
+- **Issue #501** (closed): uic start-up cancels the select-edge storage-node disturbance: end-to-end sense decks read a level ~0.14 V above the labelled pre-read level
+- **Issue #500** (closed): Adopt _evidence_common report I/O and append-only helpers across the remaining sim/ analyzers
+- **Issue #488** (closed): Consolidate duplicated geometry, LVS/GDSII, DRC-runner, and provenance helpers across layout/
+- **Issue #492** (closed): Extract shared Builder geometry methods from V1.build/V2.build in gen_compact.py
+- **Issue #484** (closed): Row 2e: centred-reference sense deck and 15-corner Monte Carlo campaign
+- **Issue #490** (closed): Consolidate 2T-array LVS netlist/request and compose-routing emitters
+- **Issue #482** (closed): Decide and delete 11 retired/undeclared forge labels (split from #481)
+- **Issue #489** (closed): Consolidate GDSII UNITS/XY decoders, git_source() and SHA-256 helpers in layout/
+- **Issue #493** (closed): Consolidate ~56 repeated .meas FIND/AT measurement dicts across sim generators into one helper
+- **Issue #491** (closed): Make klayout.db lazy in layout/compact/ and share DRC CLI/report helpers
+- **Issue #487** (closed): Consolidate duplicated klt_report analyzer I/O, append-only guards, and status gates across six sim/ analyzers
+- **Issue #495** (closed): PDK-gated check of the #491 refactor: run layout/compact/generate.sh --check
+- **Issue #466** (closed): Row 2e threshold form: is 6σ on the full separation the intended proxy, and must the sense reference be relocated from the committed 0.8 V?
+
+### 2026-12-01
+
+- **PR #461**: chore(loom): resync installed Loom to v0.20.59
+- **PR #479**: refactor(sim): share the leakage geometry validator, deck/request emitters and reducer I/O
+- **PR #477**: refactor(sim): share the retention comparison CLI, baseline loader and parsed-report reads
+- **PR #476**: docs(pdk): date the Stamped files column as a 4de3e77 snapshot
+- **PR #473**: docs(pdk): mark G2 loaded-column matched, cold-corner not re-run, and sense-mismatch declared-only in the re-qualification inventory
+- **PR #472**: refactor(sim): share the column-periphery deck, meas and analyzer helpers
+- **PR #469**: docs(chipalooza): correct the DRC row's klt pin and unmodeled count
+- **Issue #481** (closed): Reconcile forge labels with .github/labels.yml (missing/stale creates + retired loom:operator-* still live)
+- **Issue #467** (closed): Consolidate duplicated geometry-validation, deck/request, and reducer helpers across sim/leakage/
+- **Issue #471** (closed): Consolidate duplicated comparison CLI, baseline loading, and redundant JSON reads across sim/retention/
+- **Issue #474** (closed): docs(pdk): the inventory's "Stamped files" column is a 4de3e77 snapshot but reads as current — re-count it or date the header
+- **Issue #470** (closed): docs(pdk): reconcile stale G2 loaded-column and G3 sense-mismatch rows in pdk-requalification-inventory.md
+- **Issue #468** (closed): Consolidate duplicated deck, measurement, and analyzer helpers across sim/column-periphery/
+- **Issue #475** (closed): run_metadata() writes null provenance hashes instead of refusing a report with no environment block
+- **Issue #465** (closed): docs(chipalooza): challenge-4 proposal cites 54 unmodeled_rules and klt 0.9.1; the committed DRC records say 347 and 0.9.2
+
