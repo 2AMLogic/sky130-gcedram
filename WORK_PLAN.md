@@ -3,39 +3,44 @@
 This roadmap is generated from current GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
+_Generated: 2026-12-31T00:19:59Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
-Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a human merge decision is missing.
+Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#76**: ci: run refresh-overhead and evidence_common tests (#73)
-- **#152**: sim: re-run sense stage and loaded column with the extracted 4-row C_RBL
-- **#223**: docs(spec): propose shorter refresh interval on device-inclusive retention bound
+_None._
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#168**: Re-qualify G1 retention chain (leakage, bitcell-transient, retention) under open_pdks f6eeac7
+_None._
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
-- **#88**: Re-run sense-stage and loaded-column with the extracted 4-row C_RBL (0.86 fF vs assumed 10 fF)
+- **#301**: Re-qualify the cold-corner variant campaign (G2b) under open_pdks f6eeac7 (split from #169) *(held)*
+- **#386**: Refresh spec/macro-pass-conditions-PROPOSED.md rows 2e/6d and section 4 against landed evidence and put its open questions Q2-Q7 to the operator as decision blocks *(held)*
+- **#581**: File Q9 (row 2d sampling rule, macro pattern coverage) as an operator decision issue and link it from section 7 *(held)*
 
 ## Ready
 
-Human-approved issues ready for implementation (`loom:issue`).
+Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-- **#168**: Re-qualify G1 retention chain (leakage, bitcell-transient, retention) under open_pdks f6eeac7
+_None._
+
+## Issues with Open PRs (Not Dispatchable)
+
+`loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
+
+_None._
 
 ## In Progress
 
 Issues currently being built (`loom:building`).
 
-- **#73**: CI: run refresh-overhead and evidence_common tests; fix python -I import in test_refresh_overhead
-- **#88**: Re-run sense-stage and loaded-column with the extracted 4-row C_RBL (0.86 fF vs assumed 10 fF)
-- **#208**: Operator decision: retention/refresh budget vs compact-layout C_SN (from #161)
+- **#578**: Decision: restore criterion (90/95/98% of SN_ref) for refresh rows 3c and 6c
 
 ## PRs Awaiting Review
 
@@ -45,28 +50,25 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides), and PRs marked `*(draft: not queued)*` are drafts the Champion queue skips.
 
-- **#76**: ci: run refresh-overhead and evidence_common tests (#73)
-- **#152**: sim: re-run sense stage and loaded column with the extracted 4-row C_RBL
-- **#223**: docs(spec): propose shorter refresh interval on device-inclusive retention bound
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
 - **#24**: Build the full gain-cell eDRAM macro (array + sense amp + refresh controller + SPI) to reach Chipalooza sign-off bar *(curated)*
-- **#73**: CI: run refresh-overhead and evidence_common tests; fix python -I import in test_refresh_overhead *(curated)*
-- **#88**: Re-run sense-stage and loaded-column with the extracted 4-row C_RBL (0.86 fF vs assumed 10 fF) *(curated)*
-- **#166**: Re-qualify reference records under open_pdks f6eeac7 and mark c6d73a3 records superseded *(curated)*
-- **#168**: Re-qualify G1 retention chain (leakage, bitcell-transient, retention) under open_pdks f6eeac7 *(curated)*
-- **#212**: Re-baseline layout DRC/LVS/ERC evidence under a klt rev with signoff --attest *(curated)*
-- **#218**: Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact) *(curated)*
+- **#166**: Re-qualify reference records under open_pdks f6eeac7 and mark c6d73a3 records superseded *(curated)* *(held)*
+- **#301**: Re-qualify the cold-corner variant campaign (G2b) under open_pdks f6eeac7 (split from #169) *(curated)* *(held)*
+- **#386**: Refresh spec/macro-pass-conditions-PROPOSED.md rows 2e/6d and section 4 against landed evidence and put its open questions Q2-Q7 to the operator as decision blocks *(curated)* *(held)*
+- **#396**: Operator decision Q7 (macro pass conditions): is a supply-tolerance band required before item 6 is graded *(curated)* *(held)*
+- **#419**: evidence-checks.yml assumes a merge queue that is not enabled, so a green PR can red main *(curated)* *(held)*
+- **#578**: Decision: restore criterion (90/95/98% of SN_ref) for refresh rows 3c and 6c *(curated)*
 
 ## Proposed (Architect / Hermit)
 
-- **#94**: Characterize write-hold-sense trajectories and mixed neighbor patterns at the refresh deadline *(architect)*
-- **#147**: Characterize data preservation across repeated closed-loop refresh cycles *(architect)*
+_None._
 
 ## Epics
 
@@ -77,14 +79,15 @@ Issues carrying `loom:curated`.
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 3 |
-| Very important | 1 |
-| Important | 1 |
-| Ready (`loom:issue`) | 1 |
-| In Progress (`loom:building`) | 3 |
+| Operator merge-risk holds | 0 |
+| Very important | 0 |
+| Important | 3 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 1 |
+| Held, no other bucket | 3 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 7 |
-| Architect / Hermit proposals | 2 |
+| Architect / Hermit proposals | 0 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
