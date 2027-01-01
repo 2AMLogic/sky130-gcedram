@@ -250,3 +250,249 @@ Chronological record of merged pull requests and closed issues. Maintained by th
 - **Issue #475** (closed): run_metadata() writes null provenance hashes instead of refusing a report with no environment block
 - **Issue #465** (closed): docs(chipalooza): challenge-4 proposal cites 54 unmodeled_rules and klt 0.9.1; the committed DRC records say 347 and 0.9.2
 
+### 2026-11-30
+
+- **PR #464**: fix(sim): derive per-case c_sn_ff from the deck rule instead of a constant
+- **PR #423**: docs(spec): record Q4 ruling keeping placeholder thresholds
+- **PR #425**: docs(spec): record Q6 fallback ruling (grade on full 15-point grid)
+- **PR #431**: docs: record published rules-4.html item definitions and dates
+- **PR #322**: docs(spec,digital): retire stale row-4a "not yet committed" premise; narrow SPI SPEC §6 synthesis claim
+- **PR #455**: chore: resync installed Loom surfaces
+- **PR #460**: refactor(sim): share the refresh-replay verifier, reproduction and analyzer I/O helpers
+- **Issue #462** (closed): sim/loaded-column/extracted-crbl: cases.csv.gz reports a hard-coded c_sn_ff for every variant, contradicting the decks
+- **Issue #393** (closed): Operator decision Q4 (macro pass conditions): do the 0.1 V / 10 fF / 10 ns / 0.9 V / 5 ns placeholders stay as graded thresholds
+- **Issue #395** (closed): Operator decision Q6 (macro pass conditions): fallback grading grid if the restricted operating range is not ratified
+- **Issue #430** (closed): spec: rules-4.html is published — re-check which Challenge #4 harness inputs it does and does not define, and clear the 'unpublished' framing
+- **Issue #317** (closed): spec: row 4a (SPI) evidence cell still says '#83 ... not yet committed' — it is committed (digital/spi-control/)
+- **Issue #459** (closed): Consolidate duplicated verifier, prior-reproduction, and analyzer I/O helpers across sim/refresh-replay/
+
+### 2026-11-28
+
+- **PR #457**: refactor(sim): share deck emitters across the sense-path generators
+- **Issue #456** (closed): Consolidate duplicated sense-latch, 4-row column, .ic, and periphery deck builders across sim/ generators
+
+### 2026-11-26
+
+- **PR #447**: docs(sim): correct the refresh-energy README's scaling intervals
+- **PR #454**: fix: ignore Loom’s Codex account ranking file
+- **PR #451**: docs(sim): restate refresh-overhead retention bases, date the 2.75 us table, pin the proposal's citation
+- **PR #450**: refactor(sim): share loaded-column deck, stimulus and batch code
+- **PR #444**: fix(sim): fail closed on refresh-energy retention row bases
+- **PR #442**: refactor(sim): share window, stimulus and provenance helpers across bitcell-transient and pex_bitcell_array
+- **PR #440**: fix(sim): gate klt report reducers on the worker stamp text, not just "match"
+- **Issue #446** (closed): Correct the qualified refresh interval in the energy README’s Scaling paragraph
+- **Issue #453** (closed): Untracked .loom/account-ranking.codex in the main checkout makes check-main-clean.sh exit 3
+- **Issue #449** (closed): sim/refresh-overhead README still gives 2.75 us as the current extracted interval in its current-method prose
+- **Issue #448** (closed): Consolidate duplicated deck-rendering, batch-runner, stimulus, and knob code across sim/loaded-column/
+- **Issue #443** (closed): Reuse the checked retention-row pair in refresh-energy scaling
+- **Issue #441** (closed): Consolidate duplicated window, stimulus, and provenance helpers across sim/bitcell-transient/ and sim/pex_bitcell_array/
+- **Issue #439** (closed): Consolidate remaining inline worker PDK stamp checks into sim/_evidence_common.py:worker_pdk_stamp_problems
+
+### 2026-11-24
+
+- **PR #438**: docs(roadmap): cite array LVS report on T1 row 11
+- **PR #436**: docs: drop stale item-10 evidence counts and cite sense-latch reports
+- **PR #434**: feat(attest): integrate sense-latch evidence into the item-2 and signoff chain
+- **PR #433**: fix(attest): inventory the PEX suite and regenerate the item-10 chain
+- **PR #428**: spec: attribute Chipalooza rules-4 date and record observed publication
+- **Issue #437** (closed): docs/ROADMAP.md T1 row 11 cites only the ERC report; item 11 analog is graded on ERC + LVS
+- **Issue #435** (closed): Stale counts in the item-10 evidence listings after the sense-latch signoff integration
+- **Issue #382** (closed): Lay out the sense latch (design/sense_latch.sch) with klt generators and commit clean DRC and matched LVS reports
+- **Issue #432** (closed): main is red: item-10 inventory missing sim/pex_bitcell_array/test_pex_bitcell_array.py (blocks every PR approval)
+- **Issue #427** (closed): spec: Chipalooza dependency row states rules-4.html 'publishes 2026-11-09' as settled, but that date has passed and the brief is reported unpublished
+
+### 2026-11-23
+
+- **PR #426**: fix: manage ngspice scratch directories with TemporaryDirectory
+- **PR #403**: feat: add klt pex schematic-vs-extracted retention evidence for bitcell and array
+- **PR #417**: fix(attest): sync item 10 with the evidence runner and gate completeness
+- **PR #416**: test: add scratch-git-repo fixture suite for the evidence runner
+- **PR #413**: ci: replace the hand-kept evidence-check test lists with one discovery runner
+- **PR #389**: signoff: cite klt yield report for spec row 2e; declare item-6 analog row set (ratified: false)
+- **Issue #422** (closed): Remove manual scratch-directory cleanup from four ngspice runners
+- **Issue #383** (closed): T1 item 7 (post-layout, analog): klt pex schematic-vs-extracted delta for the drawn bitcell and 4x4 array on the ratified retention row
+- **Issue #414** (closed): Keep T1 item 10 in sync with the evidence runner’s Python commands
+- **Issue #415** (closed): scripts/run_evidence_checks.py has no fixture suite: the three path/argv defects found in review of #413 have no regression guard
+- **Issue #277** (closed): Replace the two hand-kept evidence-check test lists with one discovery runner
+- **Issue #384** (closed): T1 item 6 (Monte Carlo, analog): klt yield report for sense-offset row 2e, with the row set declared in the manifest
+
+### 2026-11-22
+
+- **PR #411**: test(design): share SPICE X-card parser across drift tests, drop netlist_devices name filter
+- **PR #318**: docs(spec,digital): retire 11 stale sense-amp non-existence sites with a decision record and the item10 envelope re-attestation
+- **PR #412**: refactor: consolidate sim/loaded-column helper copies into klt_request, gen_sense_stage, and _evidence_common
+- **PR #408**: refactor(sim): reuse the write-disturb parser and fmt_g6 in compact_device_c_sn
+- **PR #399**: feat(layout): generate the six-device sense-latch GDS with verified body ties
+- **PR #405**: fix: derive the equivalence-check worst from per-field maxima so exact matches pass
+- **Issue #410** (closed): Consolidate duplicated SPICE X-card parser in design/test_sense_latch.py and drop netlist_devices pre-filtering
+- **Issue #298** (closed): Retire the remaining stale "no sense amplifier exists" claims: 1 design source, 3 sim READMEs, 3 spec records, 2 digital contracts
+- **Issue #312** (closed): spec/ + digital/: retire 11 stale sense-amp non-existence sites in 7 files, with a decision record and the item10 envelope re-attestation
+- **Issue #409** (closed): Consolidate remaining klt_request, extracted-C_RBL, and sha256/load_json copies in sim/loaded-column/
+- **Issue #407** (closed): Consolidate duplicated extracted-subcircuit parser and .6g formatter in sim/retention/compact_device_c_sn.py
+- **Issue #387** (closed): Generate the six-transistor sense-latch GDS and verify its physical body ties
+- **Issue #400** (closed): Derive the loaded-column equivalence maximum once so exact matches pass
+
+### 2026-11-21
+
+- **PR #404**: test: bind the empty-pair count in the geometry-XOR citation guard
+- **PR #398**: Adopt klt 0.9.2 for the check pin and refresh the committed check evidence
+- **Issue #401** (closed): XOR guard: bind the empty-pair count in `verified` to the measurement, not just the total drawn count
+- **Issue #388** (closed): Qualify the klt 0.9.2 check pin for multi-cell DRC signoff
+
+### 2026-11-20
+
+- **PR #381**: docs(pdk): mark G1 leakage matched and record the 2026-11-20 retention re-derivation
+- **PR #379**: Re-qualify G4 refresh records on stamp-matched f6eeac7 fleet runs
+- **PR #378**: fix: require stamp-matched worker PDK for leakage rows and retention inputs
+- **Issue #380** (closed): docs(pdk): inventory G1 rows still read declared-only after the stamp-matched leakage re-run (#377)
+- **Issue #171** (closed): Re-qualify G4 refresh records under open_pdks f6eeac7
+- **Issue #377** (closed): Supply G4 with worst-case retention rows derived from stamp-matched leakage
+- **Issue #261** (closed): Re-run #88 extracted-C_RBL evidence against the post-#244 layout (C_RBL 0.859179 -> 0.955559 fF)
+
+### 2026-11-19
+
+- **PR #375**: sim: isolate the neighbour-SN level behind the sf/125 C first-read failure (paired diagnostic)
+- **PR #372**: feat(sim): inventory 62 missing item-9 benches and gate completeness in CI
+- **PR #369**: sim(closed-loop-refresh): repeated closed-loop refresh over 10 cycles, sf/125 C fails at the ratified interval
+- **Issue #373** (closed): Isolate the neighbour-conduction hypothesis behind the sf/125 C closed-loop first-read failure at the ratified 5.03 us interval
+- **Issue #371** (closed): attest/item9.json inventories 70 of 132 committed sim/ benches, but claims "every" — the gap is invisible to the item-9 gate
+- **Issue #147** (closed): Characterize data preservation across repeated closed-loop refresh cycles
+
+### 2026-11-18
+
+- **PR #370**: fix(sim): route aged-read and isolation-study tdec windows through tdec_in_window
+- **PR #366**: fix(sim): reject non-positive tdec in shared sense resolve criterion
+- **PR #367**: docs(sim): disclose degenerate selected-row axis in aged-read coverage
+- **PR #363**: docs(sense-stage): disclose models_lib_sha256 and provenance.pdk limits as PDK evidence
+- **PR #360**: sim(aged-read): physical write/hold/loaded-read characterization to the refresh deadline
+- **PR #361**: docs(sim): disclose ngspice 46->47 step in sense-stage #293 re-run
+- **PR #358**: sim(sense-stage): corrected-latch results for the extracted-C_RBL variants
+- **PR #152**: sim: re-run sense stage and loaded column with the extracted 4-row C_RBL
+- **PR #336**: test: enforce the bitcell-transient and array LVS-reference provenance gates in CI
+- **PR #356**: ci: add merge_group trigger and adapt the append-only gate for merge-queue events
+- **Issue #368** (closed): sim/aged-read: adopt the shared tdec_in_window helper (last unguarded resolve site)
+- **Issue #365** (closed): Shared sense 'resolves' criterion accepts an unbounded-below tdec: a pre-enable |d| crossing would pass silently
+- **Issue #364** (closed): sim/aged-read: the selected-row coverage axis is electrically degenerate (2400 of 3200 main points are bit-identical duplicates)
+- **Issue #362** (closed): sim/sense-stage: models_lib_sha256 is used as proof the PDK matched, but it cannot distinguish open_pdks revisions
+- **Issue #94** (closed): Characterize write-hold-sense trajectories and mixed neighbor patterns at the refresh deadline
+- **Issue #359** (closed): sim/sense-stage: #293 latch re-run compares across an undisclosed ngspice 46 -> 47 step
+- **Issue #357** (closed): sim: run the *_p244_l293 sense-stage variants on the corrected latch (follow-up to #152)
+- **Issue #88** (closed): Re-run sense-stage and loaded-column with the extracted 4-row C_RBL (0.86 fF vs assumed 10 fF)
+- **Issue #329** (closed): No freshness gate for design/gain_cell_2t.spice provenance pins in sim/bitcell-transient/ and layout/*lvs_reference*
+- **Issue #355** (closed): Merge queue: add the merge_group trigger and adapt the PR-metadata gates
+
+### 2026-11-17
+
+- **PR #354**: chore(loom): resync installed Loom to v0.19.1306
+
+### 2026-11-16
+
+- **PR #352**: test: assert zero block deltas in same-name redefinition guard
+- **PR #351**: docs: narrow spi-control SPEC stale no-synthesis claim
+- **PR #340**: sim: static PDK model-closure identity checker + grid-wide attribution evidence (issue #338)
+- **PR #350**: fix(attest): inventory the append-only checker in T1 item 10 hygiene
+- **PR #347**: docs(spi-control): retire stale not-synthesised header and attest wording
+- **PR #295**: refactor(digital): source the shared mutation harness in sched-phase run_mutation.sh
+- **PR #346**: fix(attest): inventory the two evidence-checks.yml stdlib checks item 10 missed
+- **PR #339**: refactor: consolidate duplicated sha256_file and _fmt helpers into sim/_evidence_common
+- **PR #328**: docs: re-key loaded-column t_sense basis from non-existence onto unvalidated offset
+- **PR #337**: docs: add device-provenance pointers to pre-correction refresh-replay result sections
+- **PR #334**: docs: retire stale no-synthesis claims in digital/spi-control/README.md
+- **Issue #348** (closed): pdk-closure-identity: SameNameRedefinitionNoFalseDelta does not actually pin order-independent block comparison
+- **Issue #349** (closed): digital/spi-control/SPEC.md:90 still claims "No synthesis ... evidence" after #342 retired the other two sites
+- **Issue #338** (closed): Settle PDK-revision attribution grid-wide by model-library file identity, not per-corner probes
+- **Issue #341** (closed): Operator: strict required-status-checks ruleset blocks every merge (405, '4 of 4 required status checks are expected')
+- **Issue #345** (closed): attest: the append-only checker run via $checker in evidence-checks.yml is inventoried in no T1 item
+- **Issue #342** (closed): digital/spi-control: two "not synthesised" sites remain after #327 — spi_slave.v:1 header (provenance-pinned) and attest/item9.digital.json description
+- **Issue #286** (closed): Remove the duplicated mutation harness in digital/sched-phase-integration/run_mutation.sh
+- **Issue #343** (closed): attest/item10.json omits 2 evidence-checks.yml stdlib checks it claims to inventory (item-10 grade cannot see them)
+- **Issue #332** (closed): Consolidate duplicated sha256_file and _fmt helpers into sim/_evidence_common
+- **Issue #320** (closed): sim/loaded-column/README.md:88: retire the stale "no sense circuit exists" t_sense basis (missed by #311's sense-amp-only regex)
+- **Issue #331** (closed): sim/refresh-replay: cross-reference the #134 and #139 sections to the issue-293 latch-correction note
+- **Issue #327** (closed): digital/spi-control/README.md lines 3 and 21 still claim "not synthesised" / "no synthesis claims" — the #273 artifacts are committed
+
+### 2026-11-15
+
+- **PR #335**: feat(sim): probe ss/-40 C pin attribution; record the ngspice-46 to ngspice-47 shift in spec
+- **PR #319**: docs(design): retire the stale sense-amp non-existence claim in gain_cell_2t.sch and re-attest item 1
+- **PR #330**: docs: refresh ROADMAP snapshot to main @ 58af135
+- **PR #333**: fix(sim): record c_sn_provenance as a repo-relative JSON object, not a worktree-absolute repr string
+- **PR #315**: feat: pin the simulator major version (ngspice-47) in the evidence env checks
+- **PR #324**: Emit the sense latch from design/sense_latch.spice in every deck generator; re-run the four benches
+- **PR #309**: docs: replace stale no-sense-amplifier clause in design/README.md
+- **PR #325**: sim: repoint bitcell-transient DEFAULT_DELTA_V at the canonical DELTA_V_V
+- **PR #321**: refactor(sim): source generator manifest status from PROPOSED_RANGE_STATUS
+- **PR #302**: feat(sim): re-qualify the loaded-column grid under open_pdks f6eeac7 via klt sim batch requests
+- **PR #316**: docs(sim): rekey stale sense-amplifier non-existence claims on the existing latch
+- **PR #303**: refactor: hoist the PROPOSED VDD/delta_V supply pair into _evidence_common
+- **PR #291**: docs: record per-group f6eeac7 state in the re-qualification inventory
+- **PR #313**: fix: scope the XOR enumeration verdict to the enumeration's own findings
+- **PR #304**: refactor: single-source PROPOSED operating-range literals and klt provenance envelope in _evidence_common
+- **PR #290**: docs: re-base the challenge-4 proposal's existence claims on the current tree
+- **PR #308**: docs(sim): index the cold-start, column-periphery and sense-mismatch studies
+- **PR #307**: build: wire check:ci and check:all to the real test suite, drop no-op lint stub
+- **Issue #326** (closed): spec/: record the ngspice-46 -> ngspice-47 loaded-column shift (deferred question 3 of #300; #302 has now merged)
+- **Issue #310** (closed): design/gain_cell_2t.sch: retire the stale "no sense-amplifier design exists" header comment (and its item1 attestation cascade)
+- **Issue #285** (closed): docs: refresh docs/ROADMAP.md for the landed klt 0.9.1 pin (#275 complete)
+- **Issue #323** (closed): c_sn_provenance in refresh-replay manifests is a repr string with a host-specific absolute worktree path
+- **Issue #300** (closed): Loaded-column characterization numbers move up to 8.8e-02 V and -26% latency between ngspice-46 and ngspice-47, with the PDK revision ruled out
+- **Issue #293** (closed): Consolidate the hand-emitted sense-latch deck block onto parse_cards(design/sense_latch.spice)
+- **Issue #289** (closed): design/README.md: correct the stale "no sense-amplifier design exists" clause
+- **Issue #314** (closed): Consolidate the last hand-maintained delta_V copy: bitcell-transient DEFAULT_DELTA_V
+- **Issue #169** (closed): Re-qualify G2 loaded-column and cold-corner records under open_pdks f6eeac7
+- **Issue #305** (closed): Ratification flip still needs 3 generator edits: gen_*.py hard-code PROPOSED_OPERATING_RANGE_NOT_RATIFIED that replay summaries emit
+- **Issue #311** (closed): sim/: retire 6 stale "no sense amplifier exists" sites in 4 READMEs and 2 generator scripts (prose only, no gates)
+- **Issue #294** (closed): Hoist the numeric supply constants into _evidence_common: 1.8 V is a bare literal in 10 sim modules, VDD/2 = 0.9 V in 8 more
+- **Issue #281** (closed): docs/pdk-requalification-inventory.md: record current per-group state after the #168 split
+- **Issue #306** (closed): xor_layout_geometry.py: enumeration.match reports false on a dbu mismatch even when the enumeration matched
+- **Issue #292** (closed): Single-source the PROPOSED operating-range scope/status strings and the klt provenance envelope duplicated across 7 sim analyzers
+- **Issue #280** (closed): docs/chipalooza/challenge-4-proposal.md: correct the "does not exist" snapshot against main
+- **Issue #279** (closed): sim/README.md: add sections for cold-start, column-periphery and sense-mismatch
+- **Issue #296** (closed): Remove the three no-op package.json script stubs: check:ci, check:all and lint exit 0 without verifying anything
+
+### 2026-11-14
+
+- **PR #299**: test: re-derive the 0.8.0/0.9.1 generation-pin geometry claim as committed XOR evidence
+- **PR #288**: refactor(column-periphery): single-source the contract gate in _periphery_contract
+- **PR #297**: refactor: single-source the refresh-replay failure_reason classifier in replay_lib
+- **PR #278**: docs: roadmap as of 2026-11-13
+- **PR #282**: build: move the signoff klt pin to 0.9.1 and regenerate the layout and attest evidence
+- **Issue #284** (closed): Re-derive in-repo the per-layer XOR geometry equivalence behind the 0.8.0/0.9.1 generation-pin divergence
+- **Issue #283** (closed): Remove the duplicated #114 contract gate: compliance() is AST-identical in both column-periphery analyzers, and the untested copy gates #117
+- **Issue #287** (closed): Single-source the refresh-replay failure_reason classifier into replay_lib
+- **Issue #275** (closed): chore(signoff): bump klt pin 0.8.0 -> 0.9.1 and regenerate layout evidence
+
+### 2026-11-12
+
+- **PR #274**: fix(spi-control): single async clear per flop so Yosys proc accepts spi_slave
+- **Issue #273** (closed): Make spi_slave synthesizable: one async control per flop (Yosys rejects the cs_n + rst_n pair)
+
+### 2026-11-05
+
+- **PR #272**: feat(signoff): attest analog T1 item 1 with worker-runnable netlist freshness checks
+- **Issue #229** (closed): T1 item 1 (design sources, analog): give the bitcell, sense-latch and column-periphery netlists a freshness check that klt signoff --attest 1 can run
+
+### 2026-11-04
+
+- **PR #271**: feat(signoff): attest digital-partition testbenches for T1 item 9
+- **PR #270**: feat(signoff): attest digital T1 item 10 and document digital regression reproduction
+- **PR #269**: feat(signoff): attest analog T1 items 2, 9 and 10
+- **Issue #234** (closed): T1 item 9 (testbenches shipped, digital): inventory the digital regressions and attest item 9 for the digital partition
+- **Issue #235** (closed): T1 item 10 (repo hygiene, digital): extend the item-10 attestation to the digital partition
+- **Issue #192** (closed): Cite the analog partition's T1 items 1, 2, 9 and 10 with artifact-anchored evidence
+- **Issue #212** (closed): Re-baseline layout DRC/LVS/ERC evidence under a klt rev with signoff --attest
+
+### 2026-11-03
+
+- **PR #268**: refactor(sim): share one strict klt-report walk across analyzers
+- **Issue #267** (closed): Consolidate triplicated strict klt-report walk in leakage/retention analyzers
+
+### 2026-11-02
+
+- **PR #76**: ci: run refresh-overhead and evidence_common tests (#73)
+- **PR #266**: ci(digital): run spi-crossing protocol suite in regression driver
+- **PR #264**: feat(sim): re-run bitcell-transient grid as klt batch requests (fleet PDK stamp mismatch recorded)
+- **Issue #73** (closed): CI: run refresh-overhead and evidence_common tests; fix python -I import in test_refresh_overhead
+- **Issue #265** (closed): Wire digital/spi-crossing into CI regressions (or remove it): only unguarded digital suite
+- **Issue #168** (closed): Re-qualify G1 retention chain (leakage, bitcell-transient, retention) under open_pdks f6eeac7
+
