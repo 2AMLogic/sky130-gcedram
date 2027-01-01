@@ -14,13 +14,15 @@ name: signoff
 #
 # The routed controller layout is read through a revision index
 # (digital/control-integration/pnr/gc_ctrl_top.layout-revisions.json, issue
-# #642). While the selected revision is tracked, every step below runs as
-# before. A revision over 5 MB is held in the fleet artifact store, which
-# this runner cannot reach: the `layout` step still fails the job when the
+# #642). While the selected revision is tracked, every step below runs in
+# full. A file over 5 MB is held in the fleet artifact store, which this
+# runner cannot reach. The `layout` step still fails the job when the
 # selected digest, the reports, the item 2 envelope, the block pins or the
-# committed grade disagree, and the steps that read the layout bytes are
-# skipped here and replayed on a store-connected worker (see that
-# directory's README, "Layout revision under review").
+# committed grade disagree. Each later step is skipped only when a file it
+# reads is stored: the GDS for DRC, ERC and item 10, the GDS or Verilog for
+# LVS, and none of them for a stored DEF. The re-grade always runs. What is
+# skipped runs on a store-connected worker
+# (digital/control-integration/pnr/replay_selected_revision.sh).
 
 on:
   push:
@@ -57,9 +59,9 @@ jobs:
 
       - name: Check the selected controller layout revision against its records
         id: layout
-        # stdlib + git, no broker, no klt. Sets layout_bytes to `checkout`
-        # (every selected input is tracked) or `store` (an input is held in
-        # the artifact store and cannot be re-hashed on this runner).
+        # stdlib + git, no broker, no klt. Sets the outputs gds, def and
+        # verilog to `checkout` (tracked) or `store` (held in the artifact
+        # store, so its bytes cannot be re-hashed on this runner).
         run: python3 -I digital/control-integration/pnr/layout_revision.py check --github-output "$GITHUB_OUTPUT"
 
       - name: Verify committed DRC/LVS reports are fresh against the current artifacts
@@ -73,12 +75,13 @@ jobs:
           klt lvs --check sense_latch.lvs.result.json
 
       - name: Verify the routed controller DRC report against the committed GDS and deck
-        if: steps.layout.outputs.layout_bytes == 'checkout'
+        if: steps.layout.outputs.gds == 'checkout'
         working-directory: digital/control-integration/pnr
         run: klt drc --check gc_ctrl_top.drc.result.json
 
       - name: Verify committed digital LVS report is fresh against the current artifacts
-        if: steps.layout.outputs.layout_bytes == 'checkout'
+        # Reads the GDS and the reference Verilog; the DEF is not re-hashed.
+        if: steps.layout.outputs.gds == 'checkout' && steps.layout.outputs.verilog == 'checkout'
         # Dedicated tool pin for the 4.digital LVS report (separate-digital-pin,
         # issue #593): gc_ctrl_top.lvs.result.json was generated under klt 0.10.0
         # + KLayout 0.30.13 (which moved the bundled sky130 LVS deck hash relative
@@ -109,15 +112,15 @@ jobs:
         run: klt erc --check layout/gain_cell_2t_array.erc.result.json
 
       - name: Verify the routed controller ERC report is fresh against the current artifacts
-        if: steps.layout.outputs.layout_bytes == 'checkout'
+        if: steps.layout.outputs.gds == 'checkout'
         run: klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
 
       - name: Re-attest the repo-hygiene inventory (T1 item 10)
         # --check re-runs each inventoried command and refuses a drifted
         # envelope. One of those commands re-hashes the routed controller GDS
         # (klt drc --check gc_ctrl_top.drc.result.json), so this step needs
-        # the layout bytes.
-        if: steps.layout.outputs.layout_bytes == 'checkout'
+        # the GDS bytes.
+        if: steps.layout.outputs.gds == 'checkout'
         run: klt signoff --attest 10 --inventory attest/item10.json --check attest/item10.envelope.json
 
       - name: Re-attest the analog testbench inventory (T1 item 9, analog)
@@ -155,7 +158,6 @@ jobs:
           klt signoff --attest 9 --inventory attest/item9.digital.json --check attest/item9.digital.envelope.json
 
       - name: Re-grade the block manifest
-        if: steps.layout.outputs.layout_bytes == 'checkout'
         run: |
           rc=0
           klt signoff --manifest block-manifest.json --format json > signoff.ci.json || rc=$?
@@ -170,9 +172,13 @@ jobs:
           fi
 
       - name: Compare against the committed signoff record
-        if: steps.layout.outputs.layout_bytes == 'checkout'
+        # With a tracked GDS the two must be identical. With a stored GDS klt
+        # cannot re-hash it here, so --hosted takes the verdict of row
+        # 2.digital and the input_verified flags of that one digest from the
+        # committed record (the `layout` step binds them). Every other field
+        # of every row must still match.
         run: |
-          if ! diff <(jq -S . signoff.ci.json) <(jq -S . block-manifest.signoff.json); then
+          if ! python3 -I digital/control-integration/pnr/layout_revision.py grade --hosted signoff.ci.json; then
             cat >&2 <<'EOF'
           The regenerated signoff report differs from the committed evidence
           record: a cited artifact changed, the manifest pin stopped matching
@@ -186,9 +192,10 @@ jobs:
           EOF
             exit 1
           fi
-          echo "Signoff record matches the current grade."
 
       - name: Name the checks deferred to a store-connected worker
-        if: steps.layout.outputs.layout_bytes == 'store'
+        if: steps.layout.outputs.gds == 'store' || steps.layout.outputs.def == 'store' || steps.layout.outputs.verilog == 'store'
+        env:
+          HELD: "gds=${{ steps.layout.outputs.gds }} def=${{ steps.layout.outputs.def }} verilog=${{ steps.layout.outputs.verilog }}"
         run: |
-          echo "::warning title=Stored layout revision::The selected gc_ctrl_top layout is held in the artifact store. This run checked digest agreement only. The DRC, LVS and ERC freshness checks, item 10 and the block re-grade were skipped; custody and the byte replay run on a store-connected worker (digital/control-integration/pnr/README.md)."
+          echo "::warning title=Stored layout revision::Selected gc_ctrl_top inputs: ${HELD}. Custody of the stored files and every step skipped above still have to run on a store-connected worker: digital/control-integration/pnr/replay_selected_revision.sh."

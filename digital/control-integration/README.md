@@ -233,7 +233,8 @@ and requires `TB_RESULT: FAIL`. The output records the netlist SHA-256 and the
 tool, PDK, model and bench versions. Output:
 `results/run_gate_level_routed_2026-12-25_issue619.txt`.
 `test_routed_replay.py` (part of `npm run check:ci`, no PDK or simulator) fails
-when the committed routed netlist no longer matches a passing result.
+when no passing result records the SHA-256 of the selected routed netlist
+(`pnr/gc_ctrl_top.layout-revisions.json`).
 
 This is **zero-delay** simulation on the bench's scenarios only. It is not
 post-layout timing evidence, not a formal equivalence proof, and does **not**

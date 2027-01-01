@@ -14,6 +14,7 @@ and tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1` (14 um pitch).
 | `gc_ctrl_top.layout-revisions.json` | index of layout revisions and the one selected for review (see Layout revision under review) |
 | `layout_revision.py` | selection check, custody check and byte-reader launcher for the selected revision |
 | `check_pnr_report.py` | stdlib audit of the report and the selected outputs, run as the item 2 declared check |
+| `replay_selected_revision.sh` | every check that reads the selected layout, for a worker with the artifact broker |
 | `regenerate_pnr.py` | clean rerun and SHA-256 comparison with the selected GDS |
 | `gc_ctrl_top.lvs.request.json` / `gc_ctrl_top.lvs.result.json` | gate-level LVS request and report for the routed controller |
 | `gc_ctrl_top.erc-supply-spec.json` / `gc_ctrl_top.erc.result.json` | supply-connectivity ERC spec and report for the routed controller (see Supply ERC) |
@@ -55,72 +56,68 @@ No stored revision exists yet.
 | Command | Needs | Establishes |
 |---|---|---|
 | `python3 -I layout_revision.py check` | git | the selected revision resolves, and its digests agree with the DRC, LVS and ERC reports, the item 2 envelope, the block pins and the committed grade |
-| `python3 -I check_pnr_report.py` | git | the report's route, power, DEF and Verilog checks against the selected revision |
+| `python3 -I check_pnr_report.py` | git; klt and the broker for a stored revision | the report's route, power, DEF and Verilog checks against the selected revision, and custody of each stored output |
+| `python3 -I check_pnr_report.py --offline` | git | the same without custody; not evidence for item 2 |
 | `python3 -I regenerate_pnr.py` | the P&R tools | the flow reproduces the selected GDS digest |
 | `python3 -I layout_revision.py custody` | klt, the artifact broker | the store holds each stored input: `klt artifact verify MANIFEST` reports `ok` for its name and digest |
 | `python3 -I layout_revision.py exec -- COMMAND` | klt and the broker for a stored revision | a byte reader ran on the selected bytes |
 
 These are separate checks. A tracked input is hashed in the checkout, so
 stale bytes at the path fail. A stored input must be exactly one entry of its
-manifest with that name, digest, size, an `artifact:` URI and a `media_type`,
-beside a summary stating the digest; a missing, duplicated or different entry
-fails, and the file at the path is not read. Such an input is reported as
-`selected`. It counts as a committed output only after `custody` passes, or
-`check_pnr_report.py --custody`. A valid manifest, `klt artifact verify
+manifest with that name, digest, size, an `artifact:` URI ending in that
+digest and a `media_type`, beside a summary stating the digest; a missing, duplicated or different entry
+fails, and the file at the path is not read. It counts as a committed output
+only after `custody` passes. `check_pnr_report.py`, the item 2 declared
+check, requires that; with `--offline` it reports such an input as
+`selected`. A valid manifest, `klt artifact verify
 --local`, the summary, a public copy or a matching regeneration do not
 establish custody.
 
-For a stored revision, `exec` runs the command in a disposable clone of
-`HEAD` in which each stored input was restored with `klt artifact get` and
-re-hashed. A failed fetch or different bytes stop it before the command runs.
-It replays the committed record, so commit the index and manifest first.
-`--tree DIR` keeps the clone for the next command. For a tracked revision the
-command runs in the checkout.
+For a stored revision, `exec` runs the command in a new temporary clone of
+`HEAD` in which each stored input was restored with `klt artifact get`, and
+removes the clone afterwards. It never writes to the checkout and cannot be
+pointed at an existing tree. All three selected inputs are hashed in that tree
+just before the command starts and again after it ends; `--cwd` must lie
+inside it. A failed fetch, different bytes or a symbolic link at a selected
+path stop it before the command runs. It replays the committed record, so
+commit the index and manifest first. For a tracked revision the command runs
+in the checkout, with the same hashing. Give the command relative paths: an
+absolute path into a checkout is not redirected.
 
 GitHub-hosted CI cannot reach the broker. `evidence-checks` runs `check` and
-the audit through `test_layout_revision.py`, and `signoff` runs `check`. For a
-stored revision `signoff` then skips the steps that read the layout: the
-digital DRC, LVS and ERC freshness checks, the item 10 re-attestation and the
-block re-grade. Run those on a store-connected worker, from the repository
-root, with the tool pins of `.github/workflows/signoff.yml`:
+the offline audit through `test_layout_revision.py`. `signoff` runs `check`
+and skips a later step only when a file that step reads is stored:
+
+| Hosted `signoff` step | Skipped when this is stored |
+|---|---|
+| digital DRC `--check`, digital ERC `--check`, item 10 | GDS |
+| digital LVS `--check` | GDS or Verilog |
+| block re-grade and comparison | never |
+
+With a stored GDS, klt cannot re-hash it during the re-grade. `grade --hosted`
+then takes the verdict of row `2.digital` and the `input_verified` flags of
+that one digest from the committed record, and requires every other field of
+every row to match. `check` binds the values taken over to the selected digest
+and the item 2 envelope. While a GDS is stored, deck drift in the DRC and ERC
+reports, and deck or pin-order drift in the LVS report, are found only by the
+worker replay.
+
+Run the replay on a store-connected worker:
 
 ```sh
-R="python3 -I digital/control-integration/pnr/layout_revision.py"
-T="$(mktemp -d)/tree"
-V="$(mktemp -d)"       # a throwaway environment: the host klt is not the pinned one
-uv venv "$V/env" && uv pip install --python "$V/env/bin/python" klayout-tools==0.9.2
-mkdir "$V/bin" && ln -s "$V/env/bin/klt" "$V/bin/klt"
-export PATH="$V/bin:$PATH" PDK_ROOT="${PDK_ROOT:-$HOME/.ciel}"
-GDS_SHA256=...         # the selected GDS digest, from the index
-
-$R custody
-$R exec --tree "$T" --cwd digital/control-integration/pnr -- klt drc --check gc_ctrl_top.drc.result.json
-$R exec --tree "$T" -- uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 \
-  klt lvs --check digital/control-integration/pnr/gc_ctrl_top.lvs.result.json
-$R exec --tree "$T" -- klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
-$R exec --tree "$T" --cwd digital/control-integration/pnr -- \
-  uv run --no-project --isolated --with klayout==0.30.13 python -I check_pdn_reachability.py
-$R exec --tree "$T" -- python3 -I digital/control-integration/pnr/check_pnr_report.py --custody
-$R exec --tree "$T" -- klt signoff --attest 2 --input digital/control-integration/pnr/run/gc_ctrl_top.gds \
-  --inventory attest/item2.digital.json \
-  --generator "python3 -I digital/control-integration/pnr/regenerate_pnr.py --threads 2" \
-  --regenerated-hash "sha256:$GDS_SHA256" --check attest/item2.digital.envelope.json
-$R exec --tree "$T" -- klt signoff --attest 10 --inventory attest/item10.json --check attest/item10.envelope.json
-$R exec --tree "$T" -- bash -c "klt signoff --manifest block-manifest.json --format json | jq -S . \
-  | diff - <(jq -S . block-manifest.signoff.json)"
+bash digital/control-integration/pnr/replay_selected_revision.sh
 ```
 
-The inventoried `klt` commands of item 10 resolve `klt` from `PATH`, and
-`klt signoff --attest` drops its own environment's `bin` directory from `PATH`
-before running them. The pinned `klt` is therefore linked from a separate
-directory; with `$V/env/bin` alone on `PATH` those commands run the host's
-klt and report deck drift. Exit 0 from the last command means the re-grade
-equals the committed record.
+It verifies custody, then runs the audit, the DRC, LVS and ERC freshness
+checks, the PDN replay, the item 2 and item 10 re-checks and the exact
+re-grade inside one `exec`, with the tool pins of
+`.github/workflows/signoff.yml` in a throwaway environment. The first failure
+stops it with a nonzero exit; `Replay passed` is its last line otherwise.
 
 The stored cases are covered by fixtures only (`test_layout_revision.py`),
 with a stand-in for `klt artifact`. They show what the checks accept and
 refuse. They do not show that the store holds any layout, and the replay
-above has not been run on a stored revision of this block. Storing a
+has not been run on a stored revision of this block. Storing a
 revision, and publishing it, is described in
 [`manifests/artifacts/README.md`](../../../manifests/artifacts/README.md).
 

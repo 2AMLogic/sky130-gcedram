@@ -45,12 +45,15 @@ For each stored revision, commit in one change:
    new revision with `source: "stored"` and this manifest for each stored
    file, and `selected` moved to it. The reports, the item 2 envelope, the
    block pins and the grade are regenerated against the stored bytes in the
-   same change, through `layout_revision.py exec`.
+   same change, through `layout_revision.py exec`, whose stdout is the
+   command's. Then run `digital/control-integration/pnr/replay_selected_revision.sh`
+   on a store-connected worker.
 
 `scripts/check_artifact_manifests.py` lets a manifest entry name a tracked
-path only when a tracked `*.layout-revisions.json` index lists that manifest,
-path and SHA-256 as a stored input and the tracked bytes differ. The stored
-bytes themselves may not be committed, at that path or any other.
+path only when `gc_ctrl_top.layout-revisions.json` is valid as a whole and
+lists that manifest, path and SHA-256 as a stored input, and the tracked bytes
+have another digest. That index may name only the routed GDS, DEF and Verilog
+paths, and no other index file counts. The stored bytes themselves may not be committed, at that path or any other.
 
 A committed manifest entry is a committed output, for a spec, a T1 item or an
 acceptance criterion, only with broker-backed verification of the stored

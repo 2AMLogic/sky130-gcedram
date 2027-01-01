@@ -4,7 +4,9 @@
 Each fixture is a throwaway git repo holding a small routed "layout" and the
 records that bind it, in the shapes the real ones have. The stored cases use
 two revisions with different digests and a stand-in `klt` that answers
-`artifact verify` and `artifact get` from a local directory. That stand-in
+`artifact verify` and `artifact get` from a local directory. The block pins,
+item 2 envelope and grade are this repository's own, with the digests
+replaced, so the checks see the full citation structure. The stand-in
 exercises the selection, custody and replay logic only: nothing here shows
 that the fleet artifact store holds any object. `CommittedRecord` runs the
 same checks on this repository's own files.
@@ -35,9 +37,8 @@ AUDIT = HERE / "check_pnr_report.py"
 REGENERATE = HERE / "regenerate_pnr.py"
 MANIFEST_CHECKER = REPO / "scripts" / "check_artifact_manifests.py"
 RUN = f"{LR.PNR}/run"
-PATHS = {role: f"{RUN}/gc_ctrl_top.{ext}"
-         for role, ext in (("gds", "gds"), ("def", "def"), ("verilog", "v"))}
-SPEC = f"{LR.PNR}/gc_ctrl_top.erc-supply-spec.json"
+PATHS, SPEC = LR.PATHS, LR.ERC_SPEC
+REPLAY = f"{LR.PNR}/replay_selected_revision.sh"
 GIT_ENV = {
     **{k: v for k, v in os.environ.items()
        if not k.startswith("GIT_") and k != "KLT_ARTIFACT_BROKER"},
@@ -55,12 +56,17 @@ BYTES = {
     for rev in ("r1", "r2", "r3")
 }
 VERILOG = b"module gc_ctrl_top; endmodule\n"
+for _rev in BYTES:
+    BYTES[_rev]["verilog"] = VERILOG
+REAL_GDS = LR.selected_revision(LR.load_index(REPO))["inputs"]["gds"]["sha256"]
 
 # Stand-in for `klt artifact verify|get`: the "store" is a directory of files
 # named by sha256. FAKE_KLT_MODE simulates broker and client failures.
 FAKE_KLT = r'''#!/usr/bin/env python3
 import hashlib, json, os, sys
 argv = sys.argv[1:]
+if argv == ["--version"]:
+    print("klt 0.9.2"); sys.exit(0)
 store, mode = os.environ["FAKE_KLT_STORE"], os.environ.get("FAKE_KLT_MODE", "ok")
 with open(os.path.join(store, "calls.log"), "a") as log:
     log.write(json.dumps(argv) + "\n")
@@ -68,6 +74,14 @@ def refuse(code):
     sys.stderr.write(json.dumps({"schema_version": 1, "error": {
         "command": " ".join(argv[:2]), "code": code, "message": code}}) + "\n")
     sys.exit(1)
+if argv[0] in ("drc", "lvs", "erc"):
+    sys.exit(3 if mode == "stale-" + argv[0] else 0)
+if argv[:2] == ["signoff", "--attest"]:  # re-run the inventoried commands, as klt does
+    import subprocess
+    inventory = json.load(open(argv[argv.index("--inventory") + 1]))
+    sys.exit(max([subprocess.run(c["argv"]).returncode for c in inventory["checks"]] or [0]))
+if argv[:2] == ["signoff", "--manifest"]:
+    print(open("block-manifest.signoff.json").read()); sys.exit(3)
 if argv[:1] != ["artifact"] or not os.environ.get("KLT_ARTIFACT_BROKER"):
     refuse("no_broker")
 if mode == "unreachable":
@@ -100,7 +114,8 @@ if argv[1] == "get":
     if mode != "unchecked-client" and hashlib.sha256(data).hexdigest() != entry["sha256"]:
         refuse("hash_mismatch")
     out = argv[argv.index("-o") + 1]
-    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
+    if not os.path.isdir(os.path.dirname(out)):  # klt 0.9.2 does not create it
+        raise FileNotFoundError(out)
     open(out, "wb").write(data)
     print(json.dumps({"schema_version": 1, "status": "verified", "sha256": entry["sha256"],
                       "size": len(data), "name": name, "output": out}))
@@ -133,9 +148,9 @@ class Fixture(unittest.TestCase):
                     "FAKE_KLT_STORE": str(self.store)}
         self.broker = {**self.env, "KLT_ARTIFACT_BROKER": "http://broker.invalid"}
         self.git("init", "-q")
-        for role in ("gds", "def"):
+        for role in LR.ROLES:
             self.write(PATHS[role], BYTES["r1"][role])
-        self.write(PATHS["verilog"], VERILOG)
+        self.write(LR.INVENTORY, (REPO / LR.INVENTORY).read_bytes())
         self.write(SPEC, b'{"nets": []}\n')
         self.revisions = [self.revision("r1")]
         self.select("r1")
@@ -157,36 +172,33 @@ class Fixture(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-q", "--allow-empty", "-m", "fixture")
 
-    def revision(self, rev):
-        """Index entry for `rev`: r1 is tracked, any other has GDS and DEF stored."""
+    def revision(self, rev, stored=("gds", "def")):
+        """Index entry for `rev`: r1 is tracked, others have `stored` roles stored."""
         inputs = {}
-        for role in ("gds", "def"):
-            data = BYTES[rev][role]
+        for role in LR.ROLES:
+            data, held = BYTES[rev][role], rev != "r1" and role in stored
             inputs[role] = {"path": PATHS[role], "sha256": sha(data), "size": len(data),
-                            "source": "tracked" if rev == "r1" else "stored"}
-            if rev != "r1":
+                            "source": "stored" if held else "tracked"}
+            if held:
                 inputs[role]["manifest"] = f"{LR.MANIFEST_DIR}/gc_ctrl_top-pnr-{rev}.manifest.json"
-        inputs["verilog"] = {"path": PATHS["verilog"], "sha256": sha(VERILOG),
-                             "size": len(VERILOG), "source": "tracked"}
         return {"id": rev, "inputs": inputs}
 
-    def store_revision(self, rev, in_store=True):
+    def store_revision(self, rev, stored=("gds", "def")):
         """Commit the manifest and summary of a stored revision; fill the fake store."""
         entries = []
-        for role in ("gds", "def"):
+        for role in stored:
             data = BYTES[rev][role]
             entries.append({
                 "sha256": sha(data), "size": len(data), "kind": "evidence",
                 "producer": {"tool": "klt", "version": "0", "loom.repo": "o/r", "commit": None},
                 "uri": f"artifact:evidence/o__r/{sha(data)[:2]}/{sha(data)}",
                 "name": PATHS[role], "media_type": "application/octet-stream"})
-            if in_store:
-                (self.store / sha(data)).write_bytes(data)
+            (self.store / sha(data)).write_bytes(data)
         stem = f"{LR.MANIFEST_DIR}/gc_ctrl_top-pnr-{rev}"
         self.write_json(stem + ".manifest.json", {"schema_version": 1, "entries": entries})
         self.write(stem + ".summary.md",
                    "".join(f"| `{e['name']}` | {e['size']} | `{e['sha256']}` |\n" for e in entries))
-        self.revisions.append(self.revision(rev))
+        self.revisions.append(self.revision(rev, stored))
 
     def select(self, rev, bind=True):
         """Point the index at `rev` and, with `bind`, rewrite every record to match."""
@@ -205,6 +217,7 @@ class Fixture(unittest.TestCase):
             "antenna_violation_count": 0,
             "power": {"pdn": True, "global_connect": True, "tapcell_master": "tap",
                       "tapless": False, "placed": {"status": "complete", "tapcells": 4}},
+            "provenance": {"input": {"content_hash": self.netlist_pin()}},
             "gds_path": gds, "def_path": {"path": PATHS["def"], "scope": "repo"},
             "verilog_path": {"path": PATHS["verilog"], "scope": "repo"}})
         self.write_json(LR.DRC_REPORT, {"file": gds,
@@ -217,22 +230,13 @@ class Fixture(unittest.TestCase):
         spec_hash = "sha256:" + sha((self.repo / SPEC).read_bytes())
         self.write_json(LR.ERC_REPORT, {"file": gds, "spec": SPEC, "provenance": {
             "input": {"content_hash": pin}, "spec": {"content_hash": spec_hash}}})
-        self.write_json(LR.ENVELOPE, {
-            "status": "pass", "source": PATHS["gds"],
-            "attestation": {"checks": [{"check": "stream_readable", "content_hash": pin}]},
-            "provenance": {"input": {"path": gds, "content_hash": pin},
-                           "regeneration": {"regenerated_hash": pin}}})
-        cite = lambda rel: {"file": rel, "content_hash": pin}  # noqa: E731
-        self.write_json(LR.BLOCK_MANIFEST, {"evidence": {
-            "2.digital": cite(LR.ENVELOPE), "3.digital": cite(LR.DRC_REPORT),
-            "4.digital": cite(LR.LVS_REPORT),
-            "11.digital": [cite(LR.ERC_REPORT), cite(LR.LVS_REPORT)]}})
-        graded = lambda rel: {"file": rel, "content_hash": pin, "input_verified": True}  # noqa: E731
-        row = lambda i, c: {"id": i, "partition": "digital", "citation": c}  # noqa: E731
-        self.write_json(LR.SIGNOFF_RECORD, {"items": [
-            row(2, graded(LR.ENVELOPE)), row(3, graded(LR.DRC_REPORT)),
-            row(4, graded(LR.LVS_REPORT)),
-            row(11, {"parts": [graded(LR.ERC_REPORT), graded(LR.LVS_REPORT)]})]})
+        for rel in (LR.ENVELOPE, LR.BLOCK_MANIFEST, LR.SIGNOFF_RECORD):
+            self.write(rel, (REPO / rel).read_text().replace(REAL_GDS, digest))
+
+    @staticmethod
+    def netlist_pin():
+        parts = json.loads((REPO / LR.BLOCK_MANIFEST).read_text())["evidence"]["11.digital"]
+        return next(c["content_hash"] for c in parts if c["file"] == LR.PNR_REPORT)
 
     def edit_json(self, rel, change):
         doc = json.loads((self.repo / rel).read_text())
@@ -266,13 +270,13 @@ class Fixture(unittest.TestCase):
         return [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
 
     def assert_all_pass(self):
-        for name, (rc, out) in (("check", self.check()), ("audit", self.audit()),
+        for name, (rc, out) in (("check", self.check()), ("audit", self.audit("--offline")),
                                 ("manifests", self.manifests())):
             self.assertEqual(rc, 0, f"{name}:\n{out}")
 
     def assert_all_fail(self, needle):
         """Selection check and P&R audit both fail, and neither names a pass for the GDS."""
-        for rc, out in (self.check(), self.audit()):
+        for rc, out in (self.check(), self.audit("--offline")):
             self.assertEqual(rc, 1, out)
             self.assertIn(needle, out)
             self.assertNotIn("PASS gds_path", out)
@@ -287,7 +291,7 @@ class RevisionSelection(Fixture):
     def test_stale_tracked_bytes_fail_the_audit(self):
         self.write(PATHS["gds"], b"unrelated bytes\n")
         self.commit()
-        self.assert_all_fail("the checkout holds sha256")
+        self.assert_all_fail(f"holds sha256 {sha(b'unrelated bytes' + bytes([10]))}")
 
     def test_untracked_file_at_the_path_is_not_a_tracked_layout(self):
         self.git("rm", "-q", "--cached", PATHS["gds"])
@@ -380,6 +384,7 @@ class RevisionSelection(Fixture):
         for change, needle in (
             (lambda m: m["entries"][0].update(size=1), "wrong size"),
             (lambda m: m["entries"][0].update(uri="https://example.invalid/x"), "`artifact:` URI"),
+            (lambda m: m["entries"][0].update(uri=m["entries"][1]["uri"]), "the URI key of"),
             (lambda m: m["entries"][0].pop("media_type"), "no `media_type`"),
         ):
             self.edit_json(manifest, change)
@@ -415,13 +420,13 @@ class RevisionSelection(Fixture):
             (lambda r: r["verilog_path"].update(scope="absolute"), "FAIL verilog_path"),
         ):
             self.edit_json(LR.PNR_REPORT, change)
-            rc, out = self.audit()
+            rc, out = self.audit("--offline")
             self.assertEqual(rc, 1, out)
             self.assertIn(needle, out)
             self.write(LR.PNR_REPORT, pristine)
         self.write(PATHS["verilog"], VERILOG + b"// edited\n")
         self.commit()
-        rc, out = self.audit()
+        rc, out = self.audit("--offline")
         self.assertEqual(rc, 1, out)
         self.assertIn("FAIL verilog_path committed", out)
 
@@ -463,7 +468,7 @@ class Custody(Fixture):
         rc, out = self.custody()
         self.assertEqual(rc, 0, out)
         self.assertIn(f"PASS custody {PATHS['gds']} sha256 {sha(BYTES['r2']['gds'])}", out)
-        rc, out = self.audit("--custody", env=self.broker)
+        rc, out = self.audit(env=self.broker)
         self.assertEqual(rc, 0, out)
         self.assertIn("PASS gds_path committed (stored, broker-verified)", out)
         verify = [c for c in self.calls() if c[:2] == ["artifact", "verify"]]
@@ -471,23 +476,23 @@ class Custody(Fixture):
         self.assertFalse([c for c in verify if "--local" in c], "custody must not verify locally")
 
     def test_without_custody_a_stored_output_is_never_reported_committed(self):
-        for rc, out in (self.check(), self.audit()):
+        for rc, out in (self.check(), self.audit("--offline")):
             self.assertEqual(rc, 0, out)
             self.assertIn("custody", out)
             self.assertNotIn("committed (stored", out)
             self.assertNotIn("gds_path committed", out)
         self.assertIn("PASS gds_path selected (stored; custody not verified by this run)",
-                      self.audit()[1])
+                      self.audit("--offline")[1])
         self.assertEqual(self.calls(), [], "the broker-free checks must not call klt")
 
     def test_no_broker_configured_fails(self):
-        for rc, out in (self.custody(env=self.env), self.audit("--custody", env=self.env)):
+        for rc, out in (self.custody(env=self.env), self.audit(env=self.env)):
             self.assertEqual(rc, 1, out)
             self.assertIn("$KLT_ARTIFACT_BROKER is unset", out)
 
     def test_unreachable_broker_fails(self):
         env = {**self.broker, "FAKE_KLT_MODE": "unreachable"}
-        for rc, out in (self.custody(env=env), self.audit("--custody", env=env)):
+        for rc, out in (self.custody(env=env), self.audit(env=env)):
             self.assertEqual(rc, 1, out)
             self.assertIn("broker_unreachable", out)
 
@@ -497,7 +502,7 @@ class Custody(Fixture):
         self.assertEqual(rc, 1, out)
         self.assertIn(f"{PATHS['gds']} ({sha(BYTES['r2']['gds'])}) is 'missing'", out)
         self.assertNotIn(f"{PATHS['def']} (", out, "the DEF is in the store")
-        rc, out = self.audit("--custody", env=self.broker)
+        rc, out = self.audit(env=self.broker)
         self.assertEqual(rc, 1, out)
         self.assertIn("FAIL gds_path committed (stored, broker-verified)", out)
 
@@ -521,9 +526,15 @@ class Custody(Fixture):
 
     def test_local_verify_report_is_not_custody(self):
         # What `klt artifact verify --local` reports when the bytes sit in the checkout.
-        rc, out = self.custody(env={**self.broker, "FAKE_KLT_MODE": "local-report"})
-        self.assertEqual(rc, 1, out)
-        self.assertIn("mode 'local', not a broker-backed verification", out)
+        env = {**self.broker, "FAKE_KLT_MODE": "local-report"}
+        for rc, out in (self.custody(env=env), self.audit(env=env)):
+            self.assertEqual(rc, 1, out)
+            self.assertIn("mode 'local', not a broker-backed verification", out)
+
+    def test_the_item_2_declared_check_requires_custody(self):
+        # The command klt re-runs for T1 item 2 is the audit without --offline.
+        argvs = [c["argv"] for c in json.loads((REPO / LR.INVENTORY).read_text())["checks"]]
+        self.assertEqual(argvs, [["python3", "-I", f"{LR.PNR}/check_pnr_report.py"]])
 
     def test_schema_summary_public_copy_and_regeneration_are_not_custody(self):
         # Valid manifest and summary, the bytes at hand (as a release asset
@@ -599,6 +610,20 @@ class Signoff(Fixture):
     def test_each_disagreeing_record_is_detected_without_the_broker(self):
         self.stored()
         other = "sha256:" + sha(BYTES["r3"]["gds"])
+
+        def row(doc, item_id):
+            return next(i for i in doc["items"]
+                        if i["partition"] == "digital" and i["id"] == item_id)
+
+        def part(doc, rel):
+            return next(p for p in row(doc, 11)["citation"]["parts"] if p["file"] == rel)
+
+        def pin(doc, rel):
+            return next(c for c in doc["evidence"]["11.digital"] if c["file"] == rel)
+
+        def binding(doc):
+            return row(doc, 2)["citation"]["artifact_binding"]
+
         cases = (
             (LR.DRC_REPORT, lambda d: d["provenance"]["input"].update(content_hash=other)),
             (LR.DRC_REPORT, lambda d: d["file"].update(path="other.gds")),
@@ -608,16 +633,31 @@ class Signoff(Fixture):
             (LR.LVS_REPORT, lambda d: d.update(def_pins="run/other.def")),
             (LR.ERC_REPORT, lambda d: d["provenance"]["input"].update(content_hash=other)),
             (LR.ERC_REPORT, lambda d: d["provenance"]["spec"].update(content_hash=other)),
+            (LR.ERC_REPORT, lambda d: (d.pop("spec"), d["provenance"].pop("spec"))),
+            (LR.PNR_REPORT, lambda d: d["provenance"]["input"].update(content_hash=None)),
             (LR.ENVELOPE, lambda d: d["provenance"]["input"].update(content_hash=other)),
             (LR.ENVELOPE, lambda d: d["attestation"]["checks"][0].update(content_hash=other)),
+            (LR.ENVELOPE, lambda d: d["attestation"]["checks"][3].update(passed=False)),
+            (LR.ENVELOPE, lambda d: d["attestation"]["inventory"].update(content_hash=other)),
             (LR.ENVELOPE, lambda d: d["provenance"]["regeneration"].update(regenerated_hash=other)),
             (LR.BLOCK_MANIFEST, lambda d: d["evidence"]["2.digital"].update(content_hash=other)),
             (LR.BLOCK_MANIFEST, lambda d: d["evidence"]["3.digital"].update(content_hash=other)),
             (LR.BLOCK_MANIFEST, lambda d: d["evidence"]["4.digital"].update(content_hash=other)),
-            (LR.BLOCK_MANIFEST, lambda d: d["evidence"]["11.digital"][0].update(content_hash=other)),
-            (LR.SIGNOFF_RECORD, lambda d: d["items"][0]["citation"].update(content_hash=other)),
-            (LR.SIGNOFF_RECORD, lambda d: d["items"][1]["citation"].update(input_verified=None)),
-            (LR.SIGNOFF_RECORD, lambda d: d["items"].pop()),
+            (LR.BLOCK_MANIFEST, lambda d: pin(d, LR.ERC_REPORT).update(content_hash=other)),
+            (LR.BLOCK_MANIFEST, lambda d: pin(d, LR.PNR_REPORT).update(content_hash=other)),
+            (LR.BLOCK_MANIFEST, lambda d: d["evidence"]["11.digital"].pop()),
+            (LR.SIGNOFF_RECORD, lambda d: row(d, 2).update(status="unmet")),
+            (LR.SIGNOFF_RECORD, lambda d: row(d, 2)["citation"].update(content_hash=other)),
+            (LR.SIGNOFF_RECORD, lambda d: binding(d).update(content_hash=other)),
+            (LR.SIGNOFF_RECORD, lambda d: binding(d)["path"].update(path="other.gds")),
+            (LR.SIGNOFF_RECORD, lambda d: binding(d)["regeneration"].update(regenerated_hash=other)),
+            (LR.SIGNOFF_RECORD, lambda d: row(d, 2)["citation"].pop("artifact_binding")),
+            (LR.SIGNOFF_RECORD, lambda d: row(d, 3)["citation"].update(input_verified=None)),
+            (LR.SIGNOFF_RECORD, lambda d: row(d, 11)["citation"].update(content_hash=other)),
+            (LR.SIGNOFF_RECORD, lambda d: row(d, 11)["citation"].update(file="other.json")),
+            (LR.SIGNOFF_RECORD, lambda d: part(d, LR.LVS_REPORT).update(content_hash=other)),
+            (LR.SIGNOFF_RECORD, lambda d: part(d, LR.PNR_REPORT).update(content_hash=other)),
+            (LR.SIGNOFF_RECORD, lambda d: d["items"].remove(row(d, 4))),
         )
         for rel, change in cases:
             pristine = (self.repo / rel).read_text()
@@ -642,7 +682,72 @@ class Signoff(Fixture):
         self.assertEqual(self.run_tool(TOOL, "check", "--github-output", str(out_file))[0], 0)
         self.stored()
         self.assertEqual(self.run_tool(TOOL, "check", "--github-output", str(out_file))[0], 0)
-        self.assertEqual(out_file.read_text(), "layout_bytes=checkout\nlayout_bytes=store\n")
+        self.assertEqual(out_file.read_text(), "gds=checkout\ndef=checkout\nverilog=checkout\n"
+                                               "gds=store\ndef=store\nverilog=checkout\n")
+
+    def regrade(self, change=lambda doc: None, *args):
+        """`grade` on the committed record as klt would regrade it after `change`."""
+        doc = json.loads((self.repo / LR.SIGNOFF_RECORD).read_text())
+        change(doc)
+        fresh = self.repo.parent / "signoff.ci.json"
+        fresh.write_text(json.dumps(doc))
+        return self.run_tool(TOOL, "grade", *args, str(fresh))
+
+    @staticmethod
+    def without_the_gds(doc):
+        """What klt 0.9.2 reports with other bytes at the GDS path (seen on this block)."""
+        for item in doc["items"]:
+            citation = item["citation"] or {}
+            if (item["partition"], item["id"]) == ("digital", 2):
+                item.update(status="unmet", reason="stale_evidence", citation=None)
+            elif item["partition"] == "digital" and item["id"] in (3, 4, 11):
+                for part in [citation, *citation.get("parts", [])]:
+                    if part["file"] != LR.PNR_REPORT:
+                        part["input_verified"] = False
+        doc["t1_met_count"] -= 1
+
+    def test_hosted_grade_allows_for_the_stored_gds_and_nothing_else(self):
+        self.stored()
+        self.assertEqual(self.regrade()[0], 0)
+        rc, out = self.regrade(self.without_the_gds, "--hosted")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.regrade(self.without_the_gds)[0], 1, "a replay must match exactly")
+
+        def item(doc, partition, item_id):
+            return next(i for i in doc["items"]
+                        if (i["partition"], i["id"]) == (partition, item_id))
+
+        def lose(doc, partition, item_id):
+            item(doc, partition, item_id).update(status="unmet", reason="stale_evidence",
+                                                 citation=None)
+            doc["t1_met_count"] -= 1
+
+        for name, change in (
+            ("another digital row", lambda d: lose(d, "digital", 11)),
+            ("an analog row", lambda d: lose(d, "analog", 3)),
+            ("row 2 for another reason", lambda d: item(d, "digital", 2).update(
+                reason="wrong_kind")),
+            ("the checklist", lambda d: d.update(source_doc_content_hash="sha256:0")),
+            ("row text", lambda d: item(d, "digital", 2).update(text="other")),
+            ("a pin", lambda d: item(d, "digital", 3)["citation"].update(content_hash="sha256:0")),
+        ):
+            with self.subTest(name):
+                rc, out = self.regrade(lambda d: (self.without_the_gds(d), change(d)), "--hosted")
+                self.assertEqual(rc, 1, out)
+
+    def test_hosted_grade_is_exact_for_a_tracked_gds(self):
+        for stored in ((), ("def",), ("def", "verilog")):
+            with self.subTest(stored):
+                if stored:
+                    self.revisions = [self.revision("r1")]
+                    self.store_revision("r2", stored)
+                    self.revisions[-1]["inputs"]["gds"] = self.revisions[0]["inputs"]["gds"]
+                    self.select("r2", bind=False)
+                    self.bind(sha(BYTES["r1"]["gds"]))
+                    self.commit()
+                    self.assertEqual(self.check()[0], 0, self.check()[1])
+                self.assertEqual(self.regrade(lambda d: None, "--hosted")[0], 0)
+                self.assertEqual(self.regrade(self.without_the_gds, "--hosted")[0], 1)
 
     def test_tracked_revision_is_read_from_the_checkout(self):
         rc, out = self.exec_reader(self.env)
@@ -676,16 +781,18 @@ class Signoff(Fixture):
         self.assertEqual(rc, 0, out)
         self.assertIn(sha(BYTES["r2"]["gds"]), out)
 
-    def test_reused_tree_is_refetched(self):
-        self.stored()
-        tree = self.repo.parent / "tree"
-        for _ in range(2):
-            rc, out = self.exec_reader(self.broker, "--tree", str(tree))
-            self.assertEqual(rc, 0, out)
-            self.assertIn(sha(BYTES["r2"]["gds"]), out)
-        self.assertEqual(len([c for c in self.calls() if c[:2] == ["artifact", "get"]]), 4)
+    def test_all_three_stored_with_no_run_directory(self):
+        self.store_revision("r2", LR.ROLES)
+        self.git("rm", "-q", *PATHS.values())
+        self.select("r2")
+        self.assertFalse((self.repo / RUN).exists())
+        self.assert_all_pass()
+        rc, out = self.exec_reader(self.broker)
+        self.assertEqual(rc, 0, out)
+        self.assertIn(f"{sha(BYTES['r2']['gds'])} {sha(BYTES['r2']['def'])}", out)
 
     def assert_not_run(self, env, needle, *extra):
+        status = self.git("status", "--porcelain")
         rc, out = self.exec_reader(env, *extra)
         self.assertEqual(rc, 1, out)
         self.assertIn(needle, out)
@@ -693,30 +800,71 @@ class Signoff(Fixture):
         # The reader prints one line of two digests; no such line may appear.
         self.assertIsNone(re.search(r"^[0-9a-f]{64} [0-9a-f]{64}$", out, re.M),
                           "the reader must not have run")
+        # Success or failure, a replay leaves the checkout as it was.
+        self.assertEqual(self.git("status", "--porcelain"), status)
 
     def test_no_broker_does_not_fall_back_to_the_checkout(self):
         self.stored()
         self.assert_not_run(self.env, "$KLT_ARTIFACT_BROKER is unset")
 
-    def test_failed_fetch_fails_and_leaves_no_earlier_file_to_read(self):
+    def test_failed_fetch_leaves_the_checkout_untouched(self):
         self.stored()
-        tree = self.repo.parent / "tree"
-        self.assert_not_run({**self.broker, "FAKE_KLT_MODE": "unreachable"},
-                            "broker_unreachable", "--tree", str(tree))
-        self.assertFalse((tree / PATHS["gds"]).exists())
+        self.assert_not_run({**self.broker, "FAKE_KLT_MODE": "unreachable"}, "broker_unreachable")
         (self.store / sha(BYTES["r2"]["def"])).unlink()
-        self.assert_not_run(self.broker, "broker_refused", "--tree", str(tree))
-        self.assertFalse((tree / PATHS["def"]).exists())
+        self.assert_not_run(self.broker, "broker_refused")
+        self.assertEqual((self.repo / PATHS["gds"]).read_bytes(), BYTES["r1"]["gds"])
+
+    def test_no_existing_tree_can_be_named(self):
+        self.stored()
+        rc, out = self.exec_reader(self.broker, "--tree", str(self.repo))
+        self.assertEqual(rc, 2, out)
+        self.assertEqual((self.repo / PATHS["gds"]).read_bytes(), BYTES["r1"]["gds"])
+        self.assertEqual(self.calls(), [])
 
     def test_changed_stored_bytes_fail(self):
         self.stored()
         (self.store / sha(BYTES["r2"]["gds"])).write_bytes(BYTES["r3"]["gds"])
         self.assert_not_run(self.broker, "hash_mismatch")
         # Even if the fetching client did not verify, the bytes are re-hashed here.
-        tree = self.repo.parent / "tree"
         self.assert_not_run({**self.broker, "FAKE_KLT_MODE": "unchecked-client"},
-                            "fetched bytes are sha256", "--tree", str(tree))
-        self.assertFalse((tree / PATHS["gds"]).exists())
+                            f"sha256 {sha(BYTES['r3']['gds'])}")
+
+    def test_working_directory_outside_the_tree_is_refused(self):
+        self.stored()
+        for cwd in (str(self.repo / LR.PNR), "..", f"../../{self.repo.name}/{LR.PNR}"):
+            rc, out = self.run_tool(TOOL, "exec", "--cwd", cwd, "--", *self.READ, env=self.broker)
+            self.assertEqual(rc, 1, out)
+            self.assertIn("not a plain path inside", out)
+            self.assertNotIn(sha(BYTES["r1"]["gds"]), out)
+
+    def test_symlink_out_of_the_tree_is_refused(self):
+        # A committed link at run/ would send the fetch, or the reader, elsewhere.
+        outside = self.repo.parent / "outside"
+        outside.mkdir()
+        (outside / "gc_ctrl_top.gds").write_bytes(BYTES["r1"]["gds"])
+        self.store_revision("r2", LR.ROLES)
+        self.git("rm", "-q", *PATHS.values())
+        (self.repo / RUN).symlink_to(outside)
+        self.select("r2")
+        self.assert_not_run(self.broker, "not a plain path inside")
+        self.assertEqual((outside / "gc_ctrl_top.gds").read_bytes(), BYTES["r1"]["gds"])
+        self.assertEqual([p.name for p in outside.iterdir()], ["gc_ctrl_top.gds"])
+
+    def test_tracked_input_is_hashed_in_the_replay_tree(self):
+        # The checkout's Verilog is right; the one committed at HEAD is not.
+        self.stored()
+        self.write(PATHS["verilog"], VERILOG + b"// other\n")
+        self.commit()
+        self.write(PATHS["verilog"], VERILOG)
+        self.assert_not_run(self.broker, f"{PATHS['verilog']}: ")
+
+    def test_command_that_changes_an_input_fails(self):
+        self.stored()
+        rc, out = self.run_tool(TOOL, "exec", "--", sys.executable, "-c",
+                                f"open({PATHS['verilog']!r}, 'a').write('x')", env=self.broker)
+        self.assertEqual(rc, 1, out)
+        self.assertIn("the command changed a selected input", out)
+        self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_uncommitted_index_is_not_replayed(self):
         self.stored()
@@ -729,6 +877,89 @@ class Signoff(Fixture):
     def test_reader_exit_status_is_passed_through(self):
         rc, _ = self.run_tool(TOOL, "exec", "--", sys.executable, "-c", "raise SystemExit(3)")
         self.assertEqual(rc, 3)
+
+
+class WorkerReplay(Fixture):
+    """replay_selected_revision.sh stops at the first failed prerequisite."""
+
+    LAST = "Replay passed"
+
+    def setUp(self):
+        super().setUp()
+        for name in ("layout_revision.py", "check_pnr_report.py", "regenerate_pnr.py",
+                     "replay_selected_revision.sh"):
+            self.write(f"{LR.PNR}/{name}", (HERE / name).read_bytes())
+        self.write("attest/item10.json", '{"checks": []}\n')
+        self.write(".gitignore", "__pycache__/\n")
+        # Stand-ins for uv (environment and PDN replay) and uvx (the LVS pin).
+        for name, body in (
+            ("uv", 'case "$1" in venv) mkdir -p "$3/bin";; '
+                   f'pip) cp "{self.bin}/klt" "$(dirname "$5")/klt";; esac\n'),
+            ("uvx", 'while [ "$1" != klt ]; do shift; done; exec "$@"\n'),
+        ):
+            (self.bin / name).write_text("#!/bin/sh\n" + body)
+            (self.bin / name).chmod(0o755)
+        self.store_revision("r2")
+        self.select("r2")
+
+    def replay(self, **env):
+        proc = subprocess.run(["bash", str(self.repo / REPLAY)], capture_output=True, text=True,
+                              env={**self.broker, **env}, cwd=self.repo.parent)
+        return proc.returncode, proc.stdout + proc.stderr
+
+    def test_every_check_runs_on_the_selected_revision(self):
+        rc, out = self.replay()
+        self.assertEqual(rc, 0, out)
+        self.assertIn(self.LAST, out)
+        ran = [" ".join(c[:2]) for c in self.calls()]
+        for call in ("drc --check", "lvs --check", "erc --check", "signoff --attest",
+                     "signoff --manifest"):
+            self.assertIn(call, ran)
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_failed_custody_stops_before_any_reader(self):
+        for mode in ("local-report", "unreachable"):
+            rc, out = self.replay(FAKE_KLT_MODE=mode)
+            self.assertNotEqual(rc, 0, out)
+            self.assertNotIn(self.LAST, out)
+            self.assertEqual({c[1] for c in self.calls()}, {"verify"}, "only custody ran")
+
+    def test_failed_step_stops_the_replay(self):
+        rc, out = self.replay(FAKE_KLT_MODE="stale-drc")
+        self.assertEqual(rc, 3, out)
+        self.assertNotIn(self.LAST, out)
+        self.assertNotIn("signoff", [c[0] for c in self.calls()])
+
+    def test_item_2_recheck_fails_without_custody(self):
+        # The command of item 2, run in a tree whose bytes all verify.
+        rc, out = self.run_tool(
+            TOOL, "exec", "--", "klt", "signoff", "--attest", "2", "--inventory", LR.INVENTORY,
+            env={**self.broker, "FAKE_KLT_MODE": "local-report"})
+        self.assertEqual(rc, 1, out)
+        self.assertIn("FAIL gds_path committed (stored, broker-verified)", out)
+
+
+class HostedWorkflow(unittest.TestCase):
+    """signoff.yml skips a step only for a file that step reads."""
+
+    def test_step_conditions(self):
+        text = (REPO / ".github/workflows/signoff.yml").read_text()
+        steps = {}
+        for block in text.split("\n      - name: ")[1:]:
+            name, _, body = block.partition("\n")
+            steps[name] = re.findall(r"^        if: (.*)$", body, re.M)
+        gds = "steps.layout.outputs.gds == 'checkout'"
+        conditional = {
+            "Verify the routed controller DRC report against the committed GDS and deck": gds,
+            "Verify committed digital LVS report is fresh against the current artifacts":
+                f"{gds} && steps.layout.outputs.verilog == 'checkout'",
+            "Verify the routed controller ERC report is fresh against the current artifacts": gds,
+            "Re-attest the repo-hygiene inventory (T1 item 10)": gds,
+            "Name the checks deferred to a store-connected worker":
+                " || ".join(f"steps.layout.outputs.{r} == 'store'" for r in LR.ROLES),
+        }
+        self.assertEqual({n: c for n, c in steps.items() if c},
+                         {n: [c] for n, c in conditional.items()})
 
 
 class CommittedRecord(unittest.TestCase):
@@ -745,7 +976,7 @@ class CommittedRecord(unittest.TestCase):
         self.assertEqual(rc, 0, out)
 
     def test_pnr_audit_passes(self):
-        rc, out = self.run_real(AUDIT)
+        rc, out = self.run_real(AUDIT, "--offline")
         self.assertEqual(rc, 0, out)
 
     # Layout streams over 5 MB that were committed before the per-file limit
@@ -772,6 +1003,7 @@ class CommittedRecord(unittest.TestCase):
                                  self.TRACKED_BEFORE_THE_LIMIT.get(rel),
                                  f"{rel} is over 5 MB: store it and list it as a stored "
                                  "revision instead of committing it")
+
 
 if __name__ == "__main__":
     shutil.which("git") or sys.exit("git is required")

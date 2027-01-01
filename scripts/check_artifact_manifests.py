@@ -8,17 +8,21 @@ fails when a manifest:
 
   * is not valid JSON of the expected shape (schema_version 1, `entries` list
     of objects with string `name`/`uri`, 64-hex `sha256`, integer `size`);
-  * has a `uri` that does not start with `artifact:`, or any string naming a
-    bucket / cloud account (`s3://`, `arn:aws:`);
+  * has a `uri` that does not start with `artifact:` or whose key does not end
+    in the entry's sha256, or any string naming a bucket / cloud account
+    (`s3://`, `arn:aws:`);
   * repeats an entry name;
   * names a tracked path, or a stored object's bytes (matched by size and
     sha256) are also committed anywhere in the tree.
 
 One named exception to the tracked-path rule (issue #642): a layout revision
 over 5 MB is stored under its intended repository path while git still tracks
-an earlier revision there. An entry may name a tracked path when a tracked
-`*.layout-revisions.json` index lists exactly that manifest, path and sha256
-as a `stored` input and the tracked bytes are different ones. Committing the
+an earlier revision there. An entry may name a tracked path when the tracked
+gc_ctrl_top layout revision index lists exactly that manifest, path and sha256
+as a `stored` input and the tracked bytes are different ones. No other index
+file counts, an index with any defect fails and grants nothing
+(`layout_revision.load_index`, which also fixes the three paths it may name),
+and bytes are compared by digest whatever size is declared. Committing the
 stored bytes, at that path or any other, still fails.
 
 Usage: python3 -I scripts/check_artifact_manifests.py check [--repo DIR]
@@ -33,8 +37,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]
+                       / "digital/control-integration/pnr"))  # `python -I` safe
+import layout_revision as LR  # noqa: E402
+
 MANIFEST_DIR = "manifests/artifacts"
-REVISION_INDEX_SUFFIX = ".layout-revisions.json"
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 FORBIDDEN_RE = re.compile(r"s3://|arn:aws:")
 
@@ -71,23 +78,12 @@ def _walk_strings(node):
             yield from _walk_strings(v)
 
 
-def stored_layout_revisions(repo: Path, paths) -> set[tuple[str, str, str]]:
-    """{(manifest, path, sha256)} of every `stored` input listed by a layout
-    revision index among `paths`. An unreadable or malformed index lists none,
-    so the tracked-path rule then applies unchanged."""
-    listed = set()
-    for rel in paths:
-        if not rel.endswith(REVISION_INDEX_SUFFIX):
-            continue
-        try:
-            revisions = json.loads((repo / rel).read_text(encoding="utf-8"))["revisions"]
-            for rev in revisions:
-                for inp in rev["inputs"].values():
-                    if inp.get("source") == "stored":
-                        listed.add((inp["manifest"], inp["path"], inp["sha256"]))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError):
-            continue
-    return listed
+def stored_layout_revisions(repo: Path) -> frozenset[tuple[str, str, str]]:
+    """{(manifest, path, sha256)} of every `stored` input in the validated
+    layout revision index. Raises LR.RevisionError if the index has any defect."""
+    return frozenset((inp["manifest"], inp["path"], inp["sha256"])
+                     for rev in LR.load_index(repo)["revisions"]
+                     for inp in LR.stored_inputs(rev))
 
 
 def check_manifest(path: Path, data, blobs, repo: Path, revisions=frozenset()) -> list[str]:
@@ -124,18 +120,18 @@ def check_manifest(path: Path, data, blobs, repo: Path, revisions=frozenset()) -
         if not isinstance(size, int) or isinstance(size, bool) or size < 0:
             errs.append(f"{tag} ({name}): `size` must be a non-negative integer")
             continue
+        if isinstance(uri, str) and uri.rsplit("/", 1)[-1] != sha:
+            errs.append(f"{tag} ({name}): the `uri` key does not end in the entry's sha256")
+        listed = (rel, name, sha) in revisions
         if name in blobs:
-            tsize, blob = blobs[name]
-            earlier = (rel, name, sha) in revisions and (
-                tsize != size
-                or hashlib.sha256(_git(repo, "cat-file", "blob", blob)).hexdigest() != sha
-            )
-            if not earlier:
+            body = _git(repo, "cat-file", "blob", blobs[name][1])
+            if not listed or hashlib.sha256(body).hexdigest() == sha:
                 errs.append(f"{tag}: name {name!r} is a tracked path (bytes committed)")
         if size == 0:
             continue
         for tpath, (tsize, blob) in blobs.items():
-            if tsize != size:
+            # The size only saves hashing; an excepted entry gets no such shortcut.
+            if tsize != size and not listed:
                 continue
             body = _git(repo, "cat-file", "blob", blob)
             if hashlib.sha256(body).hexdigest() == sha:
@@ -157,8 +153,14 @@ def run_check(repo: Path) -> int:
         rel = p.relative_to(repo).as_posix()
         if rel not in manifests:
             manifests.append(rel)
-    revisions = stored_layout_revisions(repo, tracked)
     bad = 0
+    revisions = frozenset()
+    if LR.INDEX in tracked:
+        try:
+            revisions = stored_layout_revisions(repo)
+        except LR.RevisionError as exc:
+            print(f"FAIL {exc}")
+            bad += 1
     for rel in manifests:
         try:
             data = json.loads((repo / rel).read_text(encoding="utf-8"))
@@ -170,7 +172,7 @@ def run_check(repo: Path) -> int:
         for msg in errs:
             print(f"FAIL {rel}: {msg}")
         bad += bool(errs)
-    print(f"{len(manifests)} manifest(s) checked, {bad} failed")
+    print(f"{len(manifests)} manifest(s) checked, {bad} problem file(s)")
     return 1 if bad else 0
 
 
