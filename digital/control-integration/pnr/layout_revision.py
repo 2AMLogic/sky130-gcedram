@@ -39,11 +39,11 @@ from __future__ import annotations
 import argparse
 import copy
 import difflib
+import functools
 import hashlib
 import json
 import os
 import posixpath
-import re
 import shutil
 import subprocess
 import sys
@@ -51,6 +51,10 @@ import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path[:0] = [str(REPO / "scripts"), str(REPO / "sim")]  # `python -I` safe
+from _evidence_common import DEFAULT_PDK_VARIANT, PDK_OPEN_PDKS_COMMIT  # noqa: E402
+from artifact_manifest import SHA_RE, manifest_errors  # noqa: E402
+
 PNR = "digital/control-integration/pnr"
 INDEX = f"{PNR}/gc_ctrl_top.layout-revisions.json"
 PNR_REPORT = f"{PNR}/gc_ctrl_top.pnr.report.json"
@@ -64,14 +68,19 @@ BLOCK_MANIFEST = "block-manifest.json"
 SIGNOFF_RECORD = "block-manifest.signoff.json"
 MANIFEST_DIR = "manifests/artifacts"
 DESIGN = "gc_ctrl_top"
+# klt lvs --check silently skips legacy reports with no pin-order hash.
+# Pin the source from docs/pdk-pin.md even where the PDK isn't installed.
+PIN_LIBRARY = "sky130_fd_sc_hd"
+PIN_SPICE = (f"$PDK_ROOT/ciel/sky130/versions/{PDK_OPEN_PDKS_COMMIT}/{DEFAULT_PDK_VARIANT}"
+             f"/libs.ref/{PIN_LIBRARY}/spice/{PIN_LIBRARY}.spice")
+PIN_SHA256 = "6dec6626decd1ee15afacafab9925b1a336ab344b7b5e1bec9d7483f2a6badc3"
 # The only paths a revision may name, so the index cannot speak for other files.
 PATHS = {"gds": f"{PNR}/run/gc_ctrl_top.gds", "def": f"{PNR}/run/gc_ctrl_top.def",
          "verilog": f"{PNR}/run/gc_ctrl_top.v"}
 ROLES = tuple(PATHS)
 REPORT_KEYS = {"gds": "gds_path", "def": "def_path", "verilog": "verilog_path"}
-SHA_RE = re.compile(r"^[0-9a-f]{64}$")
-# How klt 0.9.2 grades item 2 when other bytes, or none, sit at the GDS path.
-UNREADABLE_GDS_REASONS = ("stale_evidence", "unverifiable_provenance")
+# klt 0.9.2 reports these item 2 reasons and layout verification flags together.
+UNREADABLE_GDS = {"stale_evidence": False, "unverifiable_provenance": None}
 
 
 class RevisionError(Exception):
@@ -143,7 +152,7 @@ def _input_shape_errors(role: str, inp) -> list[str]:
     errs = []
     if inp.get("path") != PATHS[role]:
         errs.append(f"`path` must be {PATHS[role]!r}")
-    if not isinstance(inp.get("sha256"), str) or not SHA_RE.match(inp["sha256"]):
+    if not isinstance(inp.get("sha256"), str) or not SHA_RE.fullmatch(inp["sha256"]):
         errs.append("`sha256` must be 64 lowercase hex digits")
     size = inp.get("size")
     if not isinstance(size, int) or isinstance(size, bool) or size <= 0:
@@ -170,9 +179,24 @@ def stored_inputs(revision: dict) -> list[dict]:
     return [revision["inputs"][r] for r in ROLES if revision["inputs"][r]["source"] == "stored"]
 
 
+@functools.cache
+def _local_git_vars() -> frozenset[str]:
+    # Hook callers can export GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE, etc.
+    # These override even an explicit git -C or a child's working directory.
+    return frozenset(subprocess.check_output(
+        ["git", "rev-parse", "--local-env-vars"], text=True).splitlines())
+
+
+def _run(*args, **kwargs):
+    """Let Git, the artifact client and the reader discover their own repository."""
+    local = _local_git_vars()
+    env = {name: value for name, value in os.environ.items() if name not in local}
+    return subprocess.run(*args, env=env, **kwargs)
+
+
 def _is_tracked(repo: Path, rel: str) -> bool:
-    return subprocess.run(["git", "-C", str(repo), "ls-files", "--error-unmatch", "--", rel],
-                          capture_output=True).returncode == 0
+    return _run(["git", "-C", str(repo), "ls-files", "--error-unmatch", "--", rel],
+                capture_output=True).returncode == 0
 
 
 def stored_entry_errors(repo: Path, inp: dict) -> list[str]:
@@ -183,28 +207,22 @@ def stored_entry_errors(repo: Path, inp: dict) -> list[str]:
         data = _load_json(repo, manifest)
     except RevisionError as exc:
         return [f"missing or invalid manifest: {exc}"]
+    errs = [f"{manifest}: {msg}" for msg in manifest_errors(data, PATHS.values())]
     entries = data.get("entries") if isinstance(data, dict) else None
     if not isinstance(entries, list):
-        return [f"{manifest}: no `entries` list"]
+        return errs
     named = [e for e in entries if isinstance(e, dict) and e.get("name") == name]
     if not named:
-        return [f"{manifest}: missing entry named {name!r}"]
+        return errs + [f"{manifest}: missing entry named {name!r}"]
     if len(named) > 1:
-        return [f"{manifest}: ambiguous, {len(named)} entries are named {name!r}"]
-    entry, errs = named[0], []
+        return errs + [f"{manifest}: ambiguous, {len(named)} entries are named {name!r}"]
+    entry = named[0]
     if entry.get("sha256") != inp["sha256"]:
         errs.append(f"{manifest}: wrong digest for {name!r}: the entry records "
                     f"{entry.get('sha256')}, the revision index {inp['sha256']}")
     if entry.get("size") != inp["size"]:
         errs.append(f"{manifest}: wrong size for {name!r}: the entry records "
                     f"{entry.get('size')}, the revision index {inp['size']}")
-    uri = entry.get("uri")
-    if not isinstance(uri, str) or not uri.startswith("artifact:"):
-        errs.append(f"{manifest}: entry {name!r} has no `artifact:` URI")
-    elif uri.rsplit("/", 1)[-1] != inp["sha256"]:
-        errs.append(f"{manifest}: the URI key of {name!r} does not end in its SHA-256: {uri}")
-    if not isinstance(entry.get("media_type"), str) or not entry["media_type"]:
-        errs.append(f"{manifest}: entry {name!r} has no `media_type`")
     summary = manifest[: -len(".manifest.json")] + ".summary.md"
     try:
         text = (repo / summary).read_text(encoding="utf-8")
@@ -270,7 +288,81 @@ def _at(doc, *keys):
     return doc
 
 
-def binding_errors(repo: Path, index: dict) -> list[str]:
+def pnr_reference_errors(report: dict, role: str, inp: dict) -> list[str]:
+    """The power audit must name the same DEF as the route."""
+    keys = [(REPORT_KEYS[role],)]
+    if role == "def":
+        keys.append(("power", "placed", "def_path"))
+    expected = {"scope": "repo", "path": inp["path"]}
+    return [f"{PNR_REPORT}: {'.'.join(key)} must name {expected!r}"
+            for key in keys if _at(report, *key) != expected]
+
+
+def _item2_citation(env, inventory, inventory_pin, path, pin, expect) -> dict:
+    """Check what klt cannot grade without the stream, including the byte claim.
+
+    The worker re-attests one stream and runs the inventory's P&R audit. A
+    hosted grade with an unreadable input stops before klt checks regeneration
+    or emits a citation, so derive the complete expected citation here.
+    """
+    expect(INVENTORY, "inventory header",
+           tuple(_at(inventory, k) for k in ("schema_version", "kind", "t1_item")),
+           (1, "t1-attestation-inventory", 2))
+    specs = _at(inventory, "checks")
+    audit = (specs[0] if isinstance(specs, list) and len(specs) == 1
+             and isinstance(specs[0], dict) else {})
+    argv = ["python3", "-I", f"{PNR}/check_pnr_report.py"]
+    expect(INVENTORY, "mandatory P&R audit",
+           (audit.get("name"), audit.get("argv"), audit.get("cwd", "."), audit.get("local_only", False)),
+           ("pnr-report-audit", argv, ".", False))
+
+    attestation = _at(env, "attestation")
+    checks = _at(attestation, "checks")
+    checks = checks if isinstance(checks, list) else []
+    expect(ENVELOPE, "layout checks",
+           [(_at(c, "check"), _at(c, "role"), _at(c, "passed")) for c in checks[:3]],
+           [(name, "layout", True) for name in
+            ("stream_readable", "top_cell_non_empty", "dbu_on_grid")])
+    expect(ENVELOPE, "stream_readable content_hash",
+           _at(checks[0], "content_hash") if checks else None, pin)
+    expect(ENVELOPE, "inventory checks", checks[3:], [{
+        "check": "command", "role": "audit", "name": audit.get("name"), "argv": argv,
+        "cwd": ".", "exit_status": 0, "passed": True,
+    }])
+    expect(ENVELOPE, "attestation.inventory", _at(attestation, "inventory"), {
+        "path": {"scope": "repo", "path": INVENTORY},
+        "content_hash": inventory_pin, "schema_version": 1,
+    })
+    producer = "klt signoff --attest"
+    counts = {"producer": producer, "check_count": len(checks), "passed_count": len(checks)}
+    for key, value in {**counts, "hash_algorithm": "sha256-raw-bytes"}.items():
+        expect(ENVELOPE, f"attestation.{key}", _at(attestation, key), value)
+    # The stream attester puts the inventory schema under attestation.inventory.
+    # The corresponding top-level field is absent and cited as null.
+    expect(ENVELOPE, "attestation.inventory_schema_version",
+           _at(attestation, "inventory_schema_version"), None)
+    summary = f"T1 item 2 (Layout): {len(checks)}/{len(checks)} attestation checks passed ({producer})"
+    for key, value in {"schema_version": 1, "kind": "generic", "status": "pass",
+                       "t1_item": 2, "summary": summary, "source": path}.items():
+        expect(ENVELOPE, key, _at(env, key), value)
+    stream = {"path": {"path": path, "scope": "repo"}, "content_hash": pin}
+    expect(ENVELOPE, "provenance.input", _at(env, "provenance", "input"), stream)
+    # klt omits hash_kind for raw bytes. A geometry digest is a different claim.
+    claim = {"generator": f"python3 -I {PNR}/regenerate_pnr.py --threads 2",
+             "regenerated_hash": pin}
+    expect(ENVELOPE, "provenance.regeneration", _at(env, "provenance", "regeneration"), claim)
+    return {
+        "file": ENVELOPE, "command": None, "kind": "generic", "check_status": "pass",
+        "content_hash": pin, "input_verified": True, "exit_status": 0,
+        "artifact_binding": {
+            **stream, "t1_item": 2, "input_verified": True, "summary": summary, "source": path,
+            "attestation": {**counts, "inventory_schema_version": None},
+            "regeneration": {**claim, "executed_by_klt": False},
+        },
+    }
+
+
+def binding_errors(repo: Path, index: dict, committed: dict) -> list[str]:
     """Disagreement between the selected digests and the committed records."""
     inputs = selected_revision(index)["inputs"]
     gds, ver = inputs["gds"], inputs["verilog"]
@@ -278,7 +370,8 @@ def binding_errors(repo: Path, index: dict) -> list[str]:
     errs: list[str] = []
 
     def expect(rel, what, actual, wanted):
-        if actual != wanted:
+        # JSON distinguishes true/false from 1/0, unlike Python equality.
+        if json.dumps(actual, sort_keys=True) != json.dumps(wanted, sort_keys=True):
             errs.append(f"{rel}: {what} is {actual!r}, expected {wanted!r}")
 
     def file_hash(rel):
@@ -290,7 +383,7 @@ def binding_errors(repo: Path, index: dict) -> list[str]:
 
     docs = {}
     for rel in (PNR_REPORT, DRC_REPORT, LVS_REPORT, ERC_REPORT, ENVELOPE,
-                BLOCK_MANIFEST, SIGNOFF_RECORD):
+                INVENTORY, BLOCK_MANIFEST):
         try:
             docs[rel] = _load_json(repo, rel)
         except RevisionError as exc:
@@ -298,10 +391,7 @@ def binding_errors(repo: Path, index: dict) -> list[str]:
             docs[rel] = {}
 
     for role in ROLES:
-        ref = _at(docs[PNR_REPORT], REPORT_KEYS[role])
-        expect(PNR_REPORT, REPORT_KEYS[role],
-               ref if not isinstance(ref, dict) else (ref.get("scope"), ref.get("path")),
-               ("repo", inputs[role]["path"]))
+        errs += pnr_reference_errors(docs[PNR_REPORT], role, inputs[role])
 
     drc, lvs, erc, env = (docs[r] for r in (DRC_REPORT, LVS_REPORT, ERC_REPORT, ENVELOPE))
     expect(DRC_REPORT, "file.path", _at(drc, "file", "path"), gds["path"])
@@ -316,6 +406,10 @@ def binding_errors(repo: Path, index: dict) -> list[str]:
            _at(lvs, "environment", "reference_sha256"), ver["sha256"])
     expect(LVS_REPORT, "provenance.input.content_hash",
            _at(lvs, "provenance", "input", "content_hash"), pin)
+    sources = _at(lvs, "provenance", "pin_order_sources")
+    expect(LVS_REPORT, "provenance.pin_order_sources (library, path, sha256)",
+           [(_at(s, "library"), _at(s, "path"), _at(s, "sha256")) for s in sources]
+           if isinstance(sources, list) else sources, [(PIN_LIBRARY, PIN_SPICE, PIN_SHA256)])
     def_pins = _at(lvs, "def_pins")
     expect(LVS_REPORT, "def_pins (resolved from the request directory)",
            posixpath.normpath(posixpath.join(PNR, def_pins)) if isinstance(def_pins, str)
@@ -328,28 +422,8 @@ def binding_errors(repo: Path, index: dict) -> list[str]:
     expect(ERC_REPORT, "supply spec hash (provenance.spec.content_hash)",
            _at(erc, "provenance", "spec", "content_hash"), file_hash(ERC_SPEC))
 
-    expect(ENVELOPE, "status", _at(env, "status"), "pass")
-    expect(ENVELOPE, "source", _at(env, "source"), gds["path"])
-    expect(ENVELOPE, "provenance.input.path.path",
-           _at(env, "provenance", "input", "path", "path"), gds["path"])
-    expect(ENVELOPE, "provenance.input.content_hash",
-           _at(env, "provenance", "input", "content_hash"), pin)
-    expect(ENVELOPE, "provenance.regeneration.regenerated_hash",
-           _at(env, "provenance", "regeneration", "regenerated_hash"), pin)
-    readable = [c.get("content_hash") for c in _at(env, "attestation", "checks") or []
-                if isinstance(c, dict) and c.get("check") == "stream_readable"]
-    expect(ENVELOPE, "attestation stream_readable content_hash", readable, [pin])
-
-    attestation = _at(env, "attestation") or {}
-    checks = attestation.get("checks") or []
-    expect(ENVELOPE, "t1_item", _at(env, "t1_item"), 2)
-    expect(ENVELOPE, "attestation checks passed", [_at(c, "passed") for c in checks],
-           [True] * (len(checks) or 1))
-    expect(ENVELOPE, "attestation check_count and passed_count",
-           (attestation.get("check_count"), attestation.get("passed_count")),
-           (len(checks), len(checks)))
-    expect(ENVELOPE, "attestation inventory content_hash",
-           _at(attestation, "inventory", "content_hash"), file_hash(INVENTORY))
+    layout_citation = _item2_citation(env, docs[INVENTORY], file_hash(INVENTORY),
+                                      gds["path"], pin, expect)
 
     netlist_pin = _at(docs[PNR_REPORT], "provenance", "input", "content_hash")
     if not isinstance(netlist_pin, str):
@@ -364,7 +438,7 @@ def binding_errors(repo: Path, index: dict) -> list[str]:
     }
     evidence = _at(docs[BLOCK_MANIFEST], "evidence") or {}
     rows: dict[str, list] = {}
-    for item in _at(docs[SIGNOFF_RECORD], "items") or []:
+    for item in _at(committed, "items") or []:
         if isinstance(item, dict) and item.get("partition") == "digital":
             rows.setdefault(f"{item.get('id')}.digital", []).append(item)
 
@@ -372,18 +446,23 @@ def binding_errors(repo: Path, index: dict) -> list[str]:
         return sorted((str(_at(c, "file")), str(_at(c, "content_hash"))) for c in citations)
 
     for row, wanted in pins.items():
-        want = sorted((rel, str(value)) for rel, value in wanted.items())
-        cited = evidence.get(row)
-        expect(BLOCK_MANIFEST, f"evidence {row} (file, pin)",
-               cited_pins(cited if isinstance(cited, list) else [cited]), want)
+        cited = _at(evidence, row)
         if len(rows.get(row, [])) != 1:
             errs.append(f"{SIGNOFF_RECORD}: {len(rows.get(row, []))} rows for {row}, expected 1")
             continue
         item = rows[row][0]
+        expect(SIGNOFF_RECORD, f"row {row} status", (item.get("status"), item.get("reason", "")),
+               ("met", None))
+        if row == "2.digital":
+            expect(BLOCK_MANIFEST, "evidence 2.digital", cited,
+                   {"file": ENVELOPE, "content_hash": pin})
+            expect(SIGNOFF_RECORD, "row 2.digital citation", item.get("citation"), layout_citation)
+            continue
+        want = sorted((rel, str(value)) for rel, value in wanted.items())
+        expect(BLOCK_MANIFEST, f"evidence {row} (file, pin)",
+               cited_pins(cited if isinstance(cited, list) else [cited]), want)
         citation = item.get("citation") or {}
         parts = citation.get("parts") or [citation]
-        expect(SIGNOFF_RECORD, f"row {row} status", (item.get("status"), item.get("reason")),
-               ("met", None))
         expect(SIGNOFF_RECORD, f"row {row} citation (file, pin)", cited_pins(parts), want)
         # A multi-file row repeats one of its parts at the top level.
         expect(SIGNOFF_RECORD, f"row {row} top-level citation pin", citation.get("content_hash"),
@@ -392,46 +471,31 @@ def binding_errors(repo: Path, index: dict) -> list[str]:
             expect(SIGNOFF_RECORD, f"row {row} input_verified for {_at(part, 'file')}",
                    _at(part, "input_verified"), None if _at(part, "file") == PNR_REPORT else True)
 
-    bound = _at((rows.get("2.digital") or [{}])[0], "citation", "artifact_binding")
-    for keys, wanted in (
-        (("t1_item",), 2), (("path", "path"), gds["path"]), (("content_hash",), pin),
-        (("input_verified",), True), (("source",), gds["path"]),
-        (("summary",), _at(env, "summary")),
-        (("attestation", "producer"), attestation.get("producer")),
-        (("attestation", "check_count"), len(checks)),
-        (("attestation", "passed_count"), len(checks)),
-        (("regeneration", "generator"), _at(env, "provenance", "regeneration", "generator")),
-        (("regeneration", "regenerated_hash"), pin),
-    ):
-        expect(SIGNOFF_RECORD, f"row 2.digital artifact_binding.{'.'.join(keys)}",
-               _at(bound, *keys), wanted)
     return errs
 
 
-def with_stored_gds(regraded: dict, committed: dict, pin: str) -> dict:
-    """`regraded` with what a runner without the stored GDS cannot establish
-    taken from `committed`: the verdict and citation of row 2.digital, which
-    re-hashes the GDS, and `input_verified` of each citation pinned to it.
-    `binding_errors` checks those committed values. Every other field,
-    including each row's text, verdict and pins, stays as regraded."""
-    out = copy.deepcopy(regraded)
-    for new, old in zip(out.get("items") or [], committed.get("items") or []):
-        if (new.get("partition"), new.get("id")) != (old.get("partition"), old.get("id")):
+def expected_hosted_grade(committed: dict, reason: str, pin: str) -> dict:
+    """Project the validated record to klt's exact missing/old GDS result.
+
+    Never rewrite the fresh grade. Extra details, inconsistent verification
+    flags and any other differences must remain visible in the diff.
+    """
+    out = copy.deepcopy(committed)
+    out["t1_met_count"] -= 1
+    if out["tier"] == "T1" and all(i["status"] in ("met", "not_applicable")
+                                   for i in out["items"] if i["tier"] == "T1"):
+        out["tier"] = None
+    for item in out["items"]:
+        if item["partition"] != "digital":
             continue
-        if (new.get("partition"), new.get("id")) == ("digital", 2) and \
-                new.get("reason") in UNREADABLE_GDS_REASONS:
-            for key in ("status", "reason", "citation", "detail"):  # detail: unmet rows only
-                new.pop(key, None)
-                if key in old:
-                    new[key] = old[key]
-        citation = new.get("citation") or {}
+        if item["id"] == 2:
+            item.update(status="unmet", reason=reason, citation=None)
+        if item["id"] not in (3, 4, 11):
+            continue
+        citation = item["citation"]
         for part in [citation, *(citation.get("parts") or [])]:
-            if part.get("content_hash") == pin and part.get("input_verified") is not True:
-                part["input_verified"] = True
-    graded = [i for i in out.get("items") or [] if i.get("tier") == "T1"]
-    out["t1_met_count"] = sum(i.get("status") == "met" for i in graded)
-    if graded and all(i.get("status") in ("met", "not_applicable") for i in graded):
-        out["tier"] = "T1"
+            if part.get("content_hash") == pin:
+                part["input_verified"] = UNREADABLE_GDS[reason]
     return out
 
 
@@ -462,8 +526,8 @@ def custody_errors(repo: Path, revision: dict, klt: str = "klt") -> list[str]:
     errs = []
     for manifest in sorted({inp["manifest"] for inp in stored}):
         try:
-            proc = subprocess.run([klt, "artifact", "verify", manifest, "--format", "json"],
-                                  cwd=repo, capture_output=True, text=True)
+            proc = _run([klt, "artifact", "verify", manifest, "--format", "json"],
+                        cwd=repo, capture_output=True, text=True)
         except OSError as exc:
             errs.append(f"{manifest}: cannot run `{klt} artifact verify`: {exc}")
             continue
@@ -492,8 +556,8 @@ def custody_errors(repo: Path, revision: dict, klt: str = "klt") -> list[str]:
 
 
 def _git(repo: Path, *args: str) -> str:
-    return subprocess.run(["git", "-C", str(repo), *args], check=True,
-                          capture_output=True, text=True).stdout.strip()
+    return _run(["git", "-C", str(repo), *args], check=True,
+                capture_output=True, text=True).stdout.strip()
 
 
 def restore_tree(repo: Path, tree: Path, index: dict, klt: str = "klt") -> None:
@@ -508,8 +572,8 @@ def restore_tree(repo: Path, tree: Path, index: dict, klt: str = "klt") -> None:
                             "the checkout's earlier file")
     head = _git(repo, "rev-parse", "HEAD")
     common = _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    subprocess.run(["git", "clone", "-q", "--no-checkout", "--local", common, str(tree)],
-                   check=True, capture_output=True, text=True)
+    _run(["git", "clone", "-q", "--no-checkout", "--local", common, str(tree)],
+         check=True, capture_output=True, text=True)
     _git(tree, "checkout", "-q", "--detach", head)
     if load_index(tree) != index:
         raise RevisionError(f"{INDEX} differs from the committed one at HEAD {head}; "
@@ -521,7 +585,7 @@ def restore_tree(repo: Path, tree: Path, index: dict, klt: str = "klt") -> None:
                                 + "\n".join(stale))
         # git does not create a directory whose files are all stored.
         confined(tree, inp["path"]).parent.mkdir(parents=True, exist_ok=True)
-        proc = subprocess.run(
+        proc = _run(
             [klt, "artifact", "get", f"{inp['manifest']}#{inp['path']}", "-o", inp["path"],
              "--force", "--format", "json"], cwd=tree, capture_output=True, text=True)
         if proc.returncode != 0:
@@ -533,11 +597,12 @@ def cmd_check(args) -> int:
     repo = args.repo.resolve()
     try:
         index = load_index(repo)
+        committed = _load_json(repo, SIGNOFF_RECORD)
     except RevisionError as exc:
         print(f"FAIL {exc}")
         return 1
     rev = selected_revision(index)
-    errs = selection_errors(repo, index) + binding_errors(repo, index)
+    errs = selection_errors(repo, index) + binding_errors(repo, index, committed)
     for msg in errs:
         print(f"FAIL {msg}")
     stored = stored_inputs(rev)
@@ -615,7 +680,7 @@ def cmd_exec(args) -> int:
             shutil.rmtree(scratch, ignore_errors=True)
         return 1
     try:
-        rc = subprocess.run(command, cwd=cwd).returncode
+        rc = _run(command, cwd=cwd).returncode
         changed = [m for role in ROLES for m in byte_errors(root, revision["inputs"][role])]
         for msg in changed:
             print(f"FAIL the command changed a selected input: {msg}", file=sys.stderr)
@@ -631,17 +696,26 @@ def cmd_exec(args) -> int:
 def cmd_grade(args) -> int:
     repo = args.repo.resolve()
     try:
-        gds = selected_revision(load_index(repo))["inputs"]["gds"]
+        index = load_index(repo)
+        gds = selected_revision(index)["inputs"]["gds"]
         committed = _load_json(repo, SIGNOFF_RECORD)
         regraded = _load_json(Path.cwd(), args.report)
     except RevisionError as exc:
         print(f"FAIL {exc}")
         return 1
+    expected = committed
     if args.hosted and gds["source"] == "stored":
-        regraded = with_stored_gds(regraded, committed, "sha256:" + gds["sha256"])
-        print("grade: the GDS is stored, so row 2.digital and input_verified for its digest "
-              "are taken from the committed record (bound by `check`)")
-    texts = [json.dumps(d, indent=2, sort_keys=True).splitlines() for d in (regraded, committed)]
+        errs = selection_errors(repo, index) + binding_errors(repo, index, committed)
+        if errs:
+            for msg in errs:
+                print(f"FAIL {msg}")
+            return 1
+        reason = next((i.get("reason") for i in regraded.get("items", [])
+                       if (i.get("partition"), i.get("id")) == ("digital", 2)), None)
+        if reason in UNREADABLE_GDS:
+            expected = expected_hosted_grade(committed, reason, "sha256:" + gds["sha256"])
+            print(f"grade: allowing only the stored GDS difference (2.digital: {reason})")
+    texts = [json.dumps(d, indent=2, sort_keys=True).splitlines() for d in (regraded, expected)]
     diff = list(difflib.unified_diff(*texts, "regraded", SIGNOFF_RECORD, lineterm=""))
     print("\n".join(diff) if diff else "Signoff record matches the current grade.")
     return 1 if diff else 0

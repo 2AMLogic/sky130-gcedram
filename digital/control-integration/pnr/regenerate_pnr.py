@@ -31,23 +31,27 @@ NETLIST = Path("synth/run/gc_ctrl_top_synth.v")
 GDS = Path("run/gc_ctrl_top.gds")
 
 
-def expected_digest(repo):
-    """(sha256, description) of the selected GDS, without reading the store."""
+def resolve_revision(repo):
+    """Snapshot the selection and validate its GDS without reading the store."""
     try:
-        gds = LR.selected_revision(LR.load_index(repo))["inputs"]["gds"]
+        revision = LR.selected_revision(LR.load_index(repo))
     except LR.RevisionError as exc:
         raise SystemExit(str(exc)) from None
-    problems = LR.input_errors(repo, gds)
+    problems = LR.input_errors(repo, revision["inputs"]["gds"])
     if problems:
         raise SystemExit("The selected GDS does not resolve:\n" + "\n".join(problems))
-    if gds["source"] == "stored":
-        return gds["sha256"], f"selected entry of {gds['manifest']}"
-    return LR.sha256_file(repo / gds["path"])[0], "committed stream"
+    return revision
 
 
-def compare(regenerated, repo=LR.REPO):
-    expected, what = expected_digest(repo)
+def compare(regenerated, repo, revision):
+    gds = revision["inputs"]["gds"]
+    expected = gds["sha256"]
+    what = (f"selected entry of {gds['manifest']}" if gds["source"] == "stored"
+            else "committed stream")
     actual = LR.sha256_file(regenerated)[0]
+    if resolve_revision(repo) != revision:
+        raise SystemExit(f"Layout selection changed during regeneration (started with "
+                         f"{revision['id']}, GDS {expected}). Rerun against the new selection.")
     if actual != expected:
         raise SystemExit(f"GDS SHA-256 mismatch: regenerated {actual}, {what} {expected}")
     print(f"GDS SHA-256 matches the {what}: {actual}")
@@ -61,9 +65,9 @@ def main():
     parser.add_argument("--repo", type=Path, default=LR.REPO, help=argparse.SUPPRESS)
     args = parser.parse_args()
     repo = args.repo.resolve()
+    revision = resolve_revision(repo)
     if args.compare:
-        return compare(args.compare, repo)
-    expected_digest(repo)  # fail before the 25-minute run, not after it
+        return compare(args.compare, repo, revision)
 
     scratch = Path(tempfile.mkdtemp(prefix="gc-ctrl-pnr-"))
     print(f"P&R scratch directory: {scratch}", flush=True)
@@ -88,7 +92,7 @@ def main():
         raise SystemExit(f"klt exited {result.returncode}. See {report}")
     if not (pnr / GDS).is_file():
         raise SystemExit(f"No routed GDS was generated. See {report}")
-    compare(pnr / GDS, repo)
+    compare(pnr / GDS, repo, revision)
 
 
 if __name__ == "__main__":

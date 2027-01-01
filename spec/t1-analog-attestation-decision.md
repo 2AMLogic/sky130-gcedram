@@ -219,10 +219,10 @@ row changes status: `t1_met_count` stays 14 of 22 under klt 0.9.2.
 - Limit: GitHub-hosted `signoff` cannot read a stored file. It skips a step
   only when that step reads one: digital DRC, ERC and item 10 for a stored
   GDS, digital LVS for a stored GDS or Verilog. It always re-grades the
-  block. For a stored GDS the comparison takes the verdict of row `2.digital`
-  and the `input_verified` flags of that digest from the committed record,
-  which `layout_revision.py check` binds to the envelope and the selected
-  digest, and requires everything else to match. The skipped steps and the
+  block. For a stored GDS the comparison validates the full `2.digital`
+  citation, including the inventory audit and byte-based regeneration
+  claim. It allows only the exact grade differences that klt 0.9.2 reports
+  for an older or absent stream at the selected path. The skipped steps and the
   exact re-grade run on a store-connected worker with
   [`replay_selected_revision.sh`](../digital/control-integration/pnr/replay_selected_revision.sh).
   That path is covered by fixtures only; no stored revision exists.

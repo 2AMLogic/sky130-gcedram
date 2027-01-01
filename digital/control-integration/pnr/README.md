@@ -28,11 +28,14 @@ From the repository root, with klt revision
 
 The script copies the request and input netlist into a fresh temporary tree
 with the same relative paths. It runs `klt place-and-route` locally on two
-threads (about 25 minutes) and exits nonzero unless the routed GDS SHA-256
-matches the selected revision: the committed GDS today. It prints and retains the temporary directory with
-the new report and outputs for inspection. Set `TMPDIR` to choose a filesystem
-with room for the routing intermediates. The tracked report and layout are
-left untouched. The attestation is `attest/item2.digital.envelope.json`
+threads (about 25 minutes). It records the selected revision before routing
+and compares the routed GDS to that revision's SHA-256. A different selection
+at comparison time fails the run, even if the new selection matches the output.
+Use `--compare GDS` to check a previously generated stream. The script prints
+and retains the temporary directory with the new report and outputs for
+inspection. Set `TMPDIR` to choose a filesystem with room for the routing
+intermediates. The tracked report and layout are left untouched. The
+attestation is `attest/item2.digital.envelope.json`
 (`attest/item2.digital.json`), cited as `2.digital`.
 
 ## Layout revision under review
@@ -62,24 +65,25 @@ No stored revision exists yet.
 | `python3 -I layout_revision.py custody` | klt, the artifact broker | the store holds each stored input: `klt artifact verify MANIFEST` reports `ok` for its name and digest |
 | `python3 -I layout_revision.py exec -- COMMAND` | klt and the broker for a stored revision | a byte reader ran on the selected bytes |
 
-These are separate checks. A tracked input is hashed in the checkout, so
-stale bytes at the path fail. A stored input must be exactly one entry of its
-manifest with that name, digest, size, an `artifact:` URI ending in that
-digest and a `media_type`, beside a summary stating the digest; a missing, duplicated or different entry
-fails, and the file at the path is not read. It counts as a committed output
-only after `custody` passes. `check_pnr_report.py`, the item 2 declared
-check, requires that; with `--offline` it reports such an input as
-`selected`. A valid manifest, `klt artifact verify
---local`, the summary, a public copy or a matching regeneration do not
-establish custody.
+The route and placed-power records must both name the selected repository
+DEF. The audit hashes tracked inputs in the checkout. For a stored input it
+checks the whole manifest against the klt evidence format and requires one
+entry matching the selected name, digest and size. That entry must specify
+a media type, and the adjacent summary must state the digest. The audit
+ignores any earlier file at the same path.
+Only broker-backed `custody` establishes that the store holds the bytes.
+The item 2 audit requires it. With `--offline` the audit reports stored
+inputs as `selected`. A local verification, public copy or matching
+regeneration cannot establish custody.
 
 For a stored revision, `exec` runs the command in a new temporary clone of
 `HEAD` in which each stored input was restored with `klt artifact get`, and
-removes the clone afterwards. It never writes to the checkout and cannot be
-pointed at an existing tree. All three selected inputs are hashed in that tree
-just before the command starts and again after it ends; `--cwd` must lie
-inside it. A failed fetch, different bytes or a symbolic link at a selected
-path stop it before the command runs. It replays the committed record, so
+removes the clone afterwards. It clears repository-local Git variables for
+Git, the artifact client and the reader so they use the intended tree.
+It cannot be pointed at an existing tree. All three selected inputs are
+hashed just before the command starts and again after it ends. `--cwd` must
+lie inside the tree. A failed fetch, different bytes or a symbolic link at
+a selected path stop it before the command runs. It replays the committed record, so
 commit the index and manifest first. For a tracked revision the command runs
 in the checkout, with the same hashing. Give the command relative paths: an
 absolute path into a checkout is not redirected.
@@ -94,13 +98,21 @@ and skips a later step only when a file that step reads is stored:
 | digital LVS `--check` | GDS or Verilog |
 | block re-grade and comparison | never |
 
-With a stored GDS, klt cannot re-hash it during the re-grade. `grade --hosted`
-then takes the verdict of row `2.digital` and the `input_verified` flags of
-that one digest from the committed record, and requires every other field of
-every row to match. `check` binds the values taken over to the selected digest
-and the item 2 envelope. While a GDS is stored, deck drift in the DRC and ERC
-reports, and deck or pin-order drift in the LVS report, are found only by the
-worker replay.
+For a stored GDS, both `check` and `grade --hosted` validate the complete
+`2.digital` citation against the selected stream, inventory and envelope.
+The regeneration claim must use the stream's byte hash. A hosted re-grade
+can differ in exactly the way klt 0.9.2 reports an older or absent stream.
+Row `2.digital` becomes unmet with a null citation and the met count drops
+by one. For older bytes the reason is `stale_evidence` and the GDS
+`input_verified` flags are false. For an absent file the reason is
+`unverifiable_provenance` and the flags are null. All other rows and
+fields must match apart from the resulting tier if the block had met T1.
+
+The LVS report must pin the `sky130_fd_sc_hd` SPICE source and its digest
+for the [selected PDK](../../../docs/pdk-pin.md). The worker rechecks this
+record before `klt lvs --check`, which only hashes sources the report lists.
+When hosted checks skip a report, the worker verifies its deck and the
+actual source bytes.
 
 Run the replay on a store-connected worker:
 
@@ -108,11 +120,11 @@ Run the replay on a store-connected worker:
 bash digital/control-integration/pnr/replay_selected_revision.sh
 ```
 
-It verifies custody, then runs the audit, the DRC, LVS and ERC freshness
-checks, the PDN replay, the item 2 and item 10 re-checks and the exact
-re-grade inside one `exec`, with the tool pins of
-`.github/workflows/signoff.yml` in a throwaway environment. The first failure
-stops it with a nonzero exit; `Replay passed` is its last line otherwise.
+It verifies custody, then checks the records and runs the P&R audit, the
+DRC, LVS and ERC freshness checks, the PDN replay, the item 2 and item 10
+re-checks and the exact re-grade inside one `exec`. It uses the tool pins
+of `.github/workflows/signoff.yml` in a throwaway environment. The first
+failure stops it with a nonzero exit. A successful run ends with `Replay passed`.
 
 The stored cases are covered by fixtures only (`test_layout_revision.py`),
 with a stand-in for `klt artifact`. They show what the checks accept and

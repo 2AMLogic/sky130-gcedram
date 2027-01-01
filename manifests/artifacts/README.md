@@ -33,9 +33,11 @@ For each stored revision, commit in one change:
    `klt artifact put FILE --manifest PATH --name NAME --media-type TYPE`.
    `NAME` is the repository path the file is named by, for example
    `digital/control-integration/pnr/run/gc_ctrl_top.gds`, even while git still
-   tracks an earlier revision there. Each entry carries `sha256`, `size`,
-   `media_type` and an `artifact:` URI. Earlier manifests are left as they
-   are.
+   tracks an earlier revision there. Keep the `kind` of `evidence` and the
+   complete `producer` object written by klt. Each entry carries `sha256`,
+   a positive `size`, `media_type` and an `artifact:<key>` URI. The key
+   has no leading slash or whitespace and ends in the SHA-256. Earlier
+   manifests stay intact.
 2. **A summary** beside it, `<design>-pnr-<revision>.summary.md`: the design
    revision (commit of the RTL and netlist), the tool and PDK pins, the
    producing command, the checks run on the stored bytes, and each object's
@@ -51,9 +53,11 @@ For each stored revision, commit in one change:
 
 `scripts/check_artifact_manifests.py` lets a manifest entry name a tracked
 path only when `gc_ctrl_top.layout-revisions.json` is valid as a whole and
-lists that manifest, path and SHA-256 as a stored input, and the tracked bytes
-have another digest. That index may name only the routed GDS, DEF and Verilog
-paths, and no other index file counts. The stored bytes themselves may not be committed, at that path or any other.
+lists that manifest, path, size and SHA-256 as a stored input, and the
+tracked bytes have another digest. That index may name only the routed
+GDS, DEF and Verilog paths. The checker and the P&R audit both validate
+every entry because one malformed entry prevents klt from reading the
+manifest. The stored bytes themselves may not be committed at any path.
 
 A committed manifest entry is a committed output, for a spec, a T1 item or an
 acceptance criterion, only with broker-backed verification of the stored

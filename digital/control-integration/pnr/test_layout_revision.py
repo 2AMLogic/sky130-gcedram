@@ -74,6 +74,16 @@ def refuse(code):
     sys.stderr.write(json.dumps({"schema_version": 1, "error": {
         "command": " ".join(argv[:2]), "code": code, "message": code}}) + "\n")
     sys.exit(1)
+if argv[:1] == ["place-and-route"]:
+    from pathlib import Path
+    Path("run").mkdir()
+    Path("run/gc_ctrl_top.gds").write_bytes(Path(os.environ["FAKE_ROUTE"]).read_bytes())
+    if "SWITCH_INDEX" in os.environ:
+        path = Path(os.environ["SWITCH_INDEX"])
+        index = json.loads(path.read_text())
+        index["selected"] = "r1"
+        path.write_text(json.dumps(index))
+    sys.exit(0)
 if argv[0] in ("drc", "lvs", "erc"):
     sys.exit(3 if mode == "stale-" + argv[0] else 0)
 if argv[:2] == ["signoff", "--attest"]:  # re-run the inventoried commands, as klt does
@@ -212,21 +222,24 @@ class Fixture(unittest.TestCase):
     def bind(self, digest):
         pin = "sha256:" + digest
         gds = {"path": PATHS["gds"], "scope": "repo"}
+        routed_def = {"path": PATHS["def"], "scope": "repo"}
         self.write_json(LR.PNR_REPORT, {
             "status": "ok", "stage_reached": "route", "route_drc_violation_count": 0,
             "antenna_violation_count": 0,
             "power": {"pdn": True, "global_connect": True, "tapcell_master": "tap",
-                      "tapless": False, "placed": {"status": "complete", "tapcells": 4}},
+                      "tapless": False, "placed": {"status": "complete", "tapcells": 4,
+                                                  "def_path": routed_def}},
             "provenance": {"input": {"content_hash": self.netlist_pin()}},
-            "gds_path": gds, "def_path": {"path": PATHS["def"], "scope": "repo"},
+            "gds_path": gds, "def_path": routed_def,
             "verilog_path": {"path": PATHS["verilog"], "scope": "repo"}})
         self.write_json(LR.DRC_REPORT, {"file": gds,
                                         "provenance": {"input": {"content_hash": pin}}})
+        sources = json.loads((REPO / LR.LVS_REPORT).read_text())["provenance"]["pin_order_sources"]
         self.write_json(LR.LVS_REPORT, {
             "layout": gds, "reference": {"path": PATHS["verilog"], "scope": "repo"},
             "def_pins": "run/gc_ctrl_top.def",
             "environment": {"layout_sha256": digest, "reference_sha256": sha(VERILOG)},
-            "provenance": {"input": {"content_hash": pin}}})
+            "provenance": {"input": {"content_hash": pin}, "pin_order_sources": sources}})
         spec_hash = "sha256:" + sha((self.repo / SPEC).read_bytes())
         self.write_json(LR.ERC_REPORT, {"file": gds, "spec": SPEC, "provenance": {
             "input": {"content_hash": pin}, "spec": {"content_hash": spec_hash}}})
@@ -384,7 +397,7 @@ class RevisionSelection(Fixture):
         for change, needle in (
             (lambda m: m["entries"][0].update(size=1), "wrong size"),
             (lambda m: m["entries"][0].update(uri="https://example.invalid/x"), "`artifact:` URI"),
-            (lambda m: m["entries"][0].update(uri=m["entries"][1]["uri"]), "the URI key of"),
+            (lambda m: m["entries"][0].update(uri=m["entries"][1]["uri"]), "URI key does not end"),
             (lambda m: m["entries"][0].pop("media_type"), "no `media_type`"),
         ):
             self.edit_json(manifest, change)
@@ -403,6 +416,54 @@ class RevisionSelection(Fixture):
         rc, out = self.check()
         self.assertEqual(rc, 1, out)
         self.assertIn("earlier revision r2", out)
+
+    def test_unfetchable_manifest_fails_all_offline_checks_with_old_layout_tracked(self):
+        self.store_revision("r2")
+        self.select("r2")
+        manifest = self.revisions[-1]["inputs"]["gds"]["manifest"]
+        pristine = (self.repo / manifest).read_text()
+        for needle, change in (
+            ("artifact:", lambda e: e.update(uri=e["uri"].replace("artifact:", "artifact://"))),
+            ("artifact:", lambda e: e.update(uri=e["uri"].replace("o__r", "o r"))),
+            ("owner/repo", lambda e: e.update(uri=e["uri"].replace("o__r", "..__r"))),
+            ("producer", lambda e: e.pop("producer")),
+            ("producer", lambda e: e["producer"].pop("commit")),
+            ("producer", lambda e: e["producer"].update(tool="")),
+            ("kind", lambda e: e.pop("kind")),
+            ("kind", lambda e: e.update(kind="pdk")),
+            ("unknown", lambda e: e.update(unknown=0)),
+            ("media_type", lambda e: e.pop("media_type")),
+        ):
+            with self.subTest(needle):
+                self.write(manifest, pristine)
+                self.edit_json(manifest, lambda m: change(m["entries"][0]))
+                self.assert_all_fail(needle)
+                rc, out = self.manifests()
+                self.assertEqual(rc, 1, out)
+                self.assertIn(needle, out)
+        self.assertEqual(self.calls(), [])
+
+    def test_unusable_sibling_entry_or_schema_invalidates_the_whole_manifest(self):
+        self.store_revision("r2")
+        self.select("r2")
+        manifest = self.revisions[-1]["inputs"]["gds"]["manifest"]
+        self.edit_json(manifest, lambda m: m["entries"].append({"name": "other"}))
+        self.assert_all_fail("entries[2]")
+        self.edit_json(manifest, lambda m: (m["entries"].pop(), m.update(schema_version=2)))
+        self.assert_all_fail("schema_version")
+
+    def test_placed_power_requires_the_selected_repo_def(self):
+        self.store_revision("r2")
+        self.select("r2")
+        pristine = (self.repo / LR.PNR_REPORT).read_text()
+        for change in (lambda p: p.pop("def_path"),
+                       lambda p: p["def_path"].update(scope="external"),
+                       lambda p: p["def_path"].update(path="old.def")):
+            self.edit_json(LR.PNR_REPORT, lambda r: change(r["power"]["placed"]))
+            for rc, out in (self.check(), self.audit("--offline"), self.audit(env=self.broker)):
+                self.assertEqual(rc, 1, out)
+                self.assertIn("power.placed.def_path", out)
+            self.write(LR.PNR_REPORT, pristine)
 
     def test_route_power_def_and_verilog_checks_are_preserved(self):
         self.store_revision("r2")
@@ -591,6 +652,25 @@ class Reproducibility(Fixture):
         self.assertEqual(rc, 1, out)
         self.assertIn("missing entry named", out)
 
+    def test_route_compares_to_preflight_revision_and_rejects_a_mid_run_switch(self):
+        self.store_revision("r2")
+        output = self.repo.parent / "route.gds"
+        # Retained P&R scratch directories live inside the disposable fixture.
+        env = {**self.env, "TMPDIR": str(self.repo.parent), "FAKE_ROUTE": str(output)}
+        for produced, switch, result in (("r2", False, 0), ("r1", False, 1),
+                                         ("r1", True, 1), ("r2", True, 1)):
+            with self.subTest(produced=produced, switch=switch):
+                self.select("r2")
+                output.write_bytes(BYTES[produced]["gds"])
+                changes = {"SWITCH_INDEX": str(self.repo / LR.INDEX)} if switch else {}
+                rc, out = self.run_tool(REGENERATE, env={**env, **changes})
+                self.assertEqual(rc, result, out)
+                if switch:
+                    self.assertIn("selection changed", out)
+                elif result:
+                    self.assertIn("GDS SHA-256 mismatch", out)
+        self.assertEqual([c[0] for c in self.calls()], ["place-and-route"] * 4)
+
 
 class Signoff(Fixture):
     """Hosted (no broker) disagreement checks and the store-connected replay."""
@@ -694,16 +774,17 @@ class Signoff(Fixture):
         return self.run_tool(TOOL, "grade", *args, str(fresh))
 
     @staticmethod
-    def without_the_gds(doc):
-        """What klt 0.9.2 reports with other bytes at the GDS path (seen on this block)."""
+    def without_the_gds(doc, absent=False):
+        """What klt 0.9.2 reports with other bytes or no file at the GDS path."""
         for item in doc["items"]:
             citation = item["citation"] or {}
             if (item["partition"], item["id"]) == ("digital", 2):
-                item.update(status="unmet", reason="stale_evidence", citation=None)
+                reason = "unverifiable_provenance" if absent else "stale_evidence"
+                item.update(status="unmet", reason=reason, citation=None)
             elif item["partition"] == "digital" and item["id"] in (3, 4, 11):
                 for part in [citation, *citation.get("parts", [])]:
                     if part["file"] != LR.PNR_REPORT:
-                        part["input_verified"] = False
+                        part["input_verified"] = None if absent else False
         doc["t1_met_count"] -= 1
 
     def test_hosted_grade_allows_for_the_stored_gds_and_nothing_else(self):
@@ -729,11 +810,58 @@ class Signoff(Fixture):
                 reason="wrong_kind")),
             ("the checklist", lambda d: d.update(source_doc_content_hash="sha256:0")),
             ("row text", lambda d: item(d, "digital", 2).update(text="other")),
+            ("unexpected detail", lambda d: item(d, "digital", 2).update(detail={"error": 1})),
+            ("unexpected citation", lambda d: item(d, "digital", 2).update(citation={})),
+            ("inconsistent flag", lambda d: item(d, "digital", 3)["citation"].update(
+                input_verified=None)),
+            ("wrong total", lambda d: d.update(t1_met_count=0)),
             ("a pin", lambda d: item(d, "digital", 3)["citation"].update(content_hash="sha256:0")),
         ):
             with self.subTest(name):
                 rc, out = self.regrade(lambda d: (self.without_the_gds(d), change(d)), "--hosted")
                 self.assertEqual(rc, 1, out)
+
+    def test_hosted_grade_and_check_require_a_valid_item_2_before_allowing_missing_bytes(self):
+        self.stored()
+
+        def citation(doc):
+            return next(i["citation"] for i in doc["items"]
+                        if (i["partition"], i["id"]) == ("digital", 2))
+
+        for absent in (False, True):
+            if absent:
+                self.git("rm", "-q", PATHS["gds"])
+                self.commit()
+
+            def hosted():
+                return self.regrade(lambda d: self.without_the_gds(d, absent), "--hosted")
+
+            rc, out = hosted()
+            self.assertEqual(rc, 0, out)
+            for rel, change in (
+                (LR.ENVELOPE, lambda e: e["provenance"]["regeneration"].update(hash_kind="geometry")),
+                (LR.ENVELOPE, lambda e: e["provenance"]["regeneration"].update(generator="")),
+                (LR.ENVELOPE, lambda e: e["provenance"]["input"]["path"].update(scope="external")),
+                (LR.ENVELOPE, lambda e: e["attestation"]["inventory"]["path"].update(path="old")),
+                (LR.ENVELOPE, lambda e: e["attestation"]["checks"][-1].update(argv=["true"])),
+                (LR.ENVELOPE, lambda e: e["attestation"]["checks"][-1].update(exit_status=1)),
+                (LR.SIGNOFF_RECORD, lambda d: citation(d).update(check_status="fail")),
+                (LR.SIGNOFF_RECORD, lambda d: citation(d).update(kind="drc")),
+                (LR.SIGNOFF_RECORD, lambda d: citation(d).update(exit_status=1)),
+                (LR.SIGNOFF_RECORD, lambda d: citation(d)["artifact_binding"]["regeneration"].update(
+                    executed_by_klt=True)),
+                (LR.SIGNOFF_RECORD, lambda d: citation(d)["artifact_binding"]["attestation"].update(
+                    inventory_schema_version=1)),
+            ):
+                with self.subTest(absent=absent, rel=rel):
+                    pristine = (self.repo / rel).read_text()
+                    self.edit_json(rel, change)
+                    checks = (self.check(), hosted())
+                    self.write(rel, pristine)
+                    for rc, out in checks:
+                        self.assertEqual(rc, 1, out)
+                        self.assertIn(rel, out)
+        self.assertEqual(self.calls(), [])
 
     def test_hosted_grade_is_exact_for_a_tracked_gds(self):
         for stored in ((), ("def",), ("def", "verilog")):
@@ -814,6 +942,37 @@ class Signoff(Fixture):
         self.assert_not_run(self.broker, "broker_refused")
         self.assertEqual((self.repo / PATHS["gds"]).read_bytes(), BYTES["r1"]["gds"])
 
+    def test_git_environment_cannot_redirect_replay_to_the_source(self):
+        self.stored()
+        git_dir = self.git("rev-parse", "--absolute-git-dir").strip()
+        index = Path(git_dir) / "index"
+        self.write("pending", "staged")
+        self.git("add", "pending")
+        self.write("pending", "unstaged")
+
+        def source():
+            return (self.git("symbolic-ref", "HEAD"), self.git("rev-parse", "HEAD"),
+                    index.read_bytes(), {p: p.read_bytes() for p in self.repo.rglob("*")
+                                         if p.is_file() and ".git" not in p.parts})
+
+        before = source()
+        for overrides in ({"GIT_DIR": git_dir},
+                          {"GIT_WORK_TREE": str(self.repo), "GIT_DIR": git_dir,
+                           "GIT_COMMON_DIR": git_dir, "GIT_INDEX_FILE": str(index)}):
+            for mode in ("ok", "unreachable"):
+                with self.subTest(mode=mode, git=list(overrides)):
+                    env = {**self.broker, **overrides, "FAKE_KLT_MODE": mode}
+                    rc, out = self.run_tool(TOOL, "exec", "--", "git", "rev-parse",
+                                            "--show-toplevel", env=env)
+                    self.assertEqual(source(), before)
+                    if mode == "ok":
+                        self.assertEqual(rc, 0, out)
+                        self.assertNotIn(str(self.repo), out)
+                        self.assertIn("gc-ctrl-layout-", out)
+                    else:
+                        self.assertEqual(rc, 1, out)
+                        self.assertIn("broker_unreachable", out)
+
     def test_no_existing_tree_can_be_named(self):
         self.stored()
         rc, out = self.exec_reader(self.broker, "--tree", str(self.repo))
@@ -886,6 +1045,8 @@ class WorkerReplay(Fixture):
 
     def setUp(self):
         super().setUp()
+        for helper in ("scripts/artifact_manifest.py", "sim/_evidence_common.py"):
+            self.write(helper, (REPO / helper).read_bytes())
         for name in ("layout_revision.py", "check_pnr_report.py", "regenerate_pnr.py",
                      "replay_selected_revision.sh"):
             self.write(f"{LR.PNR}/{name}", (HERE / name).read_bytes())
@@ -929,6 +1090,22 @@ class WorkerReplay(Fixture):
         self.assertEqual(rc, 3, out)
         self.assertNotIn(self.LAST, out)
         self.assertNotIn("signoff", [c[0] for c in self.calls()])
+
+    def test_lvs_must_check_the_pinned_spice_source(self):
+        pristine = (self.repo / LR.LVS_REPORT).read_text()
+        for change in (lambda p: p.pop("pin_order_sources"),
+                       lambda p: p.update(pin_order_sources=[]),
+                       lambda p: p["pin_order_sources"][0].pop("sha256"),
+                       lambda p: p["pin_order_sources"][0].update(sha256="0" * 64),
+                       lambda p: p["pin_order_sources"][0].update(library="other"),
+                       lambda p: p["pin_order_sources"][0].update(path="other.spice")):
+            self.edit_json(LR.LVS_REPORT, lambda r: change(r["provenance"]))
+            for rc, out in (self.check(), self.replay()):
+                self.assertEqual(rc, 1, out)
+                self.assertIn("pin_order_sources", out)
+                self.assertNotIn(self.LAST, out)
+            self.write(LR.LVS_REPORT, pristine)
+        self.assertNotIn("lvs", [c[0] for c in self.calls()])
 
     def test_item_2_recheck_fails_without_custody(self):
         # The command of item 2, run in a tree whose bytes all verify.

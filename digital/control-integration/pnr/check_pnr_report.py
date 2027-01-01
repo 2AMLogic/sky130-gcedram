@@ -69,12 +69,9 @@ def main(argv=None):
         if revision is None:
             checks[key + " committed"] = False
             continue
-        ref = r.get(key)
-        inp, expected = revision["inputs"][role], LR.PATHS[role]
+        inp = revision["inputs"][role]
         problems = LR.input_errors(repo, inp)
-        if not (isinstance(ref, dict) and ref.get("scope") == "repo"
-                and ref.get("path") == expected):
-            problems.append(f"{key}: the report must name {expected}")
+        problems += LR.pnr_reference_errors(r, role, inp)
         if inp["source"] == "tracked":
             label = key + " committed"
         elif args.offline:

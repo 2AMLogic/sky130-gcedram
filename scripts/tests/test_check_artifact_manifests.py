@@ -32,6 +32,8 @@ SHA = hashlib.sha256(BODY).hexdigest()
 
 def entry(name="b-r/out.csv", uri=None, sha=SHA, size=len(BODY)):
     return {"name": name, "sha256": sha, "size": size, "kind": "evidence",
+            "producer": {"tool": "klt", "version": "0.9.2", "loom.repo": "o/r", "commit": None},
+            "media_type": "application/octet-stream",
             "uri": uri or f"artifact:evidence/x/{sha[:2]}/{sha}"}
 
 
@@ -183,7 +185,8 @@ class CheckTests(unittest.TestCase):
                 self.assertIn(f"also committed at {path!r}", out)
 
     def test_tracked_path_needs_the_exact_listed_manifest_and_digest(self):
-        for kwargs in ({"sha256": "0" * 64}, {"manifest": "manifests/artifacts/o.manifest.json"},
+        for kwargs in ({"sha256": "0" * 64}, {"size": 1},
+                       {"manifest": "manifests/artifacts/o.manifest.json"},
                        {"source": "tracked", "manifest": None}):
             with self.subTest(kwargs):
                 self.setUp()

@@ -38,6 +38,9 @@ fi
 # From here the working directory is the root of the hash-verified tree.
 step() { printf '\n== %s\n' "$*"; "$@"; }
 
+# Require the report bindings in the tree being read. klt lvs --check
+# re-hashes recorded pin-order sources but accepts reports that omit them.
+step python3 -I "$pnr/layout_revision.py" check
 step python3 -I "$pnr/check_pnr_report.py"
 (cd "$pnr" && step klt drc --check gc_ctrl_top.drc.result.json)
 step uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 \
