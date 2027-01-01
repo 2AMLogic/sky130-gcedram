@@ -420,7 +420,10 @@ def with_stored_gds(regraded: dict, committed: dict, pin: str) -> dict:
             continue
         if (new.get("partition"), new.get("id")) == ("digital", 2) and \
                 new.get("reason") in UNREADABLE_GDS_REASONS:
-            new.update({k: old.get(k) for k in ("status", "reason", "citation")})
+            for key in ("status", "reason", "citation", "detail"):  # detail: unmet rows only
+                new.pop(key, None)
+                if key in old:
+                    new[key] = old[key]
         citation = new.get("citation") or {}
         for part in [citation, *(citation.get("parts") or [])]:
             if part.get("content_hash") == pin and part.get("input_verified") is not True:

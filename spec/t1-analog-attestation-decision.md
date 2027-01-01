@@ -201,24 +201,28 @@ row changes status: `t1_met_count` stays 14 of 22 under klt 0.9.2.
   which routed layout revision the digital evidence is about, by path, SHA-256
   and size. The selected revision is the tracked GDS, DEF and Verilog; nothing
   is stored. The item 2 declared check (`check_pnr_report.py`) now hashes the
-  selected outputs, where it used to test only that a file existed. Its
-  command line is unchanged, so `attest/item2.digital.json` and its envelope
-  are unchanged.
+  selected outputs, where it used to test only that a file existed. For a
+  stored output it also requires custody (next point), so item 2 cannot be
+  re-attested without it. Its command line is unchanged, so
+  `attest/item2.digital.json` and its envelope are unchanged. The broker-free
+  form, `check_pnr_report.py --offline`, is not item 2 evidence.
 - For a layout revision held in the artifact store, a committed manifest entry
   counts as a committed output for a T1 item only after a broker-backed
   `klt artifact verify MANIFEST` reports `ok` for that name and digest
   (`layout_revision.py custody`). Digest agreement, regeneration and public
-  distribution are separate checks. The audit reports such an output as
-  `selected` until custody is verified.
+  distribution are separate checks.
 - Item 10: the inventory gains `test_layout_revision.py`, and the hashed
   `.github/workflows/signoff.yml` changed. The envelope was regenerated with
   klt 0.9.2 (68/68 checks, was 67/67), the `10.analog` and `10.digital` pins
   moved from `sha256:620741cc...9346` to `sha256:9fab020d...9126`, and
   `block-manifest.signoff.json` was regenerated. Both item-10 rows stay `met`.
-- Limit: with a stored revision selected, GitHub-hosted `signoff` checks
-  digest agreement and skips the steps that read the layout, including the
-  item 10 re-attestation and the block re-grade. Those then run on a
-  store-connected worker
-  ([`digital/control-integration/pnr/README.md`](../digital/control-integration/pnr/README.md)).
+- Limit: GitHub-hosted `signoff` cannot read a stored file. It skips a step
+  only when that step reads one: digital DRC, ERC and item 10 for a stored
+  GDS, digital LVS for a stored GDS or Verilog. It always re-grades the
+  block. For a stored GDS the comparison takes the verdict of row `2.digital`
+  and the `input_verified` flags of that digest from the committed record,
+  which `layout_revision.py check` binds to the envelope and the selected
+  digest, and requires everything else to match. The skipped steps and the
+  exact re-grade run on a store-connected worker with
+  [`replay_selected_revision.sh`](../digital/control-integration/pnr/replay_selected_revision.sh).
   That path is covered by fixtures only; no stored revision exists.
-
