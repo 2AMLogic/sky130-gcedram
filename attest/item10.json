@@ -411,6 +411,14 @@
       ]
     },
     {
+      "name": "Routed controller layout revision selection, custody and replay (issue #642) checks",
+      "argv": [
+        "python3",
+        "-I",
+        "digital/control-integration/pnr/test_layout_revision.py"
+      ]
+    },
+    {
       "name": "klt drc --check gain_cell_2t.drc.result.json",
       "argv": [
         "klt",

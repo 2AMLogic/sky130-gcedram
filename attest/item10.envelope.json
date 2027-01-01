@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 10,
-  "summary": "T1 item 10 (Repo hygiene): 67/67 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 10 (Repo hygiene): 68/68 attestation checks passed (klt signoff --attest)",
   "source": "attest/item10.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 67,
-    "passed_count": 67,
+    "check_count": 68,
+    "passed_count": 68,
     "checks": [
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": ".github/workflows/signoff.yml",
         "passed": true,
-        "content_hash": "sha256:05289bdda9c39985174c59904a4b1e7bec105a37bd17055b935d6b5afa7383e7"
+        "content_hash": "sha256:51b04450f532953765c79d0d0f586840bc0081f23c14765f4b25539a842d02a5"
       },
       {
         "check": "present",
@@ -730,6 +730,19 @@
       {
         "check": "command",
         "role": "audit",
+        "name": "Routed controller layout revision selection, custody and replay (issue #642) checks",
+        "argv": [
+          "python3",
+          "-I",
+          "digital/control-integration/pnr/test_layout_revision.py"
+        ],
+        "cwd": ".",
+        "exit_status": 0,
+        "passed": true
+      },
+      {
+        "check": "command",
+        "role": "audit",
         "name": "klt drc --check gain_cell_2t.drc.result.json",
         "argv": [
           "klt",
@@ -837,7 +850,7 @@
         "path": "attest/item10.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:620741ccc8231cb232c7be94284331c184360a18a0e435e36037c65806ce9346"
+      "content_hash": "sha256:9fab020d3779cfebd51e888f712a2b5b777b13b4e12e83f1c763bb7323049126"
     }
   }
 }

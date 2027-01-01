@@ -16,6 +16,7 @@ import unittest
 from pathlib import Path
 
 CHECKER = Path(__file__).resolve().parent.parent / "check_artifact_manifests.py"
+PNR = "digital/control-integration/pnr"
 GIT_ENV = {
     **{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
     "GIT_CONFIG_GLOBAL": os.devnull,
@@ -31,6 +32,8 @@ SHA = hashlib.sha256(BODY).hexdigest()
 
 def entry(name="b-r/out.csv", uri=None, sha=SHA, size=len(BODY)):
     return {"name": name, "sha256": sha, "size": size, "kind": "evidence",
+            "producer": {"tool": "klt", "version": "0.9.2", "loom.repo": "o/r", "commit": None},
+            "media_type": "application/octet-stream",
             "uri": uri or f"artifact:evidence/x/{sha[:2]}/{sha}"}
 
 
@@ -78,6 +81,12 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertIn("artifact:", out)
 
+    def test_uri_key_of_another_digest_fails(self):
+        self.commit_manifest([entry(uri=f"artifact:evidence/x/00/{'0' * 64}")])
+        rc, out = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertIn("key does not end in the entry's sha256", out)
+
     def test_bucket_string_fails(self):
         self.commit_manifest([entry()], extra={"note": "s3://bucket/key"})
         rc, out = self.run_check()
@@ -115,6 +124,105 @@ class CheckTests(unittest.TestCase):
         self.write("sim/x/other.csv", b"X" * len(BODY))
         self.commit_manifest([entry()])
         self.assertEqual(self.run_check()[0], 0)
+
+    # A layout revision stored under the path of an earlier tracked one (issue #642).
+    LAYOUT = f"{PNR}/run/gc_ctrl_top.gds"
+    INDEX = f"{PNR}/gc_ctrl_top.layout-revisions.json"
+    MANIFEST = "manifests/artifacts/b-r.manifest.json"
+
+    def write_index(self, rel=INDEX, change=lambda doc: None, **gds):
+        """A valid index whose GDS is stored, then `change`d."""
+        def tracked(ext):
+            return {"path": f"{PNR}/run/gc_ctrl_top.{ext}", "sha256": "1" * 64, "size": 1,
+                    "source": "tracked"}
+        inputs = {"gds": {"path": self.LAYOUT, "sha256": SHA, "size": len(BODY),
+                          "source": "stored", "manifest": self.MANIFEST, **gds},
+                  "def": tracked("def"), "verilog": tracked("v")}
+        doc = {"schema_version": 1, "kind": "layout-revision-index", "design": "gc_ctrl_top",
+               "selected": "r2", "revisions": [{"id": "r2", "inputs": inputs}]}
+        change(doc)
+        self.write(rel, json.dumps(doc))
+
+    def assert_rejected(self, name, *needles):
+        self.commit_manifest([entry(name=name)])
+        rc, out = self.run_check()
+        self.assertEqual(rc, 1, out)
+        for needle in ("is a tracked path", *needles):
+            self.assertIn(needle, out)
+
+    def test_listed_layout_revision_may_name_an_earlier_tracked_path(self):
+        self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+        self.write_index()
+        self.commit_manifest([entry(name=self.LAYOUT)])
+        rc, out = self.run_check()
+        self.assertEqual(rc, 0, out)
+
+    def test_listed_layout_revision_committed_in_place_fails(self):
+        self.write(self.LAYOUT, BODY)
+        self.write_index()
+        self.assert_rejected(self.LAYOUT, "also committed")
+
+    def test_listed_layout_revision_committed_under_other_name_fails(self):
+        self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+        self.write(f"{PNR}/run/copy.gds", BODY)
+        self.write_index()
+        self.commit_manifest([entry(name=self.LAYOUT)])
+        rc, out = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertIn(f"also committed at '{PNR}/run/copy.gds'", out)
+
+    def test_overstated_size_does_not_hide_committed_bytes(self):
+        # Index and manifest agree on a size one byte too large.
+        for path in (self.LAYOUT, f"{PNR}/run/copy.gds"):
+            with self.subTest(path):
+                self.setUp()
+                self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+                self.write(path, BODY)
+                self.write_index(size=len(BODY) + 1)
+                self.commit_manifest([entry(name=self.LAYOUT, size=len(BODY) + 1)])
+                rc, out = self.run_check()
+                self.assertEqual(rc, 1, out)
+                self.assertIn(f"also committed at {path!r}", out)
+
+    def test_tracked_path_needs_the_exact_listed_manifest_and_digest(self):
+        for kwargs in ({"sha256": "0" * 64}, {"size": 1},
+                       {"manifest": "manifests/artifacts/o.manifest.json"},
+                       {"source": "tracked", "manifest": None}):
+            with self.subTest(kwargs):
+                self.setUp()
+                self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+                self.write_index(**kwargs)
+                self.assert_rejected(self.LAYOUT)
+
+    def test_no_other_index_file_grants_an_exception(self):
+        self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+        self.write_index(rel=f"{PNR}/other.layout-revisions.json")
+        self.assert_rejected(self.LAYOUT)
+
+    def test_index_cannot_except_a_file_that_is_not_the_layout(self):
+        name = "sim/x/out.csv"
+        for rel in (self.INDEX, "sim/x/any.layout-revisions.json"):
+            with self.subTest(rel):
+                self.setUp()
+                self.write(name, b"tracked evidence\n")
+                self.write_index(rel=rel, path=name)
+                self.assert_rejected(name)
+
+    def test_index_with_any_defect_grants_nothing(self):
+        def second_defective(doc):
+            doc["revisions"].append({"id": "r3", "inputs": {}})
+        for change in (second_defective, lambda d: d.pop("schema_version"),
+                       lambda d: d.update(selected="r9"),
+                       lambda d: d["revisions"][0]["inputs"].pop("def"),
+                       lambda d: d["revisions"][0]["inputs"]["verilog"].update(size=None)):
+            self.setUp()
+            self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+            self.write_index(change=change)
+            self.assert_rejected(self.LAYOUT, f"FAIL {self.INDEX}")
+        self.setUp()
+        self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+        self.write(self.INDEX, "{not json")
+        self.assert_rejected(self.LAYOUT, f"FAIL {self.INDEX}")
 
 
 if __name__ == "__main__":

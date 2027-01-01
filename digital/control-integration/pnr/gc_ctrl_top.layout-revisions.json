@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "kind": "layout-revision-index",
+  "design": "gc_ctrl_top",
+  "selected": "route-7561679b",
+  "revisions": [
+    {
+      "id": "route-7561679b",
+      "inputs": {
+        "gds": {
+          "path": "digital/control-integration/pnr/run/gc_ctrl_top.gds",
+          "sha256": "7561679b815a85943dfa9518a464e5665660cb1494203ffe76fa05034ce97c47",
+          "size": 8475106,
+          "source": "tracked"
+        },
+        "def": {
+          "path": "digital/control-integration/pnr/run/gc_ctrl_top.def",
+          "sha256": "4919d4d599b9265fd587a39e7decb031f8a1bae9beb14085761a100064e820a5",
+          "size": 7361550,
+          "source": "tracked"
+        },
+        "verilog": {
+          "path": "digital/control-integration/pnr/run/gc_ctrl_top.v",
+          "sha256": "95548f6231dd5c49c72ff00795284b8e998a7d1f7bce1dea32b9b061eb8abf33",
+          "size": 751969,
+          "source": "tracked"
+        }
+      }
+    }
+  ]
+}
