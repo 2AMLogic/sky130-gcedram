@@ -496,6 +496,7 @@ class Custody(Fixture):
         rc, out = self.custody()
         self.assertEqual(rc, 1, out)
         self.assertIn(f"{PATHS['gds']} ({sha(BYTES['r2']['gds'])}) is 'missing'", out)
+        self.assertNotIn(f"{PATHS['def']} (", out, "the DEF is in the store")
         rc, out = self.audit("--custody", env=self.broker)
         self.assertEqual(rc, 1, out)
         self.assertIn("FAIL gds_path committed (stored, broker-verified)", out)
@@ -757,15 +758,20 @@ class CommittedRecord(unittest.TestCase):
     def test_no_new_layout_stream_over_the_limit_is_tracked(self):
         # 5 MB per generated file, read as 5,000,000 bytes (the stricter
         # reading); a larger GDS, OASIS or DEF goes to the artifact store.
-        out = subprocess.run(["git", "-C", str(REPO), "ls-files", "-z", "--", "*.gds", "*.oas",
-                              "*.oasis", "*.def"], check=True, capture_output=True).stdout
-        for rel in filter(None, out.decode().split("\0")):
-            path = REPO / rel
-            if path.is_file() and path.stat().st_size > 5_000_000:
-                self.assertEqual(LR.sha256_file(path)[0], self.TRACKED_BEFORE_THE_LIMIT.get(rel),
+        # This reads the tracked blobs, not the files: a replay tree holds a
+        # stored revision's bytes at the path of the earlier tracked one.
+        def git(*args):
+            return subprocess.run(["git", "-C", str(REPO), *args], check=True,
+                                  capture_output=True).stdout
+        listing = git("ls-files", "-s", "-z", "--", "*.gds", "*.oas", "*.oasis", "*.def")
+        for record in filter(None, listing.decode().split("\0")):
+            meta, rel = record.split("\t", 1)
+            blob = meta.split()[1]
+            if int(git("cat-file", "-s", blob)) > 5_000_000:
+                self.assertEqual(hashlib.sha256(git("cat-file", "blob", blob)).hexdigest(),
+                                 self.TRACKED_BEFORE_THE_LIMIT.get(rel),
                                  f"{rel} is over 5 MB: store it and list it as a stored "
                                  "revision instead of committing it")
-
 
 if __name__ == "__main__":
     shutil.which("git") or sys.exit("git is required")

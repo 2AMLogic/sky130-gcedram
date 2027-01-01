@@ -87,22 +87,35 @@ root, with the tool pins of `.github/workflows/signoff.yml`:
 ```sh
 R="python3 -I digital/control-integration/pnr/layout_revision.py"
 T="$(mktemp -d)/tree"
-KLT="uvx --from klayout-tools==0.9.2 klt"
+V="$(mktemp -d)"       # a throwaway environment: the host klt is not the pinned one
+uv venv "$V/env" && uv pip install --python "$V/env/bin/python" klayout-tools==0.9.2
+mkdir "$V/bin" && ln -s "$V/env/bin/klt" "$V/bin/klt"
+export PATH="$V/bin:$PATH" PDK_ROOT="${PDK_ROOT:-$HOME/.ciel}"
+GDS_SHA256=...         # the selected GDS digest, from the index
+
 $R custody
-$R exec --tree "$T" --cwd digital/control-integration/pnr -- $KLT drc --check gc_ctrl_top.drc.result.json
+$R exec --tree "$T" --cwd digital/control-integration/pnr -- klt drc --check gc_ctrl_top.drc.result.json
 $R exec --tree "$T" -- uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 \
   klt lvs --check digital/control-integration/pnr/gc_ctrl_top.lvs.result.json
-$R exec --tree "$T" -- $KLT erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
+$R exec --tree "$T" -- klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
 $R exec --tree "$T" --cwd digital/control-integration/pnr -- \
   uv run --no-project --isolated --with klayout==0.30.13 python -I check_pdn_reachability.py
 $R exec --tree "$T" -- python3 -I digital/control-integration/pnr/check_pnr_report.py --custody
-$R exec --tree "$T" -- $KLT signoff --attest 10 --inventory attest/item10.json --check attest/item10.envelope.json
-$R exec --tree "$T" -- sh -c "$KLT signoff --manifest block-manifest.json --format json | jq -S . \
+$R exec --tree "$T" -- klt signoff --attest 2 --input digital/control-integration/pnr/run/gc_ctrl_top.gds \
+  --inventory attest/item2.digital.json \
+  --generator "python3 -I digital/control-integration/pnr/regenerate_pnr.py --threads 2" \
+  --regenerated-hash "sha256:$GDS_SHA256" --check attest/item2.digital.envelope.json
+$R exec --tree "$T" -- klt signoff --attest 10 --inventory attest/item10.json --check attest/item10.envelope.json
+$R exec --tree "$T" -- bash -c "klt signoff --manifest block-manifest.json --format json | jq -S . \
   | diff - <(jq -S . block-manifest.signoff.json)"
 ```
 
-The LVS check needs `PDK_ROOT` as in the workflow. The last command needs
-bash for `<( )`; exit 0 means the re-grade equals the committed record.
+The inventoried `klt` commands of item 10 resolve `klt` from `PATH`, and
+`klt signoff --attest` drops its own environment's `bin` directory from `PATH`
+before running them. The pinned `klt` is therefore linked from a separate
+directory; with `$V/env/bin` alone on `PATH` those commands run the host's
+klt and report deck drift. Exit 0 from the last command means the re-grade
+equals the committed record.
 
 The stored cases are covered by fixtures only (`test_layout_revision.py`),
 with a stand-in for `klt artifact`. They show what the checks accept and

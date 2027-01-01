@@ -191,3 +191,34 @@ item-10 command.
 - Cost to know: a newly committed `test_*.py` suite is graded by item 10 only
   once it has an `attest/item10.json` entry and a regenerated envelope. Until
   then the completeness suite, CI-blocking through the runner, fails.
+
+## Addendum: layout revision index for the routed controller (issue #642)
+
+**Evidence record, not a spec change.** No ratified value changes and no T1
+row changes status: `t1_met_count` stays 14 of 22 under klt 0.9.2.
+
+- `digital/control-integration/pnr/gc_ctrl_top.layout-revisions.json` records
+  which routed layout revision the digital evidence is about, by path, SHA-256
+  and size. The selected revision is the tracked GDS, DEF and Verilog; nothing
+  is stored. The item 2 declared check (`check_pnr_report.py`) now hashes the
+  selected outputs, where it used to test only that a file existed. Its
+  command line is unchanged, so `attest/item2.digital.json` and its envelope
+  are unchanged.
+- For a layout revision held in the artifact store, a committed manifest entry
+  counts as a committed output for a T1 item only after a broker-backed
+  `klt artifact verify MANIFEST` reports `ok` for that name and digest
+  (`layout_revision.py custody`). Digest agreement, regeneration and public
+  distribution are separate checks. The audit reports such an output as
+  `selected` until custody is verified.
+- Item 10: the inventory gains `test_layout_revision.py`, and the hashed
+  `.github/workflows/signoff.yml` changed. The envelope was regenerated with
+  klt 0.9.2 (68/68 checks, was 67/67), the `10.analog` and `10.digital` pins
+  moved from `sha256:620741cc...9346` to `sha256:9fab020d...9126`, and
+  `block-manifest.signoff.json` was regenerated. Both item-10 rows stay `met`.
+- Limit: with a stored revision selected, GitHub-hosted `signoff` checks
+  digest agreement and skips the steps that read the layout, including the
+  item 10 re-attestation and the block re-grade. Those then run on a
+  store-connected worker
+  ([`digital/control-integration/pnr/README.md`](../digital/control-integration/pnr/README.md)).
+  That path is covered by fixtures only; no stored revision exists.
+

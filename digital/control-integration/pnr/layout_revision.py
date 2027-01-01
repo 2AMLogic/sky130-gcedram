@@ -379,10 +379,11 @@ def custody_errors(repo: Path, revision: dict, klt: str = "klt") -> list[str]:
             hits = [e for e in report["entries"] if isinstance(e, dict)
                     and e.get("name") == inp["path"] and e.get("sha256") == inp["sha256"]]
             status = hits[0].get("status") if len(hits) == 1 else f"{len(hits)} matching entries"
-            if proc.returncode != 0 or report.get("status") != "ok" or status != "ok":
+            # Exit 3 is a completed verify in which some entry failed; this
+            # input is judged by its own entry.
+            if status != "ok" or proc.returncode not in (0, 3):
                 errs.append(f"{manifest}: {inp['path']} ({inp['sha256']}) is {status!r} in the "
-                            f"store (verify exit {proc.returncode}, "
-                            f"report {report.get('status')!r})")
+                            f"store (verify exit {proc.returncode})")
     return errs
 
 
