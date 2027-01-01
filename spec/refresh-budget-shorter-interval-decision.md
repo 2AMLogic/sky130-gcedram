@@ -1,35 +1,25 @@
-# PROPOSED decision record: four-row refresh test interval from device-inclusive capacitance (issue #208)
+# Refresh interval for the compact four-row research test (issue #208)
 
-> **STATUS: PROPOSED. NOT RATIFIED.** This document ratifies nothing and
-> changes no ratified value. It writes the operator-selected option (a) of
-> issue #208 in the form the two-key process (`ratification/ee-key/`,
-> `ratification/market-key/`) can review. Until the operator ratifies,
-> [`retention-refresh-budget.md`](retention-refresh-budget.md)
-> Sections 5 and 7 stand as written (retention ~10.06 us, refresh interval
-> upper bound ~5.03 us). Both keys must review the revised head and the
-> owner must sign off before merge.
-> The calculations below use committed evidence and published measurements.
+> On 2026-12-23, the [operator ratified](https://github.com/2AMLogic/sky130-gcedram/pull/223#issuecomment-8025297562)
+> **3.22475 µs between refreshes of the same row** for the **compact four-row
+> research test only**. Read and restore at this interval remain unverified.
+> The ruling sets no macro-wide interval.
 
-Issue #208. Evidence: PR #214, with #161 (wiring-only compact `C_SN`) and #89
-(Section 9 of the ratified record) upstream of it. Operator direction
-(2026-10-24, issue #208): the decision goes through spec ratification, with
-the key reviews first as input, then operator ratification.
+## 1. Existing retention and refresh budget
 
-## 1. Ratified values preserved (not touched by this record)
+Outside this test, Sections 5 and 7 of the [ratified budget](retention-refresh-budget.md)
+remain unchanged. The 2T single-cell estimate is **~10.06 µs** worst-case
+retention at `sf`, 125 °C, with assumed `C_SN` of 1.106463 fF, assumed
+`delta_V` of `VDD`/2 = 0.9 V and `I_leak` of 9.898880e-11 A. The assumed
+2× margin gives a refresh-interval upper bound of **~5.03 µs**. The same
+bandwidth formula applies to the experiment.
 
-From [`retention-refresh-budget.md`](retention-refresh-budget.md) (RATIFIED):
-2T topology; worst-case retention ~10.06 us (`sf`, 125 C, `C_SN` 1.106463 fF
-ASSUMED, `delta_V` = `VDD`/2 = 0.9 V ASSUMED, `I_leak` 9.898880e-11 A);
-refresh-interval upper bound ~5.03 us (2x margin ASSUMPTION); the refresh
-bandwidth formula. This record proposes replacing the retention and
-refresh-interval figures only if ratified, and only with the values in
-Section 4.
-
-## 2. Why the ratified figure is in question
+## 2. Why the compact array needs a shorter test interval
 
 The ratified `C_SN` is an assumption made before any layout existed. Since
 then, extraction (#7, #80, #161) has measured wiring-only capacitance
-(0.317 fF on the compact v2 limiting node, 2.69 us), and #214 added the
+(0.317 fF on the compact v2 limiting node, 2.69 us), and
+[PR #214](https://github.com/2AMLogic/sky130-gcedram/pull/214) added the
 device terms with the BSIM models in the loop (hold-droop slope over the
 `delta_V` window, extracted netlist, quiet neighbours, ideal drivers, global
 corners). Section 9.6 item 2 of the ratified record named this as the
@@ -72,26 +62,19 @@ The October compact runs requested `f6eeac7` and the workers reported
 for both measurements. The November pin-matched leakage rerun (#377)
 covered baseline geometry. [Historical study](../sim/retention/README.md).
 
-## 4. Proposal: option (a)
+## 4. Basis for the four-row interval (option a)
 
-Select **~3.22 us between refreshes of the same row** for the compact
-four-row test. The lower idle capacitance gives a 6.45 us constant-current
-retention estimate. Applying the assumed 2x margin gives
+The lower idle capacitance (case `p`) gives a **6.4495 µs constant-current
+retention estimate**. Applying the assumed 2× margin gives the test interval
 `6.4495 / 2 = 3.22475 us`. Applying the same margin to the upper idle
 case gives `7.96 / 2 ≈ 3.98 us`. Selecting the shorter interval
 accommodates either poly interpretation in the test schedule.
 
-**Cost, stated plainly.** The test schedules each row for refresh ~1.56x as often as
-under the ratified 5.03 us bound (5.029945 / 3.22475). The bandwidth overhead
-formula of Section 7 of the ratified record scales by the same factor for a
-given row count and row time. Issue #208's option text says "3x refresh
-bandwidth versus 10.06 us"; that compares a retention time with a refresh
-interval. On the like-for-like basis (refresh interval to refresh interval)
-the factor is 1.56x. The 3.1x figure is the mismatched comparison: it is the
-ratified retention time (10.06 us) divided by the new refresh interval
-(3.22 us), not a ratio of like quantities. Because interval = retention / 2,
-the ratio of the two retention times (10.06 / 6.45) is also 1.56x. The
-reviewers should rule on the 1.56x figure.
+**Refresh cost.** At fixed row count and row time, the test uses **1.56×**
+the refresh bandwidth at the 5.03 us upper bound (`5.029945 / 3.22475`).
+Dividing 10.06 us by 3.22 us would give 3.1×, but that compares retention
+time with a refresh interval. With the same margin, the ratio of the two
+retention estimates (10.06 / 6.45) is also 1.56×.
 
 **Scope of the 2x margin.** The global-corner sweeps exclude local access-device Vth mismatch.
 The 2x factor is an experiment assumption. Extending it to array-wide
@@ -105,8 +88,7 @@ consumed at about 0.56-0.65 sigma, and a 3-sigma cell leaks roughly 25-40x
 more. A macro refresh interval needs mismatch-inclusive leakage evidence (for
 example a leakage Monte Carlo of the access device at `sf_mm` / 125 C via the
 `klt sim` `monte_carlo` path, sized from its tail at the macro bit count) and
-is expected to be materially shorter than 3.22 us. That evidence is not part
-of this PR.
+is expected to be materially shorter than 3.22 us.
 
 The compact-v2 capacitance sweep holds neighbours quiet. Establishing
 functional retention requires reading and restoring the compact array at
@@ -146,46 +128,32 @@ area (0.676× the quoted sky130 SRAM cell). Including the tap ring, the 4×4
 array costs 1.373× that SRAM cell area per bit. Option (a) therefore applies
 only to the research array. [Density comparison, addendum A.2](density-vs-sram.md).
 
-Extending this result to a macro requires array retention at a stated yield
-and temperature, and demonstrated read/restore bandwidth at the intended row
-count. The market reviewer referred the relaxed targets to the operator
-because the public silicon comparisons do not establish competitiveness.
-[Market review on the preceding head](https://github.com/2AMLogic/sky130-gcedram/pull/223#issuecomment-7916246171).
-
 ## 5. Options not adopted (with their evidence)
 
 | Option | Why not, on the committed evidence |
 |---|---|
 | (b) one more study to decide the poly double count | The constant-current estimates span 6.45–7.96 us. Deciding the poly overlap moves the corresponding 2x-margin test interval from ~3.2 us to at most ~4.0 us, for another measurement round, and would still sit below the ratified 5.03 us. It stays available as a later tightening; (a) does not preclude it. |
 | (c) add explicit storage capacitance | Restoring 10.06 us needs a `C_SN` of 1.184 fF at `I_leak` = 1.0595e-10 A (per `sim/retention/README.md`), about 0.43 fF above the lower bound `p` (0.759 fF) and about 0.25 fF above `a`, i.e. 0.25-0.43 fF across the bracket. It changes the cell, spends the density the compaction in #100 bought and reopens layout and the README density requirement. |
-| Keep 10.06 us unchanged | Both idle-bias estimates at the limiting corner fall below 10.06 us. Even grounding the read terminals gives an estimate of only 9.42 us. |
+| Base the compact test on 10.06 us retention | Both idle-bias estimates at the limiting corner fall below 10.06 us. Even grounding the read terminals gives an estimate of only 9.42 us. |
 
-## 6. If ratified, the edits that follow (not made by this PR)
+## 6. Reviews and operator decision
 
-* Section 5 of `retention-refresh-budget.md` would record the 6.45 us
-  constant-current estimate for compact-v2 characterization, with the
-  capacitance, leakage bias and assumed voltage window from Section 3.
-  Section 7 would record 3.22 us as the **selected four-row test interval**
-  under the assumed 2x margin. Array yield and read/restore at that
-  interval still require functional evidence. Mark the scope of the
-  superseded figures in both sections.
-* A new append-only row in `retention_results.csv`. Existing rows are not
-  edited.
-* Re-statement of the Section 9 caveats that this evidence resolves
-  (9.6 item 2).
+Both keys reviewed [PR #223](https://github.com/2AMLogic/sky130-gcedram/pull/223)
+at `b7aa48ea` on 2026-12-21.
 
-## 7. Required ratification keys
+- The [EE key approved](https://github.com/2AMLogic/sky130-gcedram/pull/223#issuecomment-7919552771)
+  using the lower idle estimate and assumed 2× margin to set the four-row
+  test interval. It confirmed the 1.56× refresh cost.
+- The [market key escalated](https://github.com/2AMLogic/sky130-gcedram/pull/223#issuecomment-7919553474)
+  the 34–155× gap with published silicon refresh periods. The comparison
+  does not establish competitive macro performance.
+- In [ruling `r49-q40`](https://github.com/2AMLogic/sky130-gcedram/pull/223#issuecomment-8025297562)
+  on the same revision, the operator accepted that gap for the four-row
+  experiment only.
 
-Neither key is signed by this document or by #208.
+## 7. Open verification
 
-| Key | Required decision |
-|---|---|
-| `ee-key` | accept or reject the evidence in Section 3 for the 6.45 us constant-current estimate; rule on using the lower end of the bracket while the double count is open; rule on the 2x refresh margin staying unchanged, given that it does not absorb access-device Vth mismatch (Section 4); confirm the 1.56x cost reading in Section 4 |
-| `market-key` | Assess whether the four-row research use justifies the 34–155× refresh-period gap and 1.56× refresh cost. Weigh the drawn-cell and array areas separately. The commercial macro claim stays open. |
-| operator | Review both independent verdicts on the revised head, then decide whether to ratify the scoped proposal. Merge requires owner sign-off. |
-
-## 8. Next increment
-
-On ratification, make the edits in Section 6. Before extending the claim to a
-macro, measure the mismatch tail at the target bit count, and demonstrate correct repeated
-reads and write-back at the proposed interval under neighbour activity.
+The compact array still needs repeated read and restore tests at 3.22475 µs
+with active neighbours. A macro claim also requires retention at a stated
+yield and temperature, leakage data covering local mismatch at the target
+bit count, and demonstrated read/restore bandwidth at the intended row count.
