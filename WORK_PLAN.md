@@ -3,7 +3,7 @@
 This roadmap is generated from current GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T00:19:59Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T07:28:47Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -23,6 +23,7 @@ _None._
 - **#301**: Re-qualify the cold-corner variant campaign (G2b) under open_pdks f6eeac7 (split from #169) *(held)*
 - **#386**: Refresh spec/macro-pass-conditions-PROPOSED.md rows 2e/6d and section 4 against landed evidence and put its open questions Q2-Q7 to the operator as decision blocks *(held)*
 - **#581**: File Q9 (row 2d sampling rule, macro pattern coverage) as an operator decision issue and link it from section 7 *(held)*
+- **#640**: Cut a tagged release with layout renders and signoff files (Bronze requirement) *(held)*
 
 ## Ready
 
@@ -59,6 +60,7 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#24**: Build the full gain-cell eDRAM macro (array + sense amp + refresh controller + SPI) to reach Chipalooza sign-off bar *(curated)*
+- **#26**: Champion: Merge-Risk Hold Digest *(curated)*
 - **#166**: Re-qualify reference records under open_pdks f6eeac7 and mark c6d73a3 records superseded *(curated)* *(held)*
 - **#301**: Re-qualify the cold-corner variant campaign (G2b) under open_pdks f6eeac7 (split from #169) *(curated)* *(held)*
 - **#386**: Refresh spec/macro-pass-conditions-PROPOSED.md rows 2e/6d and section 4 against landed evidence and put its open questions Q2-Q7 to the operator as decision blocks *(curated)* *(held)*
@@ -81,13 +83,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 3 |
+| Important | 4 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 3 |
+| Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 7 |
+| Curated | 8 |
 | Architect / Hermit proposals | 0 |
 | Active epics | 2 |
 <!-- guide:plan-body:end -->
