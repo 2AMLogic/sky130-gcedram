@@ -11,6 +11,16 @@ name: signoff
 # Any of these makes the regenerated report differ from the committed
 # block-manifest.signoff.json and fails this job instead of letting the
 # verdict rot.
+#
+# The routed controller layout is read through a revision index
+# (digital/control-integration/pnr/gc_ctrl_top.layout-revisions.json, issue
+# #642). While the selected revision is tracked, every step below runs as
+# before. A revision over 5 MB is held in the fleet artifact store, which
+# this runner cannot reach: the `layout` step still fails the job when the
+# selected digest, the reports, the item 2 envelope, the block pins or the
+# committed grade disagree, and the steps that read the layout bytes are
+# skipped here and replayed on a store-connected worker (see that
+# directory's README, "Layout revision under review").
 
 on:
   push:
@@ -45,6 +55,13 @@ jobs:
           klt --version
           test "$(klt --version)" = "klt ${KLT_VERSION}"
 
+      - name: Check the selected controller layout revision against its records
+        id: layout
+        # stdlib + git, no broker, no klt. Sets layout_bytes to `checkout`
+        # (every selected input is tracked) or `store` (an input is held in
+        # the artifact store and cannot be re-hashed on this runner).
+        run: python3 -I digital/control-integration/pnr/layout_revision.py check --github-output "$GITHUB_OUTPUT"
+
       - name: Verify committed DRC/LVS reports are fresh against the current artifacts
         working-directory: layout
         run: |
@@ -56,10 +73,12 @@ jobs:
           klt lvs --check sense_latch.lvs.result.json
 
       - name: Verify the routed controller DRC report against the committed GDS and deck
+        if: steps.layout.outputs.layout_bytes == 'checkout'
         working-directory: digital/control-integration/pnr
         run: klt drc --check gc_ctrl_top.drc.result.json
 
       - name: Verify committed digital LVS report is fresh against the current artifacts
+        if: steps.layout.outputs.layout_bytes == 'checkout'
         # Dedicated tool pin for the 4.digital LVS report (separate-digital-pin,
         # issue #593): gc_ctrl_top.lvs.result.json was generated under klt 0.10.0
         # + KLayout 0.30.13 (which moved the bundled sky130 LVS deck hash relative
@@ -87,18 +106,25 @@ jobs:
         # not run this from layout/. The block-manifest re-grade below pins only
         # the GDS hash; this step is what ties each report to its supply spec
         # and deck (provenance.spec / provenance.deck).
-        run: |
-          klt erc --check layout/gain_cell_2t_array.erc.result.json
-          klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
+        run: klt erc --check layout/gain_cell_2t_array.erc.result.json
 
-      - name: Re-attest the repo-hygiene and analog testbench inventories (T1 items 10 and 9, analog)
+      - name: Verify the routed controller ERC report is fresh against the current artifacts
+        if: steps.layout.outputs.layout_bytes == 'checkout'
+        run: klt erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
+
+      - name: Re-attest the repo-hygiene inventory (T1 item 10)
         # --check re-runs each inventoried command and refuses a drifted
-        # envelope. Item 9's cold start needs ngspice + the pinned PDK, which
-        # this runner lacks: it is `local_only`, so --check skips it and carries
-        # the committed outcome (see spec/t1-analog-attestation-decision.md).
-        run: |
-          klt signoff --attest 10 --inventory attest/item10.json --check attest/item10.envelope.json
-          klt signoff --attest 9 --inventory attest/item9.json --check attest/item9.envelope.json
+        # envelope. One of those commands re-hashes the routed controller GDS
+        # (klt drc --check gc_ctrl_top.drc.result.json), so this step needs
+        # the layout bytes.
+        if: steps.layout.outputs.layout_bytes == 'checkout'
+        run: klt signoff --attest 10 --inventory attest/item10.json --check attest/item10.envelope.json
+
+      - name: Re-attest the analog testbench inventory (T1 item 9, analog)
+        # Item 9's cold start needs ngspice + the pinned PDK, which this runner
+        # lacks: it is `local_only`, so --check skips it and carries the
+        # committed outcome (see spec/t1-analog-attestation-decision.md).
+        run: klt signoff --attest 9 --inventory attest/item9.json --check attest/item9.envelope.json
 
       - name: Re-check the design-sources inventory (T1 item 1, analog)
         # --check re-runs the raw -> normalized freshness commands
@@ -129,6 +155,7 @@ jobs:
           klt signoff --attest 9 --inventory attest/item9.digital.json --check attest/item9.digital.envelope.json
 
       - name: Re-grade the block manifest
+        if: steps.layout.outputs.layout_bytes == 'checkout'
         run: |
           rc=0
           klt signoff --manifest block-manifest.json --format json > signoff.ci.json || rc=$?
@@ -143,6 +170,7 @@ jobs:
           fi
 
       - name: Compare against the committed signoff record
+        if: steps.layout.outputs.layout_bytes == 'checkout'
         run: |
           if ! diff <(jq -S . signoff.ci.json) <(jq -S . block-manifest.signoff.json); then
             cat >&2 <<'EOF'
@@ -159,3 +187,8 @@ jobs:
             exit 1
           fi
           echo "Signoff record matches the current grade."
+
+      - name: Name the checks deferred to a store-connected worker
+        if: steps.layout.outputs.layout_bytes == 'store'
+        run: |
+          echo "::warning title=Stored layout revision::The selected gc_ctrl_top layout is held in the artifact store. This run checked digest agreement only. The DRC, LVS and ERC freshness checks, item 10 and the block re-grade were skipped; custody and the byte replay run on a store-connected worker (digital/control-integration/pnr/README.md)."

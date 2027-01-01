@@ -11,8 +11,10 @@ and tapcell `sky130_fd_sc_hd__tapvpwrvgnd_1` (14 um pitch).
 | `gc_ctrl_top.pnr.report.json` | the klt report (0 route DRC, 0 antenna violations, complete power audit) |
 | `run/gc_ctrl_top.gds` / `.def` / `.v` | routed stream, routed DEF, as-built netlist (unconstrained run, no CTS: see Limits) |
 | `gc_ctrl_top.drc.request.json` / `gc_ctrl_top.drc.result.json` | curated sky130 DRC request and report on the routed GDS (T1 item 3) |
-| `check_pnr_report.py` | stdlib audit of the report, run as the item 2 declared check |
-| `regenerate_pnr.py` | clean rerun and SHA-256 comparison with the committed GDS |
+| `gc_ctrl_top.layout-revisions.json` | index of layout revisions and the one selected for review (see Layout revision under review) |
+| `layout_revision.py` | selection check, custody check and byte-reader launcher for the selected revision |
+| `check_pnr_report.py` | stdlib audit of the report and the selected outputs, run as the item 2 declared check |
+| `regenerate_pnr.py` | clean rerun and SHA-256 comparison with the selected GDS |
 | `gc_ctrl_top.lvs.request.json` / `gc_ctrl_top.lvs.result.json` | gate-level LVS request and report for the routed controller |
 | `gc_ctrl_top.erc-supply-spec.json` / `gc_ctrl_top.erc.result.json` | supply-connectivity ERC spec and report for the routed controller (see Supply ERC) |
 
@@ -26,11 +28,88 @@ From the repository root, with klt revision
 The script copies the request and input netlist into a fresh temporary tree
 with the same relative paths. It runs `klt place-and-route` locally on two
 threads (about 25 minutes) and exits nonzero unless the routed GDS SHA-256
-matches the committed GDS. It prints and retains the temporary directory with
+matches the selected revision: the committed GDS today. It prints and retains the temporary directory with
 the new report and outputs for inspection. Set `TMPDIR` to choose a filesystem
 with room for the routing intermediates. The tracked report and layout are
 left untouched. The attestation is `attest/item2.digital.envelope.json`
 (`attest/item2.digital.json`), cited as `2.digital`.
+
+## Layout revision under review
+
+`run/gc_ctrl_top.gds` (8,475,106 bytes) and `run/gc_ctrl_top.def` (7,361,550
+bytes) are over 5 MB. Issue #642 records the fleet rule that applies from
+2027-01-01: a generated file over 5 MB goes to the fleet artifact store, and
+compression, splitting or Git LFS do not change that. Both files were
+committed before the rule and stay tracked. The next routed revision's GDS
+and DEF will be stored, so the checkout will still hold this GDS at the path
+the new one is named by. No check may then take the file at that path as the
+layout under review.
+
+`gc_ctrl_top.layout-revisions.json` says which revision is under review. It
+lists each revision's GDS, DEF and Verilog by repository path, SHA-256, size
+and `source`: `tracked` (the bytes are in git) or `stored` (an entry of the
+named manifest under `manifests/artifacts/`). `selected` names exactly one
+revision. Today it lists one, `route-7561679b`, with all three inputs tracked.
+No stored revision exists yet.
+
+| Command | Needs | Establishes |
+|---|---|---|
+| `python3 -I layout_revision.py check` | git | the selected revision resolves, and its digests agree with the DRC, LVS and ERC reports, the item 2 envelope, the block pins and the committed grade |
+| `python3 -I check_pnr_report.py` | git | the report's route, power, DEF and Verilog checks against the selected revision |
+| `python3 -I regenerate_pnr.py` | the P&R tools | the flow reproduces the selected GDS digest |
+| `python3 -I layout_revision.py custody` | klt, the artifact broker | the store holds each stored input: `klt artifact verify MANIFEST` reports `ok` for its name and digest |
+| `python3 -I layout_revision.py exec -- COMMAND` | klt and the broker for a stored revision | a byte reader ran on the selected bytes |
+
+These are separate checks. A tracked input is hashed in the checkout, so
+stale bytes at the path fail. A stored input must be exactly one entry of its
+manifest with that name, digest, size, an `artifact:` URI and a `media_type`,
+beside a summary stating the digest; a missing, duplicated or different entry
+fails, and the file at the path is not read. Such an input is reported as
+`selected`. It counts as a committed output only after `custody` passes, or
+`check_pnr_report.py --custody`. A valid manifest, `klt artifact verify
+--local`, the summary, a public copy or a matching regeneration do not
+establish custody.
+
+For a stored revision, `exec` runs the command in a disposable clone of
+`HEAD` in which each stored input was restored with `klt artifact get` and
+re-hashed. A failed fetch or different bytes stop it before the command runs.
+It replays the committed record, so commit the index and manifest first.
+`--tree DIR` keeps the clone for the next command. For a tracked revision the
+command runs in the checkout.
+
+GitHub-hosted CI cannot reach the broker. `evidence-checks` runs `check` and
+the audit through `test_layout_revision.py`, and `signoff` runs `check`. For a
+stored revision `signoff` then skips the steps that read the layout: the
+digital DRC, LVS and ERC freshness checks, the item 10 re-attestation and the
+block re-grade. Run those on a store-connected worker, from the repository
+root, with the tool pins of `.github/workflows/signoff.yml`:
+
+```sh
+R="python3 -I digital/control-integration/pnr/layout_revision.py"
+T="$(mktemp -d)/tree"
+KLT="uvx --from klayout-tools==0.9.2 klt"
+$R custody
+$R exec --tree "$T" --cwd digital/control-integration/pnr -- $KLT drc --check gc_ctrl_top.drc.result.json
+$R exec --tree "$T" -- uvx --from klayout-tools==0.10.0 --with klayout==0.30.13 \
+  klt lvs --check digital/control-integration/pnr/gc_ctrl_top.lvs.result.json
+$R exec --tree "$T" -- $KLT erc --check digital/control-integration/pnr/gc_ctrl_top.erc.result.json
+$R exec --tree "$T" --cwd digital/control-integration/pnr -- \
+  uv run --no-project --isolated --with klayout==0.30.13 python -I check_pdn_reachability.py
+$R exec --tree "$T" -- python3 -I digital/control-integration/pnr/check_pnr_report.py --custody
+$R exec --tree "$T" -- $KLT signoff --attest 10 --inventory attest/item10.json --check attest/item10.envelope.json
+$R exec --tree "$T" -- sh -c "$KLT signoff --manifest block-manifest.json --format json | jq -S . \
+  | diff - <(jq -S . block-manifest.signoff.json)"
+```
+
+The LVS check needs `PDK_ROOT` as in the workflow. The last command needs
+bash for `<( )`; exit 0 means the re-grade equals the committed record.
+
+The stored cases are covered by fixtures only (`test_layout_revision.py`),
+with a stand-in for `klt artifact`. They show what the checks accept and
+refuse. They do not show that the store holds any layout, and the replay
+above has not been run on a stored revision of this block. Storing a
+revision, and publishing it, is described in
+[`manifests/artifacts/README.md`](../../../manifests/artifacts/README.md).
 
 ## Gate-level LVS
 

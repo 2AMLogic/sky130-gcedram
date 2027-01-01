@@ -14,6 +14,13 @@ fails when a manifest:
   * names a tracked path, or a stored object's bytes (matched by size and
     sha256) are also committed anywhere in the tree.
 
+One named exception to the tracked-path rule (issue #642): a layout revision
+over 5 MB is stored under its intended repository path while git still tracks
+an earlier revision there. An entry may name a tracked path when a tracked
+`*.layout-revisions.json` index lists exactly that manifest, path and sha256
+as a `stored` input and the tracked bytes are different ones. Committing the
+stored bytes, at that path or any other, still fails.
+
 Usage: python3 -I scripts/check_artifact_manifests.py check [--repo DIR]
 """
 from __future__ import annotations
@@ -27,6 +34,7 @@ import sys
 from pathlib import Path
 
 MANIFEST_DIR = "manifests/artifacts"
+REVISION_INDEX_SUFFIX = ".layout-revisions.json"
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 FORBIDDEN_RE = re.compile(r"s3://|arn:aws:")
 
@@ -63,8 +71,28 @@ def _walk_strings(node):
             yield from _walk_strings(v)
 
 
-def check_manifest(path: Path, data, blobs, repo: Path) -> list[str]:
+def stored_layout_revisions(repo: Path, paths) -> set[tuple[str, str, str]]:
+    """{(manifest, path, sha256)} of every `stored` input listed by a layout
+    revision index among `paths`. An unreadable or malformed index lists none,
+    so the tracked-path rule then applies unchanged."""
+    listed = set()
+    for rel in paths:
+        if not rel.endswith(REVISION_INDEX_SUFFIX):
+            continue
+        try:
+            revisions = json.loads((repo / rel).read_text(encoding="utf-8"))["revisions"]
+            for rev in revisions:
+                for inp in rev["inputs"].values():
+                    if inp.get("source") == "stored":
+                        listed.add((inp["manifest"], inp["path"], inp["sha256"]))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return listed
+
+
+def check_manifest(path: Path, data, blobs, repo: Path, revisions=frozenset()) -> list[str]:
     errs: list[str] = []
+    rel = path.relative_to(repo).as_posix()
     if not isinstance(data, dict):
         return ["top level is not a JSON object"]
     if data.get("schema_version") != 1:
@@ -97,7 +125,13 @@ def check_manifest(path: Path, data, blobs, repo: Path) -> list[str]:
             errs.append(f"{tag} ({name}): `size` must be a non-negative integer")
             continue
         if name in blobs:
-            errs.append(f"{tag}: name {name!r} is a tracked path (bytes committed)")
+            tsize, blob = blobs[name]
+            earlier = (rel, name, sha) in revisions and (
+                tsize != size
+                or hashlib.sha256(_git(repo, "cat-file", "blob", blob)).hexdigest() != sha
+            )
+            if not earlier:
+                errs.append(f"{tag}: name {name!r} is a tracked path (bytes committed)")
         if size == 0:
             continue
         for tpath, (tsize, blob) in blobs.items():
@@ -123,6 +157,7 @@ def run_check(repo: Path) -> int:
         rel = p.relative_to(repo).as_posix()
         if rel not in manifests:
             manifests.append(rel)
+    revisions = stored_layout_revisions(repo, tracked)
     bad = 0
     for rel in manifests:
         try:
@@ -131,7 +166,7 @@ def run_check(repo: Path) -> int:
             print(f"FAIL {rel}: unreadable or invalid JSON: {exc}")
             bad += 1
             continue
-        errs = check_manifest(repo / rel, data, tracked, repo)
+        errs = check_manifest(repo / rel, data, tracked, repo, revisions)
         for msg in errs:
             print(f"FAIL {rel}: {msg}")
         bad += bool(errs)

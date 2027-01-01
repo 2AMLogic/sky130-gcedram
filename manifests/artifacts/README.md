@@ -18,3 +18,60 @@ are not in the repo.
   contacts the broker. On a fleet worker, confirm the bytes with
   `klt artifact verify manifests/artifacts/<name>.manifest.json`.
 - Manifest-forward only: evidence already committed under `sim/` stays put.
+
+## Layout revisions over 5 MB (issue #642)
+
+Issue #642 records the fleet rule, effective 2027-01-01. The limit is 5 MB per
+generated file, as produced; a repository may only lower it. A larger file
+goes to the artifact store. Compressing it, splitting it or using Git LFS does
+not bring it under the limit. Layouts committed before the rule stay where
+they are.
+
+For each stored revision, commit in one change:
+
+1. **A new manifest**, `<design>-pnr-<revision>.manifest.json`, written by
+   `klt artifact put FILE --manifest PATH --name NAME --media-type TYPE`.
+   `NAME` is the repository path the file is named by, for example
+   `digital/control-integration/pnr/run/gc_ctrl_top.gds`, even while git still
+   tracks an earlier revision there. Each entry carries `sha256`, `size`,
+   `media_type` and an `artifact:` URI. Earlier manifests are left as they
+   are.
+2. **A summary** beside it, `<design>-pnr-<revision>.summary.md`: the design
+   revision (commit of the RTL and netlist), the tool and PDK pins, the
+   producing command, the checks run on the stored bytes, and each object's
+   name, size and SHA-256.
+3. **The revision index entry**
+   (`digital/control-integration/pnr/gc_ctrl_top.layout-revisions.json`): the
+   new revision with `source: "stored"` and this manifest for each stored
+   file, and `selected` moved to it. The reports, the item 2 envelope, the
+   block pins and the grade are regenerated against the stored bytes in the
+   same change, through `layout_revision.py exec`.
+
+`scripts/check_artifact_manifests.py` lets a manifest entry name a tracked
+path only when a tracked `*.layout-revisions.json` index lists that manifest,
+path and SHA-256 as a stored input and the tracked bytes differ. The stored
+bytes themselves may not be committed, at that path or any other.
+
+A committed manifest entry is a committed output, for a spec, a T1 item or an
+acceptance criterion, only with broker-backed verification of the stored
+bytes: `klt artifact verify MANIFEST` reports `ok` for that name and digest
+(`layout_revision.py custody`). Whether the flow regenerates the bytes and
+whether a public copy exists are separate checks.
+
+### Publication
+
+The store is private, so a stored layout is not readable by the public. The
+first change that stores a layout revision also:
+
+1. Publishes the GDS as a GitHub release asset. It may be compressed.
+2. States, in the release notes and in the summary, the SHA-256 of the
+   **uncompressed** GDS. It must equal the manifest entry's `sha256`:
+   `gunzip -c ASSET | sha256sum`.
+3. Links the asset from the top-level `README.md`. That file is hashed by
+   `attest/item10.json`, so the item 10 envelope and the grade are refreshed
+   in the same change.
+4. Points every preview or rendering of that layout at the asset, not at the
+   earlier tracked file.
+
+A published asset does not establish custody, and custody does not publish
+anything. The wider Bronze release is issue #640.

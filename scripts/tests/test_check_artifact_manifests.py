@@ -116,6 +116,60 @@ class CheckTests(unittest.TestCase):
         self.commit_manifest([entry()])
         self.assertEqual(self.run_check()[0], 0)
 
+    # A layout revision stored under the path of an earlier tracked one (issue #642).
+    LAYOUT = "pnr/run/top.gds"
+
+    def write_index(self, sha=SHA, manifest="manifests/artifacts/b-r.manifest.json",
+                    source="stored", rel="pnr/top.layout-revisions.json"):
+        inp = {"path": self.LAYOUT, "sha256": sha, "size": len(BODY), "source": source,
+               "manifest": manifest}
+        self.write(rel, json.dumps({"revisions": [{"id": "r2", "inputs": {"gds": inp}}]}))
+
+    def test_listed_layout_revision_may_name_an_earlier_tracked_path(self):
+        self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+        self.write_index()
+        self.commit_manifest([entry(name=self.LAYOUT)])
+        rc, out = self.run_check()
+        self.assertEqual(rc, 0, out)
+
+    def test_listed_layout_revision_committed_in_place_fails(self):
+        self.write(self.LAYOUT, BODY)
+        self.write_index()
+        self.commit_manifest([entry(name=self.LAYOUT)])
+        rc, out = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertIn("tracked path", out)
+        self.assertIn("also committed", out)
+
+    def test_listed_layout_revision_committed_under_other_name_fails(self):
+        self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+        self.write("pnr/run/copy.gds", BODY)
+        self.write_index()
+        self.commit_manifest([entry(name=self.LAYOUT)])
+        rc, out = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertIn("also committed at 'pnr/run/copy.gds'", out)
+
+    def test_tracked_path_needs_the_exact_listed_manifest_digest_and_source(self):
+        for kwargs in ({"sha": "0" * 64}, {"manifest": "manifests/artifacts/other.manifest.json"},
+                       {"source": "tracked"}, {"rel": "pnr/top.revisions.json"}):
+            with self.subTest(kwargs):
+                self.setUp()
+                self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+                self.write_index(**kwargs)
+                self.commit_manifest([entry(name=self.LAYOUT)])
+                rc, out = self.run_check()
+                self.assertEqual(rc, 1, out)
+                self.assertIn("tracked path", out)
+
+    def test_malformed_revision_index_grants_nothing(self):
+        self.write(self.LAYOUT, b"earlier revision, still tracked\n")
+        self.write("pnr/top.layout-revisions.json", "{not json")
+        self.commit_manifest([entry(name=self.LAYOUT)])
+        rc, out = self.run_check()
+        self.assertEqual(rc, 1)
+        self.assertIn("tracked path", out)
+
 
 if __name__ == "__main__":
     unittest.main()
